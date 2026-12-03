@@ -9,7 +9,8 @@ import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import { ExplainButton } from "@/components/explain-button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
-import { SSCE_SUBJECTS } from "@/lib/exam-library";
+import { BANKED_SUBJECTS, SSCE_SUBJECTS } from "@/lib/exam-library";
+import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
 
 export const Route = createFileRoute("/exam")({
@@ -57,17 +58,28 @@ function ExamPage() {
   const [mode, setMode] = useState<"jamb" | "waec" | "neco" | "post-utme" | "course">("jamb");
   const [subject, setSubject] = useState("Use of English");
   const [custom, setCustom] = useState("");
-  const [count, setCount] = useState(10);
+  const [count, setCount] = useState(20);
   const [difficulty, setDifficulty] = useState<"easy" | "standard" | "hard">("standard");
   const [minutesPerQ, setMinutesPerQ] = useState(1);
+  const [courseDepartment, setCourseDepartment] = useState(DEPARTMENTS[0]?.id ?? "");
+  const [courseCode, setCourseCode] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [title, setTitle] = useState("");
   const [questions, setQuestions] = useState<ExamQuestion[] | null>(null);
+  const [paperSource, setPaperSource] = useState<"bank" | "generated" | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [index, setIndex] = useState(0);
   const [left, setLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+
+  const courseOptions = COURSES.filter((course) => course.department === courseDepartment);
+  const selectedCourse = courseOptions.find((course) => course.code === courseCode) ?? courseOptions[0];
+  const bankAvailable =
+    !custom.trim() &&
+    ((mode === "jamb" && BANKED_SUBJECTS.jamb.includes(subject)) ||
+      (mode === "waec" && BANKED_SUBJECTS.waec.includes(subject)) ||
+      (mode === "neco" && BANKED_SUBJECTS.neco.includes(subject));
 
   const running = !!questions && !submitted;
 
@@ -106,14 +118,22 @@ function ExamPage() {
     save({ data: { board: mode, subject: topicName.slice(0, 120), score, total: questions.length, topics: Array.from(byTopic.values()).slice(0, 60) } }).catch(() => {});
   }, [submitted]);
 
-  const topicName = mode === "course" || custom.trim() ? custom.trim() || subject : subject;
+  const topicName =
+    mode === "course"
+      ? custom.trim() || (selectedCourse ? `${selectedCourse.code} ${selectedCourse.title}` : "University course")
+      : custom.trim() || subject;
 
   async function start() {
     if (!user) {
       toast.error("Sign in to sit a practice test.");
       return;
     }
-    const s = (mode === "jamb" || mode === "waec" || mode === "neco") && !custom.trim() ? subject : custom.trim();
+    const s =
+      mode === "course"
+        ? custom.trim() || (selectedCourse ? `${selectedCourse.code} ${selectedCourse.title}` : "")
+        : (mode === "jamb" || mode === "waec" || mode === "neco") && !custom.trim()
+          ? subject
+          : custom.trim();
     if (!s || s.length < 2) {
       toast.error(mode === "course" ? "Enter a course code, for example CSC 201." : "Choose or type a subject.");
       return;
@@ -122,6 +142,7 @@ function ExamPage() {
     try {
       const r = await build({ data: { subject: s, mode, count, difficulty } });
       setQuestions(r.questions);
+      setPaperSource(r.source);
       setLive({ data: { questions: r.questions.map((x) => x.q) } }).catch(() => {});
       setTitle(r.title);
       setAnswers({});
@@ -139,6 +160,7 @@ function ExamPage() {
   function reset() {
     setLive({ data: { questions: [] } }).catch(() => {});
     setQuestions(null);
+    setPaperSource(null);
     setSubmitted(false);
     setAnswers({});
     setIndex(0);
@@ -150,11 +172,11 @@ function ExamPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Exams</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Sit a real timed computer based test. Pick JAMB, WAEC, NECO, Post UTME screening or any university course code, answer
-          under the clock, then see your score with a full explanation for every question.
+          Choose a prepared question-bank set or build a fresh practice test. Answer under the clock, then review your score
+          and explanations.
         </p>
 
         {!questions && (
@@ -201,14 +223,50 @@ function ExamPage() {
                   </select>
                 </label>
               )}
+              {mode === "course" && (
+                <>
+                  <label className="text-sm">
+                    <span className="text-muted-foreground">Department</span>
+                    <select
+                      value={courseDepartment}
+                      onChange={(e) => {
+                        const nextDepartment = e.target.value;
+                        setCourseDepartment(nextDepartment);
+                        setCourseCode(COURSES.find((course) => course.department === nextDepartment)?.code ?? "");
+                      }}
+                      className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                    >
+                      {DEPARTMENTS.map((department) => (
+                        <option key={department.id} value={department.id}>
+                          {department.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-sm">
+                    <span className="text-muted-foreground">Course</span>
+                    <select
+                      value={selectedCourse?.code ?? ""}
+                      onChange={(e) => setCourseCode(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                    >
+                      {courseOptions.map((course) => (
+                        <option key={`${course.code}-${course.level}`} value={course.code}>
+                          {course.code} · {course.title} ({course.level} level)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
               <label className="text-sm">
                 <span className="text-muted-foreground">
-                  {mode === "course" ? "Course code or title" : "Or type your own topic"}
+                  {mode === "course" ? "Or enter another course code or title" : "Or type your own topic"}
                 </span>
                 <input
                   value={custom}
                   onChange={(e) => setCustom(e.target.value)}
-                  placeholder={mode === "course" ? "e.g. CSC 201 Computer Programming" : "e.g. Organic chemistry"}
+                  placeholder={mode === "course" ? "e.g. PHT 301 Neurological Physiotherapy I" : "e.g. Organic chemistry"}
                   className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
                 />
               </label>
@@ -252,6 +310,14 @@ function ExamPage() {
               </label>
             </div>
 
+            {(mode === "jamb" || mode === "waec" || mode === "neco") && (
+              <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {bankAvailable
+                  ? "Question-bank paper · 20 original syllabus-based questions, reshuffled for each sitting. These are practice questions, not official past-paper copies."
+                  : "No prepared question-bank set for this selection yet. A fresh practice paper will be generated."}
+              </p>
+            )}
+
             <button
               onClick={start}
               disabled={loading}
@@ -272,9 +338,15 @@ function ExamPage() {
         )}
 
         {questions && q && !submitted && (
-          <div className="glass mt-8 rounded-3xl p-6">
+          <div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="glass min-w-0 rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-semibold">{title}</h2>
+              <div>
+                <h2 className="font-display text-lg font-semibold">{title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {paperSource === "bank" ? "Question-bank practice paper" : "Freshly generated practice paper"}
+                </p>
+              </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${
                   left < 60 ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-border"
@@ -350,7 +422,7 @@ function ExamPage() {
               </span>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="mt-4 flex flex-wrap gap-1.5 xl:hidden">
               {questions.map((_, i) => (
                 <button
                   key={i}
@@ -367,12 +439,52 @@ function ExamPage() {
                 </button>
               ))}
             </div>
+            </div>
+
+            <aside className="glass hidden rounded-3xl p-5 xl:sticky xl:top-6 xl:block xl:self-start">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display text-base font-semibold">Question map</h3>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {Object.keys(answers).length}/{questions.length}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Answered</p>
+              <div className="mt-4 grid grid-cols-5 gap-2">
+                {questions.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setIndex(i)}
+                    aria-label={`Go to question ${i + 1}`}
+                    className={`aspect-square w-full rounded-md border text-xs font-semibold ${
+                      i === index
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : answers[i] !== undefined
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Current question
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-sm border border-primary/50 bg-primary/10" /> Answered
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-sm border border-border" /> Not answered
+                </div>
+              </div>
+            </aside>
           </div>
         )}
 
         {questions && submitted && (
-          <div className="mt-8 space-y-5">
-            <div className="glass rounded-3xl p-6 text-center">
+          <div className="mt-8 grid gap-5 xl:grid-cols-2">
+            <div className="glass rounded-3xl p-6 text-center xl:col-span-2">
               <Trophy className="mx-auto h-8 w-8 text-primary" />
               <h2 className="mt-3 font-display text-2xl font-bold">
                 {score} of {questions.length} correct

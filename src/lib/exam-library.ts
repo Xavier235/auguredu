@@ -29,6 +29,22 @@ export const JAMB_SUBJECTS = [
   "Islamic Studies",
 ];
 
+/** Original question-bank sets currently available; uncovered subjects use fresh generated practice questions. */
+export const BANKED_SUBJECTS: Record<ExamBoard, string[]> = {
+  jamb: [
+    "Use of English",
+    "Mathematics",
+    "Physics",
+    "Chemistry",
+    "Biology",
+    "Economics",
+    "Government",
+    "Literature in English",
+  ],
+  waec: ["English Language", "Agricultural Science", "Commerce", "Financial Accounting"],
+  neco: [],
+};
+
 const unique = (xs: string[]) => Array.from(new Set(xs));
 
 export const SSCE_SUBJECTS = unique([

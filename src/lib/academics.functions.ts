@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { cleanAugurText, STYLE_RULES } from "@/lib/text-clean";
 import { getLibraryEntry } from "@/lib/library-catalogue";
+import { buildBankPaper } from "@/lib/exam-bank.server";
 
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const MODEL = "google/gemini-3.6-flash";
@@ -62,7 +63,18 @@ export const generateExam = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data }): Promise<{ questions: ExamQuestion[]; title: string }> => {
+  .handler(async ({ data }): Promise<{ questions: ExamQuestion[]; title: string; source: "bank" | "generated" }> => {
+    if (data.mode === "jamb" || data.mode === "waec" || data.mode === "neco") {
+      const bankPaper = buildBankPaper({
+        board: data.mode,
+        subject: data.subject,
+        count: data.count,
+        difficulty: data.difficulty,
+        randomise: data.randomise,
+      });
+      if (bankPaper) return { ...bankPaper, source: "bank" };
+    }
+
     const framing =
       data.mode === "jamb"
         ? "Use real JAMB UTME syllabus topics and the exact JAMB question style and difficulty spread."
@@ -122,7 +134,7 @@ Return ONLY JSON:
     }
 
     if (questions.length === 0) throw new Error("Could not build that exam, please try another subject.");
-    return { questions, title: clean(parsed?.title) || `${data.subject} practice test` };
+    return { questions, title: clean(parsed?.title) || `${data.subject} practice test`, source: "generated" };
 
   });
 

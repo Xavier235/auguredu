@@ -45,6 +45,7 @@ export const DEPARTMENTS: Department[] = [
   { id: "law", name: "Law (LL.B)", faculty: "Law" },
   { id: "mbbs", name: "Medicine & Surgery (MBBS)", faculty: "Clinical Sciences" },
   { id: "nsc", name: "Nursing Science", faculty: "Clinical Sciences" },
+  { id: "pht", name: "Physiotherapy", faculty: "Clinical Sciences" },
   { id: "pha", name: "Pharmacy", faculty: "Pharmaceutical Sciences" },
   { id: "arc", name: "Architecture", faculty: "Environmental Sciences" },
   { id: "eng", name: "English & Literary Studies", faculty: "Arts" },
@@ -298,6 +299,18 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "OBG 501", title: "Obstetrics & Gynaecology", units: 6, department: "mbbs", level: "500" },
   { code: "PAE 501", title: "Paediatrics", units: 6, department: "mbbs", level: "500" },
   { code: "PSM 601", title: "Community Medicine", units: 6, department: "mbbs", level: "600" },
+
+  // Physiotherapy
+  { code: "PHT 201", title: "Functional Anatomy and Kinesiology I", units: 3, department: "pht", level: "200" },
+  { code: "PHT 202", title: "Foundations of Physiotherapy", units: 3, department: "pht", level: "200" },
+  { code: "PHT 203", title: "Human Physiology for Physiotherapy", units: 3, department: "pht", level: "200" },
+  { code: "PHT 301", title: "Musculoskeletal Physiotherapy I", units: 4, department: "pht", level: "300" },
+  { code: "PHT 302", title: "Neurological Physiotherapy I", units: 4, department: "pht", level: "300" },
+  { code: "PHT 303", title: "Exercise Therapy", units: 3, department: "pht", level: "300" },
+  { code: "PHT 401", title: "Cardiorespiratory Physiotherapy", units: 4, department: "pht", level: "400" },
+  { code: "PHT 402", title: "Paediatric Physiotherapy", units: 3, department: "pht", level: "400" },
+  { code: "PHT 501", title: "Community-Based Rehabilitation", units: 3, department: "pht", level: "500" },
+  { code: "PHT 502", title: "Clinical Practice and Rehabilitation", units: 4, department: "pht", level: "500" },
 
   // Nursing
   { code: "NSC 201", title: "Foundations of Nursing", units: 3, department: "nsc", level: "200" },
