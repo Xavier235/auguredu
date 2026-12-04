@@ -77,9 +77,10 @@ function ExamPage() {
   const selectedCourse = courseOptions.find((course) => course.code === courseCode) ?? courseOptions[0];
   const bankAvailable =
     !custom.trim() &&
+    count <= 20 &&
     ((mode === "jamb" && BANKED_SUBJECTS.jamb.includes(subject)) ||
       (mode === "waec" && BANKED_SUBJECTS.waec.includes(subject)) ||
-      (mode === "neco" && BANKED_SUBJECTS.neco.includes(subject));
+      (mode === "neco" && BANKED_SUBJECTS.neco.includes(subject)));
 
   const running = !!questions && !submitted;
 
@@ -313,8 +314,10 @@ function ExamPage() {
             {(mode === "jamb" || mode === "waec" || mode === "neco") && (
               <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 {bankAvailable
-                  ? "Question-bank paper · 20 original syllabus-based questions, reshuffled for each sitting. These are practice questions, not official past-paper copies."
-                  : "No prepared question-bank set for this selection yet. A fresh practice paper will be generated."}
+                  ? "Question-bank paper · up to 20 original syllabus-based questions, reshuffled for each sitting. These are practice questions, not official past-paper copies."
+                  : count > 20 && !custom.trim() && BANKED_SUBJECTS[mode as keyof typeof BANKED_SUBJECTS]?.includes(subject)
+                    ? "This prepared set contains 20 questions; a fresh practice paper will be generated for your larger selection."
+                    : "No prepared question-bank set for this selection yet. A fresh practice paper will be generated."}
               </p>
             )}
 

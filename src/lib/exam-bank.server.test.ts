@@ -15,6 +15,12 @@ describe("exam question bank", () => {
     expect(paper?.questions.every((question) => question.options.length === 4 && question.answer >= 0 && question.answer < 4)).toBe(true);
   });
 
+  it("falls back to generated questions when the requested paper exceeds the bank set", () => {
+    expect(
+      buildBankPaper({ board: "jamb", subject: "Mathematics", count: 21, difficulty: "standard", randomise: true }),
+    ).toBeNull();
+  });
+
   it("does not claim bank coverage for NECO or university courses that have no prepared set", () => {
     expect(
       buildBankPaper({ board: "neco", subject: "Biology", count: 20, difficulty: "standard", randomise: true }),
