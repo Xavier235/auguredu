@@ -8,6 +8,7 @@ import { generateExam, type ExamQuestion } from "@/lib/academics.functions";
 import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import { ExplainButton } from "@/components/explain-button";
+import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
 import { BANKED_SUBJECTS, SSCE_SUBJECTS } from "@/lib/exam-library";
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
@@ -169,6 +170,21 @@ function ExamPage() {
 
   const q = questions?.[index];
   const pct = questions?.length ? Math.round((score / questions.length) * 100) : 0;
+  const missedCount = questions?.filter((question, questionIndex) => answers[questionIndex] !== question.answer).length ?? 0;
+
+  function retryMissedQuestions() {
+    if (!questions) return;
+    const missed = questions.filter((question, questionIndex) => answers[questionIndex] !== question.answer);
+    if (!missed.length) return;
+    setQuestions(missed);
+    setTitle(`${topicName} review`);
+    setAnswers({});
+    setIndex(0);
+    setSubmitted(false);
+    setSaved(false);
+    setLeft(missed.length * minutesPerQ * 60);
+    setLive({ data: { questions: missed.map((question) => question.q) } }).catch(() => {});
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -503,6 +519,11 @@ function ExamPage() {
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> New test
                 </button>
+                {missedCount > 0 && (
+                  <Button onClick={retryMissedQuestions} className="rounded-full">
+                    <RotateCcw /> Retry missed ({missedCount})
+                  </Button>
+                )}
                 <Link to="/weakness" className="rounded-full border border-border px-5 py-2 text-sm font-semibold">
                   My weakness report
                 </Link>
