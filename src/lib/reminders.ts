@@ -38,6 +38,17 @@ function safeSet(key: string, value: string) {
   } catch {}
 }
 
+
+// ---- Server sync for real Web Push (fire-and-forget) ----
+async function syncToServer(list: Reminder[]) {
+  try {
+    const mod: any = await import("@/lib/push.functions");
+    if (mod?.syncReminders) {
+      await mod.syncReminders({ data: { reminders: list.map((x) => ({ title: x.title, body: x.body, time: x.time, days: x.days, enabled: x.enabled, kind: x.kind })) } });
+    }
+  } catch {}
+}
+
 export function loadReminders(): Reminder[] {
   try {
     const raw = safeGet(KEY);
@@ -49,6 +60,7 @@ export function loadReminders(): Reminder[] {
 }
 export function saveReminders(list: Reminder[]) {
   safeSet(KEY, JSON.stringify(list));
+  if (typeof window !== 'undefined') syncToServer(list);
 }
 export function upsertReminder(r: Reminder) {
   const list = loadReminders();

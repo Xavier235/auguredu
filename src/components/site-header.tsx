@@ -88,6 +88,7 @@ export function SiteHeader() {
                 { to: "/insights", label: "My insights" },
                 { to: "/settings", label: "Settings" },
                 { to: "/pricing", label: "Pricing" },
+                { to: "/admin", label: "Admin" },
               ],
               (link) => link.label,
             ),

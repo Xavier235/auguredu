@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CgpaRouteImport } from './routes/cgpa'
@@ -39,6 +40,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibraryItemIdRouteImport } from './routes/library.$itemId'
 import { Route as ReadPdfIdRouteImport } from './routes/read.$pdfId'
+import { Route as ApiCronPushRouteImport } from './routes/api/cron/push'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 import { Route as ApiVoiceSpeakRouteImport } from './routes/api/voice/speak'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
@@ -51,6 +53,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -169,9 +176,9 @@ const WeaknessRoute = WeaknessRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
-  id: '/admin/payments',
-  path: '/admin/payments',
-  getParentRoute: () => rootRouteImport,
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/callback',
@@ -193,6 +200,11 @@ const ReadPdfIdRoute = ReadPdfIdRouteImport.update({
   path: '/read/$pdfId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronPushRoute = ApiCronPushRouteImport.update({
+  id: '/api/cron/push',
+  path: '/api/cron/push',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
   id: '/api/paystack/webhook',
   path: '/api/paystack/webhook',
@@ -212,6 +224,7 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
@@ -240,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
@@ -247,6 +261,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
@@ -275,6 +290,7 @@ export interface FileRoutesByTo {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library': typeof LibraryIndexRoute
+  '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
@@ -283,6 +299,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
@@ -311,6 +328,7 @@ export interface FileRoutesById {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
@@ -320,6 +338,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/campus'
     | '/cgpa'
@@ -348,6 +367,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
@@ -355,6 +375,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/campus'
     | '/cgpa'
@@ -383,6 +404,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library'
+    | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
@@ -390,6 +412,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/admin'
     | '/auth'
     | '/campus'
     | '/cgpa'
@@ -418,6 +441,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
@@ -426,6 +450,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
   CampusRoute: typeof CampusRoute
   CgpaRoute: typeof CgpaRoute
@@ -449,10 +474,10 @@ export interface RootRouteChildren {
   TimetableRoute: typeof TimetableRoute
   UpgradeRoute: typeof UpgradeRoute
   WeaknessRoute: typeof WeaknessRoute
-  AdminPaymentsRoute: typeof AdminPaymentsRoute
   LibraryItemIdRoute: typeof LibraryItemIdRoute
   ReadPdfIdRoute: typeof ReadPdfIdRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
+  ApiCronPushRoute: typeof ApiCronPushRoute
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
   ApiVoiceSpeakRoute: typeof ApiVoiceSpeakRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
@@ -472,6 +497,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -637,10 +669,10 @@ declare module '@tanstack/react-router' {
     }
     '/admin/payments': {
       id: '/admin/payments'
-      path: '/admin/payments'
+      path: '/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/auth/callback': {
       id: '/auth/callback'
@@ -670,6 +702,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadPdfIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/push': {
+      id: '/api/cron/push'
+      path: '/api/cron/push'
+      fullPath: '/api/cron/push'
+      preLoaderRoute: typeof ApiCronPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/paystack/webhook': {
       id: '/api/paystack/webhook'
       path: '/api/paystack/webhook'
@@ -694,6 +733,16 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminPaymentsRoute: AdminPaymentsRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 interface AuthRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
 }
@@ -707,6 +756,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   CampusRoute: CampusRoute,
   CgpaRoute: CgpaRoute,
@@ -730,10 +780,10 @@ const rootRouteChildren: RootRouteChildren = {
   TimetableRoute: TimetableRoute,
   UpgradeRoute: UpgradeRoute,
   WeaknessRoute: WeaknessRoute,
-  AdminPaymentsRoute: AdminPaymentsRoute,
   LibraryItemIdRoute: LibraryItemIdRoute,
   ReadPdfIdRoute: ReadPdfIdRoute,
   LibraryIndexRoute: LibraryIndexRoute,
+  ApiCronPushRoute: ApiCronPushRoute,
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
   ApiVoiceSpeakRoute: ApiVoiceSpeakRoute,
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,

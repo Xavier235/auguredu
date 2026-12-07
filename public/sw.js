@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v7";
-const RUNTIME_CACHE = "augur-runtime-v7";
+const CORE_CACHE = "augur-core-v8";
+const RUNTIME_CACHE = "augur-runtime-v8";
 
 const CORE_ASSETS = [
   "/",
@@ -89,15 +89,16 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/timetable";
+  const targetUrl = url.startsWith("/") ? url : "/timetable";
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeControlled: true })
       .then((clients) => {
         for (const client of clients) {
-          if (client.url.includes(url) && "focus" in client) return client.focus();
+          if (client.url.includes(targetUrl) && "focus" in client) return client.focus();
         }
         if (clients.length > 0 && "focus" in clients[0]) return clients[0].focus();
-        return self.clients.openWindow(url);
+        return self.clients.openWindow(targetUrl);
       })
   );
 });
@@ -111,8 +112,9 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon-192.png",
+      icon: "/icon-512.png",
       badge: "/icon-192.png",
+      tag: payload.tag || "augur-push",
       data: { url: payload.url || "/timetable" },
     })
   );
