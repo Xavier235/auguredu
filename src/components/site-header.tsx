@@ -115,7 +115,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="header-glow-line sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#050510]/70 backdrop-blur-xl saturate-150">
+    <header className="header-glow-line sticky top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
         <Link to="/" className="group relative flex items-center gap-3">
           <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)]" />

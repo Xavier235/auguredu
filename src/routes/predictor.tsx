@@ -179,7 +179,7 @@ function PredictorPage() {
   void bumpHistory;
 
   return (
-    <div className="relative min-h-screen bg-[#050510] text-white"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
+    <div className="relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">

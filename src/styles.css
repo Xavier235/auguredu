@@ -47,28 +47,28 @@
 /* Light - kept but softer */
 :root {
   --radius: 0.875rem;
-  --background: oklch(0.985 0.005 260);
-  --foreground: oklch(0.22 0.05 260);
-  --surface: oklch(0.965 0.012 260);
+  --background: oklch(0.975 0.008 260);
+  --foreground: oklch(0.24 0.05 260);
+  --surface: oklch(0.94 0.015 260);
   --surface-elevated: oklch(1 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.05 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.05 260);
-  --primary: oklch(0.62 0.18 195);
+  --primary: oklch(0.55 0.17 195);
   --primary-foreground: oklch(0.99 0.005 260);
   --glow: oklch(0.72 0.18 195);
-  --secondary: oklch(0.93 0.02 260);
+  --secondary: oklch(0.91 0.02 260);
   --secondary-foreground: oklch(0.25 0.06 260);
-  --muted: oklch(0.94 0.015 260);
-  --muted-foreground: oklch(0.48 0.04 260);
+  --muted: oklch(0.92 0.015 260);
+  --muted-foreground: oklch(0.44 0.04 260);
   --accent: oklch(0.60 0.20 270);
   --accent-foreground: oklch(0.99 0.005 260);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(0.99 0.005 260);
-  --border: oklch(0.86 0.02 260 / 0.9);
-  --input: oklch(0.9 0.02 260);
-  --ring: oklch(0.62 0.18 195);
+  --border: oklch(0.82 0.02 260);
+  --input: oklch(0.88 0.02 260);
+  --ring: oklch(0.55 0.17 195);
 }
 
 /* Dark - Futuristic Deep Space (default) */
@@ -334,3 +334,57 @@ a, button { touch-action: manipulation; }
   border-radius: 999px;
 }
 .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ===== Light mode adjustments (html without .dark) ===== */
+:root:not(.dark) body {
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 15% 0%, oklch(0.80 0.12 195 / 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 0%, oklch(0.78 0.14 275 / 0.12), transparent 60%),
+    radial-gradient(ellipse 80% 45% at 50% 100%, oklch(0.82 0.10 330 / 0.08), transparent 65%);
+}
+:root:not(.dark) ::selection { background: oklch(0.80 0.14 195 / 0.45); color: oklch(0.22 0.05 260); }
+:root:not(.dark) .glass {
+  background: oklch(1 0 0 / 0.72);
+  border-color: oklch(0.78 0.03 260 / 0.8);
+  box-shadow: 0 8px 28px -14px oklch(0.30 0.05 260 / 0.25), inset 0 1px 0 oklch(1 0 0 / 0.9);
+}
+:root:not(.dark) .glass-strong {
+  background: oklch(1 0 0 / 0.88);
+  border-color: oklch(0.78 0.03 260 / 0.9);
+  box-shadow: 0 16px 40px -18px oklch(0.35 0.06 260 / 0.30);
+}
+:root:not(.dark) .glow-border {
+  background: linear-gradient(oklch(1 0 0), oklch(1 0 0)) padding-box, linear-gradient(135deg, oklch(0.65 0.16 195 / 0.8), oklch(0.60 0.18 275 / 0.8), oklch(0.65 0.16 195 / 0.4)) border-box;
+}
+:root:not(.dark) .bg-grid {
+  background-image:
+    linear-gradient(oklch(0.45 0.08 240 / 0.10) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.45 0.08 240 / 0.10) 1px, transparent 1px);
+}
+:root:not(.dark) .bg-grid-fine {
+  background-image:
+    linear-gradient(oklch(0.45 0.08 240 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.45 0.08 240 / 0.07) 1px, transparent 1px);
+}
+:root:not(.dark) .card-hover:hover {
+  box-shadow: 0 20px 40px -18px oklch(0.40 0.08 260 / 0.35);
+  border-color: oklch(0.62 0.16 195 / 0.5);
+}
+/* Hard-coded dark surfaces/text used across pages -> theme tokens in light mode.
+   Campus keeps its own dark WhatsApp zone (.augur-dark-zone); gradient buttons keep white text. */
+:root:not(.dark) [class*="bg-[#050510]"]:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: var(--color-background); }
+:root:not(.dark) .text-white:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *):not(.bg-primary):not(.bg-primary *) { color: var(--color-foreground); }
+:root:not(.dark) .text-white\/90:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 90%, transparent); }
+:root:not(.dark) .text-white\/80:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 80%, transparent); }
+:root:not(.dark) .text-white\/70:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 70%, transparent); }
+:root:not(.dark) .text-white\/60:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 60%, transparent); }
+:root:not(.dark) .text-white\/55:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 55%, transparent); }
+:root:not(.dark) .text-white\/50:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 50%, transparent); }
+:root:not(.dark) .text-white\/45:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 45%, transparent); }
+:root:not(.dark) .text-white\/40:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 40%, transparent); }
+:root:not(.dark) .text-white\/35:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 35%, transparent); }
+:root:not(.dark) .border-white\/10:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.75 0.03 260 / 0.6); }
+:root:not(.dark) .border-white\/15:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.7); }
+:root:not(.dark) [class*="bg-white/"]:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(0.24 0.05 260 / 0.05); }
+:root:not(.dark) .bg-white:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(1 0 0); }

@@ -50,7 +50,7 @@ function InsightsPage() {
   }, [user?.id]);
 
   return (
-    <div className="relative min-h-screen bg-[#050510] text-white">
+    <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-5xl px-6 pt-16 pb-20">
         <h1 className="font-display text-4xl font-semibold">My <span className="text-gradient">insights</span></h1>

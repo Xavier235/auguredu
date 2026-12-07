@@ -47,7 +47,7 @@ function PricingPage() {
   }
 
   return (
-    <div className="page-enter relative min-h-screen bg-[#050510] text-white"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-cyan-400/15" /><div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-50" /></div>
+    <div className="page-enter relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-cyan-400/15" /><div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-50" /></div>
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {/* Header with animated gradient */}

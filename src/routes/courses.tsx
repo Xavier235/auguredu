@@ -73,7 +73,7 @@ function CoursesPage() {
   const selCls = "rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50";
 
   return (
-    <div className="relative min-h-screen bg-[#050510] text-white">
+    <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">
         <div className="text-center">

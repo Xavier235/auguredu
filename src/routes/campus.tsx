@@ -638,7 +638,7 @@ function CampusPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#0B141A] text-white">
+      <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
         <SiteHeader />
         <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
           <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-center">
@@ -657,7 +657,7 @@ function CampusPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B141A] text-white">
+    <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-3 pb-28 pt-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 px-1 py-2">

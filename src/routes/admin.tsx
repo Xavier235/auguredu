@@ -83,7 +83,7 @@ function AdminPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#050510] text-white"><SiteHeader />
+    <div className="min-h-screen bg-background text-foreground"><SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="mb-6"><h1 className="font-display text-3xl font-bold">Admin dashboard</h1><p className="text-sm text-muted-foreground">Owner-only overview · Augur.edu performance</p></div>
 
