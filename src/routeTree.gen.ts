@@ -10,15 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CgpaRouteImport } from './routes/cgpa'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ExamRouteImport } from './routes/exam'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as PredictorRouteImport } from './routes/predictor'
 import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as QuizRouteImport } from './routes/quiz'
@@ -26,6 +30,8 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudyPlanRouteImport } from './routes/study-plan'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as UpgradeRouteImport } from './routes/upgrade'
 import { Route as WeaknessRouteImport } from './routes/weakness'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
@@ -39,6 +45,11 @@ import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/trans
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -71,9 +82,19 @@ const ExamRoute = ExamRouteImport.update({
   path: '/exam',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PredictorRoute = PredictorRouteImport.update({
@@ -84,6 +105,11 @@ const PredictorRoute = PredictorRouteImport.update({
 const PricingRoute = PricingRouteImport.update({
   id: '/pricing',
   path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -119,6 +145,16 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const StudyPlanRoute = StudyPlanRouteImport.update({
   id: '/study-plan',
   path: '/study-plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TimetableRoute = TimetableRouteImport.update({
+  id: '/timetable',
+  path: '/timetable',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpgradeRoute = UpgradeRouteImport.update({
@@ -169,15 +205,19 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
+  '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
@@ -185,6 +225,8 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-plan': typeof StudyPlanRoute
+  '/terms': typeof TermsRoute
+  '/timetable': typeof TimetableRoute
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -197,15 +239,19 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
+  '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
@@ -213,6 +259,8 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-plan': typeof StudyPlanRoute
+  '/terms': typeof TermsRoute
+  '/timetable': typeof TimetableRoute
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -226,15 +274,19 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
+  '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
@@ -242,6 +294,8 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-plan': typeof StudyPlanRoute
+  '/terms': typeof TermsRoute
+  '/timetable': typeof TimetableRoute
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -256,15 +310,19 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/auth'
     | '/campus'
     | '/cgpa'
     | '/chat'
     | '/courses'
     | '/exam'
+    | '/help'
     | '/how-it-works'
+    | '/insights'
     | '/predictor'
     | '/pricing'
+    | '/privacy'
     | '/profile'
     | '/projects'
     | '/quiz'
@@ -272,6 +330,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/study-plan'
+    | '/terms'
+    | '/timetable'
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
@@ -284,15 +344,19 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/auth'
     | '/campus'
     | '/cgpa'
     | '/chat'
     | '/courses'
     | '/exam'
+    | '/help'
     | '/how-it-works'
+    | '/insights'
     | '/predictor'
     | '/pricing'
+    | '/privacy'
     | '/profile'
     | '/projects'
     | '/quiz'
@@ -300,6 +364,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/study-plan'
+    | '/terms'
+    | '/timetable'
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
@@ -312,15 +378,19 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/auth'
     | '/campus'
     | '/cgpa'
     | '/chat'
     | '/courses'
     | '/exam'
+    | '/help'
     | '/how-it-works'
+    | '/insights'
     | '/predictor'
     | '/pricing'
+    | '/privacy'
     | '/profile'
     | '/projects'
     | '/quiz'
@@ -328,6 +398,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/study-plan'
+    | '/terms'
+    | '/timetable'
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
@@ -341,15 +413,19 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   CampusRoute: typeof CampusRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
   CoursesRoute: typeof CoursesRoute
   ExamRoute: typeof ExamRoute
+  HelpRoute: typeof HelpRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  InsightsRoute: typeof InsightsRoute
   PredictorRoute: typeof PredictorRoute
   PricingRoute: typeof PricingRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
   QuizRoute: typeof QuizRoute
@@ -357,6 +433,8 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudyPlanRoute: typeof StudyPlanRoute
+  TermsRoute: typeof TermsRoute
+  TimetableRoute: typeof TimetableRoute
   UpgradeRoute: typeof UpgradeRoute
   WeaknessRoute: typeof WeaknessRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -375,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -419,11 +504,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/how-it-works': {
       id: '/how-it-works'
       path: '/how-it-works'
       fullPath: '/how-it-works'
       preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/predictor': {
@@ -438,6 +537,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -487,6 +593,20 @@ declare module '@tanstack/react-router' {
       path: '/study-plan'
       fullPath: '/study-plan'
       preLoaderRoute: typeof StudyPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/timetable': {
+      id: '/timetable'
+      path: '/timetable'
+      fullPath: '/timetable'
+      preLoaderRoute: typeof TimetableRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/upgrade': {
@@ -557,15 +677,19 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   CampusRoute: CampusRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
   CoursesRoute: CoursesRoute,
   ExamRoute: ExamRoute,
+  HelpRoute: HelpRoute,
   HowItWorksRoute: HowItWorksRoute,
+  InsightsRoute: InsightsRoute,
   PredictorRoute: PredictorRoute,
   PricingRoute: PricingRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
   QuizRoute: QuizRoute,
@@ -573,6 +697,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudyPlanRoute: StudyPlanRoute,
+  TermsRoute: TermsRoute,
+  TimetableRoute: TimetableRoute,
   UpgradeRoute: UpgradeRoute,
   WeaknessRoute: WeaknessRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,

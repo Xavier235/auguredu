@@ -49,6 +49,7 @@ export function SiteHeader() {
           { to: "/exam", label: "Exams" },
           { to: "/library", label: "Library" },
           { to: "/study-plan", label: "Study Plan" },
+          { to: "/timetable", label: "Timetable" },
           { to: "/quiz", label: "Quiz" },
           { to: "/courses", label: "Course notes" },
         ],
@@ -84,6 +85,7 @@ export function SiteHeader() {
             links: alphabeticalBy(
               [
                 { to: "/profile", label: "My profile" },
+                { to: "/insights", label: "My insights" },
                 { to: "/settings", label: "Settings" },
                 { to: "/pricing", label: "Pricing" },
                 ...(tier === "free" ? [{ to: "/upgrade", label: "Upgrade" }] : []),

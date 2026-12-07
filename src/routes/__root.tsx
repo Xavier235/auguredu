@@ -14,6 +14,8 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
+import { AnnouncementBar } from "@/components/announcement-bar";
+import { PwaPrompt } from "@/components/pwa-prompt";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -94,6 +96,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
     links: [
       {
+        rel: "manifest",
+        href: "/manifest.webmanifest",
+      },
+      {
         rel: "stylesheet",
         href: appCss,
       },
@@ -127,10 +133,12 @@ function RootComponent() {
 
       <ThemeProvider>
         <AuthProvider>
+          <AnnouncementBar />
           <PaymentNotifier />
           <Outlet />
           <AugurBubble />
           <Onboarding />
+          <PwaPrompt />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>
