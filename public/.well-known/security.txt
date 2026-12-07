@@ -1,0 +1,5 @@
+Contact: mailto:ayindeadebola9@gmail.com
+Expires: 2027-12-07T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://auguredu-lrb4.vercel.app/how-it-works
+Acknowledgments: We thank security researchers and will credit reports at our discretion.
