@@ -62,3 +62,104 @@ export const searchCourses = createServerFn({ method: "GET" })
     cache.set(key, { at: Date.now(), data: payload });
     return { ...payload, cached: false };
   });
+
+// ─── Dynamic catalog online sourcing ───────────────────────────────
+// Searches the public web for universities/courses not yet on Augur.
+// Only public source links are returned; no secrets, no hardcoded guesses.
+// Queries prefer reputable Nigerian sources (.edu.ng, NUC/JAMB, Wikipedia)
+// for universities and open courseware for courses. Cached 10 minutes.
+
+export type CatalogCandidate = { title: string; url: string; sourceName: string; snippet: string; kind: "university" | "course" };
+
+const CATALOG_CACHE = new Map<string, { at: number; data: any }>();
+const CATALOG_TTL = 10 * 60 * 1000;
+
+const UNI_ALLOW_SUFFIX = ["edu.ng", "edu", "wikipedia.org", "nuc.edu.ng", "jamb.gov.ng", "portal.jamb.gov.ng"];
+const COURSE_ALLOW = ["openstax.org", "ocw.mit.edu", "learn.saylor.org", "en.wikiversity.org", "en.wikipedia.org", "khanacademy.org"];
+
+function isAllowed(url: string, list: string[]) {
+  const d = domain(url);
+  return list.some((a) => d === a || d.endsWith("." + a));
+}
+
+function decodeHtml(text: string): string {
+  return text
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+async function ddgSearch(query: string, allow: string[], max = 6): Promise<{ title: string; url: string; sourceName: string; snippet: string }[]> {
+  const q = encodeURIComponent(query);
+  try {
+    const res = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
+      headers: { "User-Agent": "AugurEdu-catalog-search/1.0 (educational search)" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const hrefs = [...html.matchAll(/result__a" href="([^"]+)"/g)].map((m) => m[1]);
+    const titles = [...html.matchAll(/class="result__a"[^>]*>(.*?)<\/a>/gs)].map((m) => decodeHtml(m[1].replace(/<[^>]+>/g, "").trim()));
+    const snips = [...html.matchAll(/class="result__snippet"[^>]*>(.*?)<\/a>/gs)].map((m) => decodeHtml(m[1].replace(/<[^>]+>/g, "").trim()));
+    const seen = new Set<string>();
+    const out: { title: string; url: string; sourceName: string; snippet: string }[] = [];
+    for (let i = 0; i < Math.min(hrefs.length, 10) && out.length < max; i++) {
+      const raw = hrefs[i];
+      const m = raw.match(/uddg=([^&]+)/);
+      let url = m ? decodeURIComponent(m[1]) : raw;
+      try { url = new URL(url).toString(); } catch { continue; }
+      if (!isAllowed(url, allow)) continue;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      out.push({
+        title: (titles[i] || "Untitled source").slice(0, 160),
+        url,
+        sourceName: domain(url) || "Web",
+        snippet: (snips[i] || "").slice(0, 260),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchUniCandidates(query: string): Promise<CatalogCandidate[]> {
+  const q = encodeURIComponent(query);
+  return ddgSearch(
+    `${decodeURIComponent(q)} university Nigeria site:edu.ng OR site:wikipedia.org OR site:nuc.edu.ng`,
+    UNI_ALLOW_SUFFIX,
+    6,
+  ).then((list) => list.map((c) => ({ ...c, kind: "university" as const })));
+}
+
+async function fetchCourseCandidates(query: string): Promise<CatalogCandidate[]> {
+  return ddgSearch(
+    `${query} lecture notes site:openstax.org OR site:ocw.mit.edu OR site:learn.saylor.org OR site:en.wikiversity.org OR site:khanacademy.org`,
+    COURSE_ALLOW,
+    6,
+  ).then((list) => list.map((c) => ({ ...c, kind: "course" as const })));
+}
+
+export const searchCatalogOnline = createServerFn({ method: "GET" })
+  .inputValidator(z.object({ query: z.string().min(2).max(120), kind: z.enum(["university", "course", "both"]).default("both") }))
+  .handler(async ({ data }) => {
+    const key = JSON.stringify(data);
+    const hit = CATALOG_CACHE.get(key);
+    if (hit && Date.now() - hit.at < CATALOG_TTL) return { ...hit.data, cached: true };
+    const query = data.query.trim();
+    const [uni, course] = await Promise.all([
+      data.kind === "university" || data.kind === "both" ? fetchUniCandidates(query).catch(() => [] as CatalogCandidate[]) : Promise.resolve([] as CatalogCandidate[]),
+      data.kind === "course" || data.kind === "both" ? fetchCourseCandidates(query).catch(() => [] as CatalogCandidate[]) : Promise.resolve([] as CatalogCandidate[]),
+    ]);
+    const payload = {
+      candidates: [...uni, ...course],
+      generatedAt: new Date().toISOString(),
+      notice: "Online candidates are public source links. Tap Add to make the item instantly available in Augur search, predictor and courses.",
+    };
+    CATALOG_CACHE.set(key, { at: Date.now(), data: payload });
+    return { ...payload, cached: false };
+  });

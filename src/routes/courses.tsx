@@ -1,14 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { searchCourses } from "@/lib/course-source.functions";
 import { COURSE_DEPARTMENTS, COURSE_LEVELS } from "@/data/courseSource";
+import { loadDynamicCourses, toCourseSourceEntry } from "@/lib/dynamic-catalog";
 import { Search, ExternalLink, Globe, BookOpen, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/courses")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q : undefined,
+  }),
   head: () => ({
     meta: pageMeta({
       title: "Course Notes Scraper — Lecture Notes & Course Codes | Augur.edu",
@@ -24,8 +28,13 @@ type Local = { code: string; title: string; department: string; level: number; s
 type Live = { title: string; url: string; source: string; snippet: string };
 
 function CoursesPage() {
+  const searchParams = Route.useSearch() as { q?: string };
+  const initialQ = searchParams?.q ?? "";
   const search = useServerFn(searchCourses);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ);
+  const [sourced, setSourced] = useState<ReturnType<typeof loadDynamicCourses>>([]);
+  useEffect(() => { setSourced(loadDynamicCourses()); }, []);
+  useEffect(() => { if (searchParams?.q) setQ(searchParams.q); }, [searchParams?.q]);
   const [level, setLevel] = useState<number | undefined>(undefined);
   const [sem, setSem] = useState<number | undefined>(undefined);
   const [dept, setDept] = useState<string | undefined>(undefined);
@@ -43,8 +52,23 @@ function CoursesPage() {
     } catch { setLocal([]); setLive([]); }
     setLoading(false); setSearched(true);
   }
-  useEffect(() => { run(""); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { run(initialQ); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const combinedLocal = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    const dynamicMapped = sourced.map(toCourseSourceEntry);
+    const matches = (e: typeof local[number]) => {
+      if (!query) return true;
+      return (e.code.toLowerCase().includes(query) || e.title.toLowerCase().includes(query) || e.department.toLowerCase().includes(query));
+    };
+    const byKey = new Map<string, typeof local[number]>();
+    for (const e of [...dynamicMapped.filter(matches), ...local]) {
+      const key = e.code.toLowerCase() + "::" + e.title.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, e);
+    }
+    return [...byKey.values()];
+  }, [local, sourced, q]);
 
   const selCls = "rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50";
 
@@ -79,10 +103,10 @@ function CoursesPage() {
         ) : (
           <div className="mt-10 space-y-10">
             <section>
-              <h2 className="font-display text-xl font-semibold">Curated course source <span className="text-sm font-normal text-muted-foreground">({local.length})</span></h2>
-              {local.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No curated match — try a code like "CSC 101" or clear a filter and search again.</p> : (
+              <h2 className="font-display text-xl font-semibold">Curated course source <span className="text-sm font-normal text-muted-foreground">({combinedLocal.length})</span></h2>
+              {combinedLocal.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No curated match — try a code like "CSC 101" or clear a filter and search again.</p> : (
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  {local.map(c => (
+                  {combinedLocal.map(c => (
                     <article key={c.code + c.title} className="glass rounded-3xl p-6">
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full border border-cyan-300/25 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-100">{c.code}</span>

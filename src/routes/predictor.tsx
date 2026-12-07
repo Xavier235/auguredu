@@ -1,6 +1,6 @@
 import { pageMeta, canonical, serviceJsonLd } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -9,11 +9,21 @@ import { saveHistory } from "@/lib/history";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  loadDynamicCourses,
+  loadDynamicUniversities,
+  mergeCourses,
+  mergeUniversities,
+  toBaseCourse,
+  type SourcedUniversity,
+  type SourcedCourse,
+} from "@/lib/dynamic-catalog";
+import {
   predict,
   INTEREST_OPTIONS,
   GRADE_OPTIONS,
   SUBJECT_COMBOS,
   UNIVERSITIES,
+  BASE_COURSES,
   getUniversity,
   type PredictorInput,
   type PredictorResult,
@@ -37,6 +47,9 @@ import {
 
 
 export const Route = createFileRoute("/predictor")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    universityId: typeof search.universityId === "string" ? search.universityId : undefined,
+  }),
   head: () => ({
     meta: pageMeta({
       title: "Nigerian University Admission Predictor | Augur.edu",
@@ -72,9 +85,24 @@ const DEFAULTS: PredictorInput = {
 };
 
 function PredictorPage() {
+  const search = Route.useSearch();
+  const [sourcedUnis, setSourcedUnis] = useState<SourcedUniversity[]>([]);
+  const [sourcedCourses, setSourcedCourses] = useState<SourcedCourse[]>([]);
+  useEffect(() => {
+    setSourcedUnis(loadDynamicUniversities());
+    setSourcedCourses(loadDynamicCourses());
+  }, []);
+  const universities = useMemo(() => mergeUniversities(UNIVERSITIES, sourcedUnis), [sourcedUnis]);
+  const extraCourses = useMemo(() => sourcedCourses.map(toBaseCourse), [sourcedCourses]);
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
   const [result, setResult] = useState<PredictorResult | null>(null);
   const [historyRev, setHistoryRev] = useState(0);
+  useEffect(() => {
+    const id = (search as any)?.universityId as string | undefined;
+    if (id) {
+      setInput((prev) => ({ ...prev, universityId: id }));
+    }
+  }, [(search as any)?.universityId]);
 
   const update = <K extends keyof PredictorInput>(k: K, v: PredictorInput[K]) =>
     setInput((p) => ({ ...p, [k]: v }));
@@ -95,7 +123,7 @@ function PredictorPage() {
     }));
 
   const run = () => {
-    const r = predict(input);
+    const r = predict(input, universities, extraCourses);
     setResult(r);
     saveHistory(input, r);
     setTimeout(() => setHistoryRev(v => v + 1), 50);
@@ -143,7 +171,7 @@ function PredictorPage() {
   };
 
 
-  const uni = getUniversity(input.universityId);
+  const uni = getUniversity(input.universityId, universities);
   // refresh history list whenever a new result lands
   const prevResult = result;
   if (prevResult) { /* history saved at run time; rev bumped below */ }
@@ -184,7 +212,7 @@ function PredictorPage() {
             >
               {(["Federal", "State", "Private"] as const).map((group) => (
                 <optgroup key={group} label={`${group} universities`}>
-                  {UNIVERSITIES.filter((u) => u.type === group).map((u) => (
+                  {universities.filter((u) => u.type === group).map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name} ({u.shortName}) — {u.state}
                     </option>
@@ -806,7 +834,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
   y = 120;
 
   // ========== INPUT SUMMARY ==========
-  const uni = getUniversity(input.universityId);
+  const uni = getUniversity(input.universityId, universities);
   // refresh history list whenever a new result lands
   const prevResult = result;
   if (prevResult) { /* history saved at run time; rev bumped below */ }

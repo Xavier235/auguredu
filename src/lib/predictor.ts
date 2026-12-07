@@ -111,11 +111,11 @@ export const UNIVERSITIES: University[] = [
   { id: "caleb", name: "Caleb University", shortName: "Caleb", type: "Private", state: "Lagos", formula: { jamb: 60, postUtme: 20, oLevel: 20 }, competitivenessMod: -10, indigeneBonus: 0, generalCutoff: 150 },
 ];
 
-export const getUniversity = (id: string): University =>
-  UNIVERSITIES.find((u) => u.id === id) ?? UNIVERSITIES[0];
+export const getUniversity = (id: string, universities: University[] = UNIVERSITIES): University =>
+  universities.find((u) => u.id === id) ?? universities[0] ?? UNIVERSITIES[0];
 
 // ─── Base course catalogue (cutoffs are the LASU baseline; each uni shifts) ─
-type BaseCourse = {
+export type BaseCourse = {
   name: string;
   faculty: string;
   cutoff: number;
@@ -213,8 +213,13 @@ const verdictFor = (chance: number): CoursePrediction["verdict"] => {
   return "Very Low";
 };
 
-export function predict(input: PredictorInput): PredictorResult {
-  const uni = getUniversity(input.universityId);
+export function predict(
+  input: PredictorInput,
+  universities: University[] = UNIVERSITIES,
+  extraCourses: BaseCourse[] = [],
+): PredictorResult {
+  const uni = getUniversity(input.universityId, universities);
+  const courses = [...BASE_COURSES, ...extraCourses];
   const jambPercent = (input.jambScore / 400) * 100;
   const oLevelPoints = input.oLevelGrades.reduce((s, g) => s + GRADE_POINTS[g], 0);
   const oLevelPercent = (oLevelPoints / 30) * 100;
@@ -261,7 +266,7 @@ export function predict(input: PredictorInput): PredictorResult {
     },
   ];
 
-  const scored = BASE_COURSES.map((c) => {
+  const scored = courses.map((c) => {
     const comboOK = c.combo.includes(input.subjectCombo as "science" | "arts" | "commercial");
     const adjustedCutoff = Math.max(140, c.cutoff + uni.competitivenessMod);
     const effectiveJamb = input.jambScore + indigeneBonus;
