@@ -8,5 +8,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: echo hello
+      - run: |
+          node --version
+          npm --version
+          git clone https://github.com/Xavier235/auguredu.git auguredu
+          cd auguredu
+          git fetch origin ${{ github.head_ref || github.ref_name }}
+          git checkout ${{ github.head_ref || github.ref_name }}
+          npm ci
+          npm run build
