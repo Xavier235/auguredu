@@ -47,11 +47,11 @@ function PricingPage() {
   }
 
   return (
-    <div className="page-enter min-h-screen bg-background">
+    <div className="page-enter relative min-h-screen bg-[#050510] text-white"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-cyan-400/15" /><div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-50" /></div>
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {/* Header with animated gradient */}
-        <div className="relative mb-10 overflow-hidden rounded-3xl p-8 text-center">
+        <div className="glass-strong relative mb-10 overflow-hidden rounded-[28px] p-8 text-center">
           <div className="gradient-animate absolute inset-0 bg-gradient-to-br from-primary/20 via-accent/20 to-primary/10 opacity-60" />
           <div className="relative">
             <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-medium">
@@ -92,7 +92,7 @@ function PricingPage() {
                 key={id}
                 onClick={() => setPlan(id)}
                 className={`card-hover group glass relative rounded-3xl p-5 text-left transition-all duration-200 ${
-                  active ? "ring-2 ring-primary glow-primary" : "hover:ring-1 hover:ring-primary/50"
+                  active ? "glow-border shadow-[0_0_40px_-8px_rgba(34,211,238,0.7)]" : "hover:border-cyan-300/40 hover:shadow-[0_20px_44px_-16px_rgba(34,211,238,0.4)]"
                 }`}
               >
                 {p.featured && (
