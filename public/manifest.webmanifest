@@ -1,0 +1,9 @@
+{
+  "name": "Augur.edu",
+  "short_name": "Augur",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050510",
+  "theme_color": "#0a0a2e",
+  "icons": []
+}

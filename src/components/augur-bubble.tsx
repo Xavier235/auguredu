@@ -12,7 +12,58 @@ const SUGGESTIONS = [
   "What should I do on this page?",
   "Give me a quick plan for today",
   "Explain a topic I keep failing",
+  "Help me boost my JAMB score",
+  "How do I improve my CGPA?",
 ];
+
+const QUICK_ACTIONS = [
+  { label: "Run predictor", href: "/predictor" },
+  { label: "Free quiz", href: "/quiz" },
+  { label: "CGPA forecast", href: "/cgpa" },
+  { label: "Study plan", href: "/study-plan" },
+];
+
+// Offline fallback so the buddy still helps guests / when AI is unreachable.
+const OFFLINE_KB: { keys: string[]; answer: string }[] = [
+  {
+    keys: ["jamb", "admission", "predictor", "cutoff", "unilag", "lasu"],
+    answer: "For JAMB admission: pick your target university in the Predictor, enter your JAMB + Post-UTME + O'Level, and check your aggregate. General cutoff is usually 180-200, but competitive courses (Medicine, Law, Engineering) sit higher. Use the Predictor to see your real chances per course before you choose.",
+  },
+  {
+    keys: ["cgpa", "gpa", "university", "semester"],
+    answer: "For CGPA: enter each course's CA (/30) + Exam (/70). Aim to bank 60+ total per course for an A. Your biggest lever is exam prep — past-question drills in the Quiz and a weekly study plan beat cramming the night before.",
+  },
+  {
+    keys: ["plan", "study", "timetable", "today"],
+    answer: "Quick plan for today: 2 focused 50-min blocks on your weakest subject, 10 past questions in the Quiz, then 20 mins reviewing mistakes. Sleep 7-8h — it directly feeds memory consolidation.",
+  },
+  {
+    keys: ["english", "grammar", "waec", "neco"],
+    answer: "For WAEC/NECO English & comprehension: read the passage twice, underline keywords, answer with complete sentences, and keep a vocab list. The Quiz bank has synonym/antonym/concord drills to build this fast.",
+  },
+  {
+    keys: ["math", "physics", "algebra", "calculate"],
+    answer: "For Maths/Physics: write the formula first, substitute carefully, then box your answer. Practice one topic at a time with worked steps — the Quiz gives instant explanations for every question.",
+  },
+];
+
+function offlineAnswer(q: string): string {
+  const s = q.toLowerCase();
+  for (const item of OFFLINE_KB) if (item.keys.some(k => s.includes(k))) return item.answer;
+  return "I can help with JAMB admission chances, CGPA forecasting, WAEC/NECO prep and study planning. Try: \u201cHelp me boost my JAMB score\u201d or \u201cHow do I improve my CGPA?\u201d — or open the Predictor/Quiz for instant results.";
+}
+
+function predictorContext(): string {
+  try {
+    const raw = localStorage.getItem("auguredu_prediction_history_v1");
+    if (!raw) return "";
+    const arr = JSON.parse(raw);
+    const last = arr?.[0];
+    if (!last?.result) return "";
+    const top = last.result.topCourses?.[0];
+    return ` Their last prediction: ${last.result.universityName}, aggregate ${last.result.aggregateScore}/100${top ? `, best fit ${top.course} (${top.admissionChance}%)` : ""}.`;
+  } catch { return ""; }
+}
 
 export function AugurBubble() {
   const { location } = useRouterState();
@@ -31,6 +82,8 @@ export function AugurBubble() {
 
   // The full chat page already is Augur, so the bubble steps aside there.
   if (location.pathname.startsWith("/chat")) return null;
+  const isQuiz = location.pathname.startsWith("/quiz");
+  const isPredictor = location.pathname.startsWith("/predictor");
 
   async function send(message: string) {
     const q = message.trim();
@@ -39,8 +92,14 @@ export function AugurBubble() {
     setTurns((t) => [...t, { role: "user", content: q }]);
     setText("");
     setBusy(true);
+    if (!user) {
+      setTurns((t) => [...t, { role: "assistant", content: offlineAnswer(q) + " (Sign in for personalised AI help.)" }]);
+      setBusy(false);
+      return;
+    }
     try {
-      const res = await assist({ data: { message: q, page: location.pathname, history, style } });
+      const ctx = predictorContext();
+      const res = await assist({ data: { message: q + ctx, page: location.pathname, history, style } });
       setTurns((t) => [...t, { role: "assistant", content: (res as any).answer }]);
     } catch (e: any) {
       setTurns((t) => [
@@ -72,14 +131,7 @@ export function AugurBubble() {
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-            {!user ? (
-              <p className="text-xs text-muted-foreground">
-                <Link to="/auth" className="text-primary underline">
-                  Sign in
-                </Link>{" "}
-                so Augur can help you with your own subjects and level.
-              </p>
-            ) : turns.length === 0 ? (
+            {turns.length === 0 ? (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
                   Stuck on anything? Ask right here, no need to leave the page.
@@ -129,22 +181,24 @@ export function AugurBubble() {
                     send(text);
                   }
                 }}
-                disabled={!user}
-                placeholder={user ? "Ask Augur anything" : "Sign in to ask"}
+                placeholder="Ask Augur anything"
                 className="flex-1 rounded-full border border-border bg-background/60 px-3 py-2 text-xs outline-none focus:border-primary"
               />
               <button
                 onClick={() => send(text)}
-                disabled={!user || busy || !text.trim()}
+                disabled={busy || !text.trim()}
                 aria-label="Send to Augur"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>
             </div>
-            <Link to="/chat" className="mt-2 block text-center text-[10px] text-muted-foreground hover:text-primary">
-              Open the full Augur chat
-            </Link>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {QUICK_ACTIONS.map(a => (
+                <Link key={a.href} to={a.href} className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground hover:border-primary hover:text-primary">{a.label}</Link>
+              ))}
+            </div>
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">{isQuiz ? "Tip: finish the quiz for your score, then ask Augur about any explanation." : isPredictor ? "Tip: after your result, ask me how to improve your chances." : "Augur AI study buddy · offline tips always on"}</p>
           </div>
         </div>
       )}

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { jsPDF } from "jspdf";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PredictorHistory } from "@/components/predictor-history";
+import { saveHistory } from "@/lib/history";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -72,6 +74,7 @@ const DEFAULTS: PredictorInput = {
 function PredictorPage() {
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
   const [result, setResult] = useState<PredictorResult | null>(null);
+  const [historyRev, setHistoryRev] = useState(0);
 
   const update = <K extends keyof PredictorInput>(k: K, v: PredictorInput[K]) =>
     setInput((p) => ({ ...p, [k]: v }));
@@ -92,7 +95,10 @@ function PredictorPage() {
     }));
 
   const run = () => {
-    setResult(predict(input));
+    const r = predict(input);
+    setResult(r);
+    saveHistory(input, r);
+    setTimeout(() => setHistoryRev(v => v + 1), 50);
     setTimeout(() => {
       document.getElementById("result")?.scrollIntoView({ behavior: "smooth" });
     }, 100);
@@ -138,6 +144,11 @@ function PredictorPage() {
 
 
   const uni = getUniversity(input.universityId);
+  // refresh history list whenever a new result lands
+  const prevResult = result;
+  if (prevResult) { /* history saved at run time; rev bumped below */ }
+  const bumpHistory = () => setHistoryRev(v => v + 1);
+  void bumpHistory;
 
   return (
     <div className="relative min-h-screen bg-[#050510] text-white"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
@@ -345,6 +356,9 @@ function PredictorPage() {
           />
         )}
 
+        <div className="mt-16">
+          <PredictorHistory refreshKey={historyRev} />
+        </div>
       </main>
 
       <SiteFooter />
@@ -423,6 +437,25 @@ function ResultPanel({
           >
             <Download className="h-4 w-4" />
             Download PDF report
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
+          >
+            Print / save as PDF
+          </button>
+          <button
+            onClick={async () => {
+              const url = window.location.href;
+              const text = `My Augur.edu prediction: ${result.aggregateScore}/100 aggregate${result.topCourses[0] ? `, best fit ${result.topCourses[0].course} (${result.topCourses[0].admissionChance}%)` : ""} at ${result.universityName}`;
+              try {
+                if ((navigator as any).share) { await (navigator as any).share({ title: "Augur.edu prediction", text, url }); }
+                else { await navigator.clipboard.writeText(`${text} — ${url}`); alert("Prediction copied to clipboard."); }
+              } catch { /* dismissed */ }
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
+          >
+            Share result
           </button>
           {isAuthed ? (
             <button
@@ -774,6 +807,11 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
 
   // ========== INPUT SUMMARY ==========
   const uni = getUniversity(input.universityId);
+  // refresh history list whenever a new result lands
+  const prevResult = result;
+  if (prevResult) { /* history saved at run time; rev bumped below */ }
+  const bumpHistory = () => setHistoryRev(v => v + 1);
+  void bumpHistory;
   heading("Your Profile", 16);
   body(`University: ${uni.name} (${uni.shortName}) — ${uni.type}, ${uni.state} State`);
   body(`JAMB UTME Score: ${input.jambScore} / 400`);

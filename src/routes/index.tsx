@@ -3,6 +3,7 @@ import { pageMeta, canonical, organisationJsonLd } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { IgcseWaitlist } from "@/components/igcse-waitlist";
+import { WelcomeBack } from "@/components/welcome-back";
 import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowRight,
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/")({
     meta: pageMeta({
       title: "Augur.edu — Learn JAMB, WAEC, NECO and University Courses",
       description:
-        "Predict your admission chances at any Nigerian university, forecast your CGPA and study every NUC course with an AI study buddy.",
+        "Predict admission chances at LASU, UNILAG, UI, OAU and more, forecast your CGPA, and practise JAMB/WAEC/NECO quizzes — free, with an AI study buddy.",
       path: "/",
     }),
     links: canonical("/"),
@@ -39,6 +40,7 @@ function Home() {
     <div className="relative min-h-screen bg-[#050510] text-white">
       <SiteHeader />
       <main className="relative">
+        <WelcomeBack />
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="orb orb-float left-[-120px] top-[-80px] h-[420px] w-[420px] bg-cyan-400/25" />
           <div className="orb orb-float-slow right-[-140px] top-[40px] h-[480px] w-[480px] bg-violet-500/25" />
