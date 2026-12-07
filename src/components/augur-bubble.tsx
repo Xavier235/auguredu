@@ -75,6 +75,57 @@ export function AugurBubble() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [style, setStyle] = useReplyStyle();
   const endRef = useRef<HTMLDivElement | null>(null);
+  const POS_KEY = "auguredu_augur_bubble_pos";
+  const FAB = 56;
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{ id: number; startX: number; startY: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const fabRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(POS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.x === "number" && typeof parsed?.y === "number") setPos(parsed);
+      }
+    } catch {}
+  }, []);
+
+  function clampPos(x: number, y: number) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    return { x: Math.min(Math.max(x, 8), Math.max(8, vw - FAB - 8)), y: Math.min(Math.max(y, 8), Math.max(8, vh - FAB - 8)) };
+  }
+
+  function onFabPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const rect = fabRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    dragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, ox: rect.left, oy: rect.top, moved: false };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+
+  function onFabPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.startX, dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 5) return;
+    d.moved = true;
+    setPos(clampPos(d.ox + dx, d.oy + dy));
+  }
+
+  function onFabPointerUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (d.moved) {
+      try { localStorage.setItem(POS_KEY, JSON.stringify(pos ?? clampPos(d.ox + (e.clientX - d.startX), d.oy + (e.clientY - d.startY)))); } catch {}
+    }
+    dragRef.current = null;
+  }
+
+  function toggleBubble() {
+    if (dragRef.current?.moved) return;
+    setOpen((v) => !v);
+  }
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
@@ -114,7 +165,9 @@ export function AugurBubble() {
   return (
     <>
       {open && (
-        <div className="fixed bottom-24 right-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur">
+        <div
+          style={pos ? { left: Math.min(Math.max(pos.x + FAB / 2 - 176, 16), Math.max(16, window.innerWidth - 368)), bottom: window.innerHeight - pos.y + 12 } : undefined}
+          className="fixed bottom-24 right-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent">
@@ -204,9 +257,15 @@ export function AugurBubble() {
       )}
 
       <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label={open ? "Hide Augur" : "Ask Augur"}
-        className="fixed bottom-5 right-4 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-xl transition-transform hover:scale-105"
+        ref={fabRef}
+        onPointerDown={onFabPointerDown}
+        onPointerMove={onFabPointerMove}
+        onPointerUp={onFabPointerUp}
+        onClick={toggleBubble}
+        style={pos ? { left: pos.x, top: pos.y } : undefined}
+        aria-label={open ? "Hide Augur" : "Ask Augur — drag to move"}
+        title="Drag to move"
+        className="fixed bottom-5 right-4 z-50 inline-flex h-14 w-14 cursor-grab items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-xl transition-transform hover:scale-105 active:cursor-grabbing touch-none select-none"
       >
         {open ? <X className="h-5 w-5" /> : <MessageCircle className="h-6 w-6" />}
       </button>
