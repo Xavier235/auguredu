@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { Sparkles, LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown } from "lucide-react";
+import { Sparkles, LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Hexagon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -109,14 +109,16 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="relative z-50 w-full">
+    <header className="header-glow-line sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#050510]/70 backdrop-blur-xl saturate-150">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
-        <Link to="/" className="flex items-center gap-2 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent glow-primary">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+        <Link to="/" className="group relative flex items-center gap-3">
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-cyan-300/30 bg-gradient-to-br from-cyan-400/20 via-violet-500/20 to-fuchsia-500/20 shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)] ring-1 ring-white/10">
+            <Sparkles className="h-5 w-5 text-cyan-200 drop-shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
+            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-cyan-300 ring-pulse" />
           </div>
-          <span className="font-display text-lg font-semibold tracking-tight">
-            Augur<span className="text-gradient">.edu</span>
+          <span className="flex flex-col leading-none">
+            <span className="font-display text-[17px] font-bold tracking-[0.14em] text-white">AUGUR<span className="text-gradient">.EDU</span></span>
+            <span className="mt-1 hidden text-[8px] font-semibold uppercase tracking-[0.32em] text-cyan-200/70 sm:block">Predict · Elevate</span>
           </span>
         </Link>
 
@@ -129,7 +131,7 @@ export function SiteHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+                  className={`nav-link-glow gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-cyan-400/10 text-cyan-100" : "text-white/70 hover:text-white"}`}
                 >
                   {section.label}
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -161,7 +163,7 @@ export function SiteHeader() {
           onClick={toggle}
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="h-9 w-9 shrink-0 rounded-full bg-background/50"
+          className="h-9 w-9 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur hover:border-cyan-300/30 hover:text-cyan-200"
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -214,7 +216,7 @@ export function SiteHeader() {
           ) : (
             <Link
               to="/auth"
-              className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-all hover:bg-primary/90 hover:glow-primary"
+              className="btn-futur btn-shine rounded-full px-5 py-2 text-sm font-semibold text-white"
             >
               Sign in
             </Link>
@@ -227,7 +229,7 @@ export function SiteHeader() {
           variant="outline"
           size="icon"
           onClick={() => setOpen((v) => !v)}
-          className="h-9 w-9 shrink-0 rounded-full bg-background/50 xl:hidden"
+          className="h-9 w-9 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur xl:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
         >
@@ -238,7 +240,7 @@ export function SiteHeader() {
       {/* Mobile drawer */}
       {open && (
         <div className="xl:hidden">
-          <div className="mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur">
+          <div className="glass-strong mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl p-4">
             <form
               onSubmit={submitSearch}
               className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2"

@@ -5,16 +5,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 hover:-translate-y-px hover:shadow-md active:scale-[0.97] active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "group relative inline-flex items-center justify-center gap-2 whitespace-nowrap overflow-hidden rounded-full text-sm font-semibold cursor-pointer transition-all duration-250 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050510] hover:-translate-y-[2px] active:scale-[0.96] active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+        default: "btn-futur btn-shine text-white shadow-[0_10px_36px_-10px_rgba(34,211,238,0.7)] hover:shadow-[0_14px_44px_-8px_rgba(34,211,238,0.85),0_0_28px_-4px_rgba(139,92,246,0.5)]",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+          "border border-cyan-300/25 bg-white/[0.04] backdrop-blur text-white/90 shadow-sm hover:border-cyan-300/50 hover:bg-cyan-400/10 hover:text-white hover:shadow-[0_0_20px_-4px_rgba(34,211,238,0.5)]",
+        secondary: "bg-white/[0.06] text-white/90 backdrop-blur border border-white/10 shadow-sm hover:bg-white/10 hover:border-cyan-300/30 hover:shadow-[0_0_20px_-4px_rgba(139,92,246,0.4)]",
+        ghost: "text-white/70 hover:bg-white/[0.06] hover:text-white hover:shadow-[0_0_16px_-4px_rgba(34,211,238,0.3)]",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

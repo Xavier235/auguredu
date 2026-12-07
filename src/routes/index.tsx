@@ -36,26 +36,31 @@ function Home() {
     : "";
 
   return (
-    <div className="bg-grid min-h-screen">
+    <div className="relative min-h-screen bg-[#050510] text-white">
       <SiteHeader />
-
-      <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-7xl px-6 pt-20 pb-24 md:pt-28">
+      <main className="relative">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="orb orb-float left-[-120px] top-[-80px] h-[420px] w-[420px] bg-cyan-400/25" />
+          <div className="orb orb-float-slow right-[-140px] top-[40px] h-[480px] w-[480px] bg-violet-500/25" />
+          <div className="orb orb-float left-[38%] top-[420px] h-[320px] w-[320px] bg-fuchsia-400/15" />
+          <div className="absolute inset-0 bg-grid opacity-70" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,transparent_40%,rgba(5,5,16,0.55)_100%)]" />
+        </div>
+        <section className="relative mx-auto max-w-7xl px-6 pt-20 pb-24 md:pt-28">
           <div className="mx-auto max-w-4xl text-center">
             {user && (
               <p className="mb-4 text-sm font-semibold text-primary">
                 Welcome back{displayName ? `, ${displayName}` : ""}.
               </p>
             )}
-            <div className="mb-8 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-medium text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-              Built on outcomes from 200k+ student profiles
+            <div className="mb-8 inline-flex items-center gap-3 rounded-full glass-strong px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-cyan-100/90">
+              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-200" /></span>
+              Live · 200k+ student profiles
             </div>
 
-            <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight md:text-7xl">
+            <h1 className="font-display text-5xl font-bold leading-[0.98] tracking-tight md:text-7xl">
               Predict the academic <br />
-              future you're <span className="text-gradient">actually building</span>.
+              future you're <span className="text-gradient-via">actually building</span>.
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
@@ -72,7 +77,7 @@ function Home() {
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/predictor"
-                className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-medium text-primary-foreground transition-all hover:glow-primary"
+                className="btn-futur btn-shine group inline-flex items-center gap-2 rounded-full px-8 py-4 text-sm font-bold text-white"
               >
                 Run my prediction
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -87,19 +92,32 @@ function Home() {
           </div>
 
           {/* Stat band */}
-          <div className="mx-auto mt-20 grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="stagger mx-auto mt-20 grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-3">
             {[
-              { k: "94%", v: "Grade-prediction accuracy on holdout set" },
-              { k: "60s", v: "Average time to your first result" },
-              { k: "12", v: "Signals analyzed per student" },
+              { k: "94%", v: "Grade-prediction accuracy on holdout set", sub: "HOLDOUT · VALIDATED" },
+              { k: "60s", v: "Average time to your first result", sub: "AVG · 12 SIGNALS" },
+              { k: "200k+", v: "Student profiles powering the model", sub: "DATASET · LIVE" },
             ].map((s) => (
-              <div key={s.k} className="glass rounded-2xl p-6">
-                <div className="font-display text-4xl font-semibold text-gradient">
+              <div key={s.k} className="glass hud-corner group relative overflow-hidden rounded-3xl p-6 transition-all duration-300 hover:-translate-y-2 hover:border-cyan-300/40 hover:shadow-[0_20px_50px_-16px_rgba(34,211,238,0.45)]">
+                <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-cyan-400/20 blur-2xl transition-opacity group-hover:opacity-100" />
+                <div className="futuristic-label text-cyan-200/70">{s.sub}</div>
+                <div className="mt-3 font-display text-5xl font-bold tracking-tight text-white drop-shadow-[0_0_18px_rgba(34,211,238,0.35)]">
                   {s.k}
                 </div>
-                <div className="mt-2 text-sm text-muted-foreground">{s.v}</div>
+                <div className="mt-2 text-sm leading-relaxed text-white/55">{s.v}</div>
               </div>
             ))}
+          </div>
+          {/* floating glass HUD cards */}
+          <div className="pointer-events-none absolute right-10 top-24 hidden xl:block float-soft">
+            <div className="glass-strong rounded-2xl px-4 py-3 text-xs text-cyan-100 shadow-[0_0_32px_-6px_rgba(34,211,238,0.6)]">
+              <span className="futuristic-label text-white/50">Admission</span><br/><span className="font-display text-lg font-bold">87% · High</span>
+            </div>
+          </div>
+          <div className="pointer-events-none absolute left-8 top-[340px] hidden xl:block float-soft" style={{animationDelay:'-2s'}}>
+            <div className="glass rounded-2xl px-4 py-3 text-xs text-violet-100">
+              <span className="futuristic-label text-white/50">CGPA Forecast</span><br/><span className="font-display text-lg font-bold">4.21 / 5.0</span>
+            </div>
           </div>
         </section>
 
@@ -141,9 +159,9 @@ function Home() {
               <Link
                 key={i}
                 to={f.to}
-                className="glass group relative flex flex-col overflow-hidden rounded-3xl p-7 transition-all hover:-translate-y-1"
+                className="glass tilt-card hud-corner group relative flex flex-col overflow-hidden rounded-[28px] p-7 hover:border-cyan-300/40 hover:shadow-[0_28px_60px_-20px_rgba(34,211,238,0.45)]"
               >
-                <div className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary/30 to-accent/30 ring-1 ring-primary/40">
+                <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-400/15 to-violet-500/15 shadow-[0_0_24px_-6px_rgba(34,211,238,0.6)]">
                   <f.icon className="h-5 w-5 text-foreground" />
                 </div>
                 <h3 className="font-display text-xl font-semibold">{f.title}</h3>
@@ -241,7 +259,8 @@ function Home() {
 
         {/* CTA */}
         <section className="mx-auto max-w-7xl px-6 py-20">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-accent p-12 text-center md:p-20">
+          <div className="glow-border relative overflow-hidden rounded-[32px] p-12 text-center md:p-20">
+            <div className="absolute inset-0 bg-gradient-to-br from-cyan-400/15 via-violet-500/15 to-fuchsia-500/10" />
             <div className="absolute inset-0 bg-grid opacity-20" />
             <div className="relative">
               <h2 className="font-display text-4xl font-semibold text-primary-foreground md:text-5xl">

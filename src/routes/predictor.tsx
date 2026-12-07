@@ -140,7 +140,7 @@ function PredictorPage() {
   const uni = getUniversity(input.universityId);
 
   return (
-    <div className="bg-grid min-h-screen">
+    <div className="relative min-h-screen bg-[#050510] text-white"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">
@@ -512,7 +512,7 @@ function ResultPanel({
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+                  className="meter-animated h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 shadow-[0_0_18px_rgba(34,211,238,0.7)]"
                   style={{
                     width: `${Math.min(100, (b.value / Math.max(b.weight, 1)) * 100)}%`,
                   }}
@@ -655,9 +655,9 @@ function CourseRow({ c }: { c: CoursePrediction }) {
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
+        <div className="h-2 flex-1 overflow-hidden rounded-full border border-cyan-300/10 bg-white/[0.05]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
+            className="meter-animated h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 shadow-[0_0_18px_rgba(34,211,238,0.7)]"
             style={{ width: `${c.admissionChance}%` }}
           />
         </div>
