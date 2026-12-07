@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { Sparkles, LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Hexagon } from "lucide-react";
+import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Hexagon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -116,10 +116,7 @@ export function SiteHeader() {
     <header className="header-glow-line sticky top-0 z-50 w-full border-b border-white/[0.06] bg-[#050510]/70 backdrop-blur-xl saturate-150">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
         <Link to="/" className="group relative flex items-center gap-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-cyan-300/30 bg-gradient-to-br from-cyan-400/20 via-violet-500/20 to-fuchsia-500/20 shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)] ring-1 ring-white/10">
-            <Sparkles className="h-5 w-5 text-cyan-200 drop-shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
-            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-cyan-300 ring-pulse" />
-          </div>
+          <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)]" />
           <span className="flex flex-col leading-none">
             <span className="font-display text-[17px] font-bold tracking-[0.14em] text-white">AUGUR<span className="text-gradient">.EDU</span></span>
             <span className="mt-1 hidden text-[8px] font-semibold uppercase tracking-[0.32em] text-cyan-200/70 sm:block">Predict · Elevate</span>

@@ -207,7 +207,6 @@ function PricingPage() {
           <span className="rounded-full border border-border px-3 py-1.5">Secured by Paystack</span>
           <span className="rounded-full border border-border px-3 py-1.5">Instant activation</span>
           <span className="rounded-full border border-border px-3 py-1.5">Naira pricing · Nigeria-first</span>
-          <span className="rounded-full border border-border px-3 py-1.5">Test mode in this build</span>
         </div>
       </main>
       <SiteFooter />
