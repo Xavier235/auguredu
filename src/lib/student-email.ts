@@ -31,5 +31,20 @@ export function friendlyAuthError(raw: string | undefined): string {
   if (m.includes("user already registered")) return "An account with that email already exists. Try signing in.";
   if (m.includes("rate limit")) return "Too many attempts — wait a moment and try again.";
   if (m.includes("password") && m.includes("6")) return "Password must be at least 6 characters.";
+  if (m.includes("provider") && m.includes("not enabled")) {
+    return "This sign-in method isn't enabled in Supabase yet. Enable it under Authentication → Providers (Google / Phone) and try again.";
+  }
+  if (m.includes("phone") && (m.includes("not enabled") || m.includes("provider"))) {
+    return "Phone login isn't enabled in Supabase yet. Enable Authentication → Providers → Phone (Twilio/Vonage) and try again.";
+  }
+  if (m.includes("invalid phone") || m.includes("invalid mobile")) {
+    return "That phone number doesn't look right. Try 0803 123 4567 or +2348031234567.";
+  }
+  if (m.includes("invalid otp") || m.includes("token has expired") || m.includes("expired")) {
+    return "That code is wrong or expired. Tap “Use a different number” and request a new code.";
+  }
+  if (m.includes("redirect") || m.includes("url")) {
+    return "Sign-in redirect isn't allowed for this site. Add this site's URL under Supabase → Authentication → URL Configuration.";
+  }
   return raw || "Something went wrong. Please try again.";
 }
