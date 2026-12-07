@@ -14,12 +14,14 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CgpaRouteImport } from './routes/cgpa'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ExamRouteImport } from './routes/exam'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as PredictorRouteImport } from './routes/predictor'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -59,6 +61,11 @@ const ChatRoute = ChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CoursesRoute = CoursesRouteImport.update({
+  id: '/courses',
+  path: '/courses',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExamRoute = ExamRouteImport.update({
   id: '/exam',
   path: '/exam',
@@ -87,6 +94,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizRoute = QuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -161,12 +173,14 @@ export interface FileRoutesByFullPath {
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quiz': typeof QuizRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -187,12 +201,14 @@ export interface FileRoutesByTo {
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quiz': typeof QuizRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -214,12 +230,14 @@ export interface FileRoutesById {
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
   '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quiz': typeof QuizRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -242,12 +260,14 @@ export interface FileRouteTypes {
     | '/campus'
     | '/cgpa'
     | '/chat'
+    | '/courses'
     | '/exam'
     | '/how-it-works'
     | '/predictor'
     | '/pricing'
     | '/profile'
     | '/projects'
+    | '/quiz'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
@@ -268,12 +288,14 @@ export interface FileRouteTypes {
     | '/campus'
     | '/cgpa'
     | '/chat'
+    | '/courses'
     | '/exam'
     | '/how-it-works'
     | '/predictor'
     | '/pricing'
     | '/profile'
     | '/projects'
+    | '/quiz'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
@@ -294,12 +316,14 @@ export interface FileRouteTypes {
     | '/campus'
     | '/cgpa'
     | '/chat'
+    | '/courses'
     | '/exam'
     | '/how-it-works'
     | '/predictor'
     | '/pricing'
     | '/profile'
     | '/projects'
+    | '/quiz'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
@@ -321,12 +345,14 @@ export interface RootRouteChildren {
   CampusRoute: typeof CampusRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
+  CoursesRoute: typeof CoursesRoute
   ExamRoute: typeof ExamRoute
   HowItWorksRoute: typeof HowItWorksRoute
   PredictorRoute: typeof PredictorRoute
   PricingRoute: typeof PricingRoute
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
+  QuizRoute: typeof QuizRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -379,6 +405,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/courses': {
+      id: '/courses'
+      path: '/courses'
+      fullPath: '/courses'
+      preLoaderRoute: typeof CoursesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/exam': {
       id: '/exam'
       path: '/exam'
@@ -419,6 +452,13 @@ declare module '@tanstack/react-router' {
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz': {
+      id: '/quiz'
+      path: '/quiz'
+      fullPath: '/quiz'
+      preLoaderRoute: typeof QuizRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -521,12 +561,14 @@ const rootRouteChildren: RootRouteChildren = {
   CampusRoute: CampusRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
+  CoursesRoute: CoursesRoute,
   ExamRoute: ExamRoute,
   HowItWorksRoute: HowItWorksRoute,
   PredictorRoute: PredictorRoute,
   PricingRoute: PricingRoute,
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
+  QuizRoute: QuizRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { AuthProvider } from "@/hooks/use-auth";
 import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
+import { Onboarding } from "@/components/onboarding";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -79,7 +80,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Augur.edu — Predict Admission, Forecast CGPA, Ace JAMB/WAEC/NECO" },
+      { name: "description", content: "Augur.edu predicts Nigerian university admission chances, forecasts CGPA, and helps you study NUC courses with an AI buddy. Free JAMB/WAEC/NECO quiz practice." },
       { name: "author", content: "Augur.edu" },
+      { property: "og:title", content: "Augur.edu — Predict Admission, Forecast CGPA, Ace JAMB/WAEC/NECO" },
+      { property: "og:description", content: "Predict admission chances at LASU, UNILAG, UI, OAU and more. Forecast CGPA and practise JAMB/WAEC/NECO quizzes free." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Augur.edu — Predict Admission, Forecast CGPA" },
       { name: "google-site-verification", content: "b764gfRQ2N6gJW8GIVLD9jHaN25V8Fm4IxMzzsEt2n8" },
       { property: "og:site_name", content: "Augur.edu" },
     ],
@@ -122,6 +130,7 @@ function RootComponent() {
           <PaymentNotifier />
           <Outlet />
           <AugurBubble />
+          <Onboarding />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>

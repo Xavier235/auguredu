@@ -250,3 +250,11 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
   html { scroll-behavior: auto; }
 }
+
+
+/* Print: clean prediction report */
+@media print {
+  header, footer, .no-print { display: none !important; }
+  body { background: #fff !important; color: #111 !important; }
+  .glass, .glass-strong { background: #fff !important; box-shadow: none !important; border: 1px solid #ddd !important; color: #111 !important; }
+}
