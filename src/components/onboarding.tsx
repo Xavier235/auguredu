@@ -19,9 +19,11 @@ export function Onboarding() {
   if (!show) return null;
   const done = () => { try { localStorage.setItem(KEY, "1"); } catch {} setShow(false); };
   const S = STEPS[step];
+  // Non-blocking welcome: anchored bottom sheet, no full-screen backdrop,
+  // so the page underneath stays scrollable (fixes "scrolling not working").
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-label="Welcome to Augur.edu">
-      <div className="glass-strong w-full max-w-md rounded-[28px] p-7 relative">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex items-end justify-center p-4" role="dialog" aria-label="Welcome to Augur.edu">
+      <div className="glass-strong pointer-events-auto w-full max-w-md rounded-[28px] p-7 relative shadow-2xl">
         <button onClick={done} aria-label="Skip welcome" className="absolute right-4 top-4 rounded-full p-1 hover:bg-white/10"><X className="h-4 w-4" /></button>
         <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-400/15 to-violet-500/15"><S.icon className="h-5 w-5 text-cyan-200" /></div>
         <div className="text-[11px] uppercase tracking-[0.2em] text-cyan-200/70">Welcome · {step + 1} of {STEPS.length}</div>

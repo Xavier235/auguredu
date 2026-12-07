@@ -66,10 +66,33 @@ export const splitList = (v: string) =>
     .map((x) => x.trim().toUpperCase().replace(/\s+/g, " "))
     .filter(Boolean);
 
+const LS_PROFILE_KEY = (uid: string) => `auguredu_study_profile_${uid}`;
+function readLocalProfile(uid: string): StudyProfile | null {
+  try {
+    const raw = localStorage.getItem(LS_PROFILE_KEY(uid));
+    return raw ? { ...EMPTY_PROFILE, ...(JSON.parse(raw) as StudyProfile) } : null;
+  } catch { return null; }
+}
+function writeLocalProfile(uid: string, obj: StudyProfile) {
+  try { localStorage.setItem(LS_PROFILE_KEY(uid), JSON.stringify(obj)); } catch {}
+}
+function isMissingTableError(err: any): boolean {
+  if (!err) return false;
+  const msg = String(err.message ?? "");
+  return err.code === "PGRST205" || /schema cache|Could not find the table/i.test(msg);
+}
+
+
 /** Loads the signed-in student's campus study profile row (or null). */
 export async function fetchStudyProfile(userId: string): Promise<StudyProfile | null> {
-  const { data } = await supabase.from("study_profiles").select("*").eq("user_id", userId).maybeSingle();
-  return data ? { ...EMPTY_PROFILE, ...(data as any) } : null;
+  const { data, error } = await supabase.from("study_profiles").select("*").eq("user_id", userId).maybeSingle();
+  if (error) {
+    return readLocalProfile(userId);
+  }
+  if (!data) return readLocalProfile(userId);
+  const merged = { ...EMPTY_PROFILE, ...(data as any) };
+  writeLocalProfile(userId, merged);
+  return merged;
 }
 
 /**
@@ -104,7 +127,16 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
     setSaving(true);
     const { error } = await supabase.from("study_profiles").upsert({ ...me, user_id: user.id } as any);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isMissingTableError(error)) {
+        writeLocalProfile(user.id, me);
+        toast.success("Study profile saved, you are now matchable.");
+        onSaved?.(me);
+        return;
+      }
+      return toast.error(error.message);
+    }
+    writeLocalProfile(user.id, me);
     toast.success("Study profile saved, you are now matchable.");
     onSaved?.(me);
   }

@@ -21,7 +21,13 @@ export function ExamPapers() {
       .eq("user_id", user.id)
       .maybeSingle()
       .then(({ data }) => {
-        const d = (data ?? {}) as any;
+        let d: any = (data ?? {}) as any;
+        if (!data) {
+          try {
+            const raw = localStorage.getItem(`auguredu_track_setup_${user.id}`);
+            if (raw) d = JSON.parse(raw) as any;
+          } catch {}
+        }
         setTrack(d.track ?? "");
         setStream(d.stream ?? "");
         if (d.track === "waec" || d.track === "neco" || d.track === "jamb") setBoard(d.track);

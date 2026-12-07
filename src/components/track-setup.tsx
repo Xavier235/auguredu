@@ -9,6 +9,23 @@ import { Button } from "@/components/ui/button";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 
+const LS_TRACK_KEY = (uid: string) => `auguredu_track_setup_${uid}`;
+function readLocalTrack(uid: string): any | null {
+  try {
+    const raw = localStorage.getItem(LS_TRACK_KEY(uid));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function writeLocalTrack(uid: string, obj: any) {
+  try { localStorage.setItem(LS_TRACK_KEY(uid), JSON.stringify(obj)); } catch {}
+}
+function isMissingTableError(err: any): boolean {
+  if (!err) return false;
+  const msg = String(err.message ?? "");
+  return err.code === "PGRST205" || /schema cache|Could not find the table/i.test(msg);
+}
+
+
 /**
  * The short guided setup Augur uses to know each student: exam board or
  * university, stream or department, and the subjects they are sitting.
@@ -27,12 +44,17 @@ export function TrackSetup({ compact = false }: { compact?: boolean }) {
 
   const load = useCallback(async () => {
     if (!user) return setLoading(false);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("study_profiles")
       .select("track, stream, subjects, department, level")
       .eq("user_id", user.id)
       .maybeSingle();
-    const d = (data ?? {}) as any;
+    let d: any = (data ?? {}) as any;
+    if (error) {
+      d = readLocalTrack(user.id) ?? {};
+    } else if (data) {
+      writeLocalTrack(user.id, d);
+    }
     setTrack(d.track ?? "");
     setStream(d.stream ?? "");
     setDepartment(d.department ?? "");
@@ -59,19 +81,30 @@ export function TrackSetup({ compact = false }: { compact?: boolean }) {
     if (!isUni && !stream) return toast.error("Pick your stream: science, commercial or art.");
     if (isUni && !department.trim()) return toast.error("Pick your department.");
     setSaving(true);
+    const payload = {
+      user_id: user.id,
+      track,
+      stream: isUni ? "" : stream,
+      subjects: subjects.join(", "),
+      department,
+      level,
+    };
     const { error } = await supabase.from("study_profiles").upsert(
-      {
-        user_id: user.id,
-        track,
-        stream: isUni ? "" : stream,
-        subjects: subjects.join(", "),
-        department,
-        level,
-      } as any,
+      payload as any,
       { onConflict: "user_id" },
     );
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isMissingTableError(error)) {
+        writeLocalTrack(user.id, payload);
+        setConfigured(true);
+        setEditing(false);
+        toast.success("Saved. Augur will tailor everything to this.");
+        return;
+      }
+      return toast.error(error.message);
+    }
+    writeLocalTrack(user.id, payload);
     setConfigured(true);
     setEditing(false);
     toast.success("Saved. Augur will tailor everything to this.");

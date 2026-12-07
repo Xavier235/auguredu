@@ -263,14 +263,16 @@ a, button { -webkit-tap-highlight-color: transparent; }
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: auto;
+  height: auto;
 }
 body {
-  touch-action: manipulation;
-  overscroll-behavior-y: none;
-  /* Prevent iOS rubber-band scroll while keeping natural pull-to-refresh elsewhere */
+  /* explicitly allow vertical panning so page scroll always works */
+  touch-action: pan-y;
+  overscroll-behavior-y: auto;
   position: relative;
   min-height: 100dvh;
+  height: auto;
 }
 img, picture, video {
   -webkit-user-drag: none;
@@ -303,11 +305,11 @@ img, picture, video {
   }
 }
 /* Prevent horizontal overflow on small screens */
-html, body { overflow-x: hidden; }
+html, body { overflow-x: hidden; overflow-x: clip; }
 body { max-width: 100%; }
 /* PWA standalone: no browser chrome bounce */
 @media (display-mode: standalone) {
-  html { overscroll-behavior: none; }
+  html { overscroll-behavior: auto; }
   body { -webkit-user-select: auto; }
 }
 /* Prevent double-tap zoom delay */
