@@ -35,6 +35,7 @@ import { Route as TimetableRouteImport } from './routes/timetable'
 import { Route as UpgradeRouteImport } from './routes/upgrade'
 import { Route as WeaknessRouteImport } from './routes/weakness'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibraryItemIdRouteImport } from './routes/library.$itemId'
 import { Route as ReadPdfIdRouteImport } from './routes/read.$pdfId'
@@ -172,6 +173,11 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   path: '/admin/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/callback',
+  path: '/callback',
+  getParentRoute: () => AuthRoute,
+} as any)
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
   id: '/library/',
   path: '/library/',
@@ -206,7 +212,7 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
@@ -240,7 +247,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
@@ -264,6 +271,7 @@ export interface FileRoutesByTo {
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library': typeof LibraryIndexRoute
@@ -275,7 +283,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/auth': typeof AuthRoute
+  '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/upgrade': typeof UpgradeRoute
   '/weakness': typeof WeaknessRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
@@ -335,6 +344,7 @@ export interface FileRouteTypes {
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
+    | '/auth/callback'
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
+    | '/auth/callback'
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/upgrade'
     | '/weakness'
     | '/admin/payments'
+    | '/auth/callback'
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
@@ -414,7 +426,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  AuthRoute: typeof AuthRoute
+  AuthRoute: typeof AuthRouteWithChildren
   CampusRoute: typeof CampusRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
@@ -630,6 +642,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/library/': {
       id: '/library/'
       path: '/library'
@@ -675,10 +694,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthRouteChildren {
+  AuthCallbackRoute: typeof AuthCallbackRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthCallbackRoute: AuthCallbackRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  AuthRoute: AuthRoute,
+  AuthRoute: AuthRouteWithChildren,
   CampusRoute: CampusRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
