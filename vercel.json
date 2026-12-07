@@ -33,7 +33,7 @@
   "crons": [
     {
       "path": "/api/cron/push",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }

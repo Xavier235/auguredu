@@ -1,0 +1,11 @@
+name: Push cron
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger push endpoint
+        run: curl -sSf -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://auguredu-lrb4.vercel.app/api/cron/push
