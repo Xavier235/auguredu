@@ -8,4 +8,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger push endpoint
-        run: curl -sSf -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://auguredu-lrb4.vercel.app/api/cron/push
+        run: |
+          curl -sSf -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://auguredu-lrb4.vercel.app/api/cron/push
