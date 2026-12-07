@@ -196,7 +196,7 @@
     transform-style: preserve-3d; will-change: transform;
   }
   .tilt-card:hover { transform: translateY(-6px) rotateX(2deg) rotateY(-2deg); }
-  .header-glow-line { position: relative; }
+  .header-glow-line { /* sticky header is the positioned ancestor for the ::after glow */ }
   .header-glow-line::after {
     content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
     background: linear-gradient(90deg, transparent, oklch(0.75 0.18 195 / 0.8), oklch(0.65 0.22 275 / 0.8), transparent);
