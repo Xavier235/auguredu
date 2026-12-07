@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v8";
-const RUNTIME_CACHE = "augur-runtime-v8";
+const CORE_CACHE = "augur-core-v9";
+const RUNTIME_CACHE = "augur-runtime-v9";
 
 const CORE_ASSETS = [
   "/",

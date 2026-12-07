@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Send } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { ChatBubble, ChatComposer, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
 
 type Msg = {
   id: string;
@@ -11,6 +12,8 @@ type Msg = {
   body: string;
   created_at: string;
 };
+
+const QUICK_REPLIES = ["Let's fix a time", "I'll bring past questions", "Done for today"];
 
 export function GroupChat({
   groupId,
@@ -26,6 +29,7 @@ export function GroupChat({
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await (supabase as any)
@@ -40,6 +44,8 @@ export function GroupChat({
   }, [groupId]);
 
   useEffect(() => {
+    setMessages([]);
+    setLoading(true);
     load();
     const channel = supabase
       .channel(`group-chat-${groupId}`)
@@ -58,13 +64,41 @@ export function GroupChat({
     };
   }, [groupId, load]);
 
+  const scrollBottom = useCallback(() => {
+    const el = scrollerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length]);
+    scrollBottom();
+  }, [messages.length, scrollBottom]);
+
+  const rendered = useMemo(() => {
+    const out: React.ReactNode[] = [];
+    let lastDay = "";
+    messages.forEach((m) => {
+      const day = dayLabel(m.created_at);
+      if (day !== lastDay) {
+        out.push(<DayDivider key={`day-${day}-${m.id}`} label={day} />);
+        lastDay = day;
+      }
+      const mine = m.user_id === userId;
+      out.push(
+        <ChatBubble
+          key={m.id}
+          mine={mine}
+          name={m.sender_name}
+          body={m.body}
+          time={formatMsgTime(m.created_at)}
+        />,
+      );
+    });
+    return out;
+  }, [messages, userId]);
 
   async function send() {
     const body = text.trim();
-    if (!body) return;
+    if (!body || sending) return;
     setSending(true);
     const { error } = await (supabase as any)
       .from("study_group_messages")
@@ -72,70 +106,41 @@ export function GroupChat({
     setSending(false);
     if (error) return toast.error(error.message);
     setText("");
+    scrollBottom();
   }
 
   return (
-    <div className="mt-3 rounded-2xl border border-border bg-background/60 p-3">
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-        Group chat
-      </div>
-
-      <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+    <div className="flex flex-col rounded-2xl border border-border bg-background/50">
+      <div
+        ref={scrollerRef}
+        className="chat-scroll h-[420px] space-y-3 overflow-y-auto px-3 py-3 sm:h-[480px]"
+      >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
             <Loader2 className="h-3 w-3 animate-spin" /> Loading messages
           </div>
         ) : messages.length === 0 ? (
-          <p className="py-3 text-xs text-muted-foreground">
-            No messages yet. Say hello and agree on what to read today.
-          </p>
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+            <p className="text-sm font-medium">No messages yet</p>
+            <p className="text-xs text-muted-foreground">Say hello and agree on what to read today.</p>
+          </div>
         ) : (
-          messages.map((m) => {
-            const mine = m.user_id === userId;
-            return (
-              <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs ${
-                    mine ? "bg-primary text-primary-foreground" : "border border-border bg-surface/60"
-                  }`}
-                >
-                  {!mine && (
-                    <div className="mb-0.5 text-[10px] font-semibold opacity-70">{m.sender_name}</div>
-                  )}
-                  <div className="whitespace-pre-wrap break-words">{m.body}</div>
-                  <div className="mt-0.5 text-[9px] opacity-60">
-                    {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          rendered
         )}
         <div ref={endRef} />
       </div>
 
-      <div className="mt-3 flex items-center gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send();
-            }
-          }}
-          placeholder="Message your group"
-          className="flex-1 rounded-full border border-border bg-background/60 px-4 py-2 text-xs outline-none focus:border-primary"
-        />
-        <button
-          onClick={send}
-          disabled={sending || !text.trim()}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-          aria-label="Send message"
-        >
-          {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-        </button>
+      <div className="px-3 pb-1 pt-1">
+        <QuickReplies items={QUICK_REPLIES} onPick={(t) => setText(t)} />
       </div>
+
+      <ChatComposer
+        value={text}
+        onChange={setText}
+        onSend={send}
+        sending={sending}
+        placeholder="Message your group"
+      />
     </div>
   );
 }

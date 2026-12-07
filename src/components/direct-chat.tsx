@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Send, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
+import { ChatBubble, ChatComposer, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
+
+const QUICK_REPLIES = ["Hello! When are you free?", "Let's plan a study session", "I'll bring past questions"];
 
 /** One to one chat between two matched students. */
 export function DirectChat({
@@ -24,6 +27,7 @@ export function DirectChat({
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -57,9 +61,36 @@ export function DirectChat({
     };
   }, [load, userId, peerId]);
 
+  const scrollBottom = useCallback(() => {
+    const el = scrollerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length]);
+    scrollBottom();
+  }, [messages.length, scrollBottom]);
+
+  const rendered = useMemo(() => {
+    const out: React.ReactNode[] = [];
+    let lastDay = "";
+    messages.forEach((m) => {
+      const day = dayLabel(m.created_at);
+      if (day !== lastDay) {
+        out.push(<DayDivider key={`day-${day}-${m.id}`} label={day} />);
+        lastDay = day;
+      }
+      out.push(
+        <ChatBubble
+          key={m.id}
+          mine={m.sender_id === userId}
+          name={peerLabel}
+          body={m.body}
+          time={formatMsgTime(m.created_at)}
+        />,
+      );
+    });
+    return out;
+  }, [messages, userId, peerLabel]);
 
   async function send() {
     const body = text.trim();
@@ -74,53 +105,48 @@ export function DirectChat({
     if (error) return toast.error(error.message);
     setText("");
     setMessages((prev) => [...prev, data as Msg]);
+    scrollBottom();
   }
 
   return (
-    <div className="mt-3 rounded-2xl border border-border bg-card/80 p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="text-xs font-semibold">Chat with {peerLabel}</span>
-        <button onClick={onClose} aria-label="Close chat" className="rounded-full p-1 hover:bg-muted">
-          <X className="h-3.5 w-3.5" />
+    <div className="mt-3 flex flex-col rounded-2xl border border-border bg-card/80">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <span className="text-sm font-semibold">Chat with {peerLabel}</span>
+        <button onClick={onClose} aria-label="Close chat" className="rounded-full p-1.5 hover:bg-muted">
+          <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+
+      <div
+        ref={scrollerRef}
+        className="chat-scroll h-[360px] space-y-3 overflow-y-auto px-3 py-3 sm:h-[420px]"
+      >
         {loading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading messages
+          </div>
         ) : messages.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Say hello and plan a reading session.</p>
+          <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+            <p className="text-sm font-medium">Start the conversation</p>
+            <p className="text-xs text-muted-foreground">Say hello and plan a reading session.</p>
+          </div>
         ) : (
-          messages.map((m) => (
-            <div key={m.id} className={m.sender_id === userId ? "flex justify-end" : ""}>
-              <div
-                className={`max-w-[80%] rounded-2xl px-3 py-1.5 text-xs ${
-                  m.sender_id === userId ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                }`}
-              >
-                {m.body}
-              </div>
-            </div>
-          ))
+          rendered
         )}
         <div ref={endRef} />
       </div>
-      <div className="mt-2 flex gap-2">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Type a message"
-          className="flex-1 rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs outline-none focus:border-primary"
-        />
-        <button
-          onClick={send}
-          disabled={sending || !text.trim()}
-          aria-label="Send"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-        >
-          <Send className="h-3.5 w-3.5" />
-        </button>
+
+      <div className="px-3 pb-1 pt-1">
+        <QuickReplies items={QUICK_REPLIES} onPick={(t) => setText(t)} />
       </div>
+
+      <ChatComposer
+        value={text}
+        onChange={setText}
+        onSend={send}
+        sending={sending}
+        placeholder="Type a message"
+      />
     </div>
   );
 }

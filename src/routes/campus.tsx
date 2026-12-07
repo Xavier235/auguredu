@@ -27,6 +27,8 @@ import {
   MessageCircle,
   MessagesSquare,
   Settings2,
+  Search,
+  ChevronDown,
 } from "lucide-react";
 
 export const Route = createFileRoute("/campus")({
@@ -129,6 +131,50 @@ function matchDetail(me: StudyProfile, other: StudyProfile) {
   return { score: Math.min(100, s), reasons, sharedCourses };
 }
 
+function ScoreRing({ score }: { score: number }) {
+  const r = 18;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative h-12 w-12 shrink-0" title={`${score}% match`}>
+      <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
+        <circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" className="stroke-border" />
+        <circle
+          cx="22"
+          cy="22"
+          r={r}
+          fill="none"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - score / 100)}
+          className="stroke-primary transition-all duration-700"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold text-primary">
+        {score}%
+      </span>
+    </div>
+  );
+}
+
+function CapacityBar({ count, capacity }: { count: number; capacity: number }) {
+  const pct = capacity > 0 ? Math.min(100, Math.round((count / capacity) * 100)) : 0;
+  const full = capacity > 0 && count >= capacity;
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+        <div
+          className={`h-full rounded-full transition-all duration-500 ${full ? "bg-amber-400" : "bg-primary"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className={`text-[10px] font-semibold ${full ? "text-amber-400" : "text-muted-foreground"}`}>
+        {full ? "Full" : `${count}/${capacity}`}
+      </span>
+    </div>
+  );
+}
+
 function CampusPage() {
   const { user } = useAuth();
   const [me, setMe] = useState<StudyProfile>(EMPTY_PROFILE);
@@ -141,6 +187,9 @@ function CampusPage() {
   const [tab, setTab] = useState<Tab>("matches");
   const [dmWith, setDmWith] = useState<string | null>(null);
   const [openChat, setOpenChat] = useState<string | null>(null);
+  const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
+  const [groupQuery, setGroupQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<"all" | "joined" | "open">("all");
   const [newGroup, setNewGroup] = useState({
     name: "",
     topic: "",
@@ -200,6 +249,29 @@ function CampusPage() {
     [groups, myGroups],
   );
 
+  const openSeats = useMemo(
+    () => groups.reduce((acc, g) => acc + Math.max(0, (g.capacity || 0) - (counts[g.id] ?? 0)), 0),
+    [groups, counts],
+  );
+
+  const filteredGroups = useMemo(() => {
+    const q = groupQuery.trim().toLowerCase();
+    return groups.filter((g) => {
+      if (groupFilter === "joined" && !myGroups.includes(g.id)) return false;
+      if (groupFilter === "open" && (g.capacity || 0) - (counts[g.id] ?? 0) <= 0) return false;
+      if (!q) return true;
+      const hay = [g.name, g.topic, g.school, g.department].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }, [groups, groupQuery, groupFilter, myGroups, counts]);
+
+  // Keep a chat selected whenever there is at least one joined group.
+  useEffect(() => {
+    if (joinedGroups.length > 0 && !joinedGroups.some((g) => g.id === openChat)) {
+      setOpenChat(joinedGroups[0].id);
+    }
+  }, [joinedGroups, openChat]);
+
   async function createGroup() {
     if (!user) return toast.error("Sign in to create a group.");
     if (!newGroup.name.trim()) return toast.error("Give the group a name.");
@@ -227,16 +299,35 @@ function CampusPage() {
 
   async function toggleGroup(id: string, joined: boolean) {
     if (!user) return toast.error("Sign in to join a group.");
+    // Optimistic update so the count and button flip instantly.
+    setCounts((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + (joined ? -1 : 1)) }));
+    setMyGroups((prev) =>
+      joined ? prev.filter((g) => g !== id) : [...prev, id],
+    );
     const { error } = joined
       ? await supabase.from("study_group_members").delete().eq("group_id", id).eq("user_id", user.id)
       : await supabase.from("study_group_members").insert({ group_id: id, user_id: user.id } as any);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      load();
+      return;
+    }
     toast.success(joined ? "You left the group." : "You joined the group.");
-    if (!joined) setOpenChat(id);
+    if (!joined) {
+      setOpenChat(id);
+      setTab("chats");
+    }
     load();
   }
 
   const summary = studyProfileSummary(me);
+  const activeGroup = joinedGroups.find((g) => g.id === openChat) ?? null;
+
+  const tabBadges: Record<Tab, number | null> = {
+    matches: matches.length || null,
+    groups: groups.length || null,
+    chats: joinedGroups.length || null,
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -278,114 +369,126 @@ function CampusPage() {
               </div>
               <Link
                 to="/settings"
-                className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/20"
+                className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20"
               >
                 <Settings2 className="h-4 w-4" />
                 {summary ? "Edit study profile" : "Set up study profile"}
               </Link>
             </section>
 
-            {/* Mobile tabs */}
-            <div className="flex gap-1.5 lg:hidden">
+            {/* Tabs */}
+            <div className="flex gap-1.5">
               {TABS.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition-all duration-300 ${
                     tab === t.id
-                      ? "border-primary bg-primary/15 text-primary"
-                      : "border-border text-muted-foreground"
+                      ? "border-primary bg-primary/15 text-primary shadow-sm shadow-primary/10"
+                      : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
                   }`}
                 >
                   <t.icon className="h-3.5 w-3.5" /> {t.label}
-                  {t.id === "chats" && joinedGroups.length > 0 && (
-                    <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">
-                      {joinedGroups.length}
+                  {tabBadges[t.id] !== null && (
+                    <span
+                      className={`rounded-full px-1.5 py-px text-[10px] font-bold ${
+                        tab === t.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {tabBadges[t.id]}
                     </span>
                   )}
                 </button>
               ))}
             </div>
 
-            {/* Active chats */}
-            <section className={`glass rounded-3xl p-6 ${tab === "chats" ? "block" : "hidden"} lg:block`}>
+            {/* Matches */}
+            <section className={`glass rounded-3xl p-6 ${tab === "matches" ? "block" : "hidden"}`}>
               <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
-                <MessagesSquare className="h-4 w-4 text-primary" /> Active chats
+                <Sparkles className="h-4 w-4 text-primary" /> Your matches
               </h2>
-              {joinedGroups.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Join a study group and its chat opens here, right on this page.
-                </p>
-              ) : (
-                <div className="mt-4 grid gap-4">
-                  {joinedGroups.map((g) => (
-                    <div key={g.id} className="rounded-2xl border border-border bg-background/50 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold">{g.name}</h3>
-                        <span className="text-[11px] text-muted-foreground">
-                          {counts[g.id] ?? 0}/{g.capacity} members
-                        </span>
-                      </div>
-                      {g.meeting_place || g.meeting_time ? (
-                        <p className="mt-1 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                          {g.meeting_place && (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3" /> {g.meeting_place}
-                            </span>
-                          )}
-                          {g.meeting_time && (
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> {g.meeting_time}
-                            </span>
-                          )}
-                        </p>
-                      ) : null}
-                      {user && openChat !== null && openChat !== g.id ? null : null}
-                      <GroupChat
-                        groupId={g.id}
-                        userId={user.id}
-                        senderName={String(
-                          user.user_metadata?.display_name ?? user.email?.split("@")[0] ?? "Student",
-                        ).slice(0, 60)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-              {/* Matches */}
-              <section className={`glass rounded-3xl p-6 ${tab === "matches" ? "block" : "hidden"} lg:block`}>
-                <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
-                  <Sparkles className="h-4 w-4 text-primary" /> Your matches
-                </h2>
-                {matches.length === 0 ? (
-                  <p className="mt-3 text-sm text-muted-foreground">
+              {/* Stats strip */}
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {[
+                  { label: "Matches", value: matches.length },
+                  { label: "Groups joined", value: joinedGroups.length },
+                  { label: "Open seats", value: openSeats },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-2xl border border-border bg-background/50 px-3 py-3 text-center">
+                    <div className="font-display text-xl font-bold text-primary">{s.value}</div>
+                    <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                      {s.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {matches.length === 0 ? (
+                <div className="mt-6 rounded-2xl border border-dashed border-border bg-background/40 p-8 text-center">
+                  <Sparkles className="mx-auto h-6 w-6 text-primary" />
+                  <p className="mt-2 text-sm font-medium">
                     {me.school
-                      ? "No matches yet, check back as more students join."
-                      : "Set up your study profile with your school, department and level, and matches will appear here."}
+                      ? "No matches yet — check back as more students join."
+                      : "Set up your study profile and matches will appear here."}
                   </p>
-                ) : (
-                  <div className="mt-4 grid gap-3">
-                    {matches.map(({ p, score, reasons }) => (
-                      <div key={p.user_id} className="rounded-2xl border border-border bg-background/50 p-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                            {score}% match
-                          </span>
-                          <span className="text-sm font-medium">
-                            {p.department || "Student"} · {p.level} level
-                          </span>
+                  {!me.school && (
+                    <Link
+                      to="/settings"
+                      className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                    >
+                      <Settings2 className="h-3.5 w-3.5" /> Set up my study profile
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {matches.map(({ p, score, reasons }) => {
+                    const expanded = expandedMatch === p.user_id;
+                    return (
+                      <div
+                        key={p.user_id}
+                        className="flex flex-col rounded-2xl border border-border bg-background/50 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10"
+                      >
+                        <div className="flex items-start gap-3">
+                          <ScoreRing score={score} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium">
+                              {p.department || "Student"} · {p.level} level
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {[p.school, p.campus_area, p.hostel].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
                         </div>
-                        <p className="mt-1.5 text-xs text-muted-foreground">
-                          {[p.school, p.campus_area, p.hostel].filter(Boolean).join(" · ")}
-                        </p>
+
                         {reasons.length > 0 && (
-                          <p className="mt-1 text-[11px] text-muted-foreground">{reasons.slice(0, 3).join(" · ")}</p>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedMatch(expanded ? null : p.user_id)}
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                          >
+                            <ChevronDown
+                              className={`h-3 w-3 transition-transform duration-300 ${expanded ? "rotate-180" : ""}`}
+                            />
+                            Why this match ({reasons.length})
+                          </button>
                         )}
-                        {p.about && <p className="mt-1.5 text-xs text-muted-foreground">{p.about}</p>}
+                        <div
+                          className={`overflow-hidden transition-all duration-300 ${expanded ? "max-h-40 opacity-100" : "max-h-0 opacity-0"}`}
+                        >
+                          <ul className="mt-1.5 space-y-1">
+                            {reasons.map((r) => (
+                              <li key={r} className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+                                <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                <span>{r}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {p.about && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{p.about}</p>}
                         <p className="mt-2 text-[11px] text-muted-foreground">
                           {p.availability && (
                             <span className="mr-3 inline-flex items-center gap-1">
@@ -394,106 +497,151 @@ function CampusPage() {
                           )}
                           {p.contact_handle && <span>Reach: {p.contact_handle}</span>}
                         </p>
-                        {user && (dmWith === p.user_id ? (
-                          <DirectChat
-                            userId={user.id}
-                            peerId={p.user_id}
-                            peerLabel={p.department || "your match"}
-                            senderName={user.email?.split("@")[0] ?? "Student"}
-                            onClose={() => setDmWith(null)}
-                          />
-                        ) : (
-                          <button
-                            onClick={() => setDmWith(p.user_id)}
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
-                          >
-                            <MessageCircle className="h-3 w-3" /> Message
-                          </button>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
 
-              {/* Groups */}
-              <section className={`glass rounded-3xl p-6 ${tab === "groups" ? "block" : "hidden"} lg:block`}>
-                <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
-                  <Users className="h-4 w-4 text-primary" /> Study groups
-                </h2>
-
-                <div className="mt-4 grid gap-2 rounded-2xl border border-border bg-background/50 p-4">
-                  <input
-                    value={newGroup.name}
-                    onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })}
-                    placeholder="Group name, e.g. CSC 201 night readers"
-                    className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
-                  />
-                  <input
-                    value={newGroup.topic}
-                    onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })}
-                    placeholder="What you are studying"
-                    className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
-                  />
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input
-                      value={newGroup.meeting_place}
-                      onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })}
-                      placeholder="Meeting place, e.g. Main library"
-                      className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
-                    />
-                    <input
-                      value={newGroup.meeting_time}
-                      onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })}
-                      placeholder="Meeting time, e.g. Tue and Thu 6pm"
-                      className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
-                    />
-                  </div>
-                  <button
-                    onClick={createGroup}
-                    disabled={creating}
-                    className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-                  >
-                    {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create group
-                  </button>
-                </div>
-
-                <div className="mt-4 grid gap-3">
-                  {groups.length === 0 && (
-                    <p className="text-sm text-muted-foreground">No groups yet, be the first to start one.</p>
-                  )}
-                  {groups.map((g) => {
-                    const joined = myGroups.includes(g.id);
-                    return (
-                      <div key={g.id} className="rounded-2xl border border-border bg-background/50 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold">{g.name}</h3>
-                          <span className="text-[11px] text-muted-foreground">
-                            {counts[g.id] ?? 0}/{g.capacity} members
-                          </span>
+                        <div className="mt-auto pt-2">
+                          {user && (dmWith === p.user_id ? (
+                            <DirectChat
+                              userId={user.id}
+                              peerId={p.user_id}
+                              peerLabel={p.department || "your match"}
+                              senderName={user.email?.split("@")[0] ?? "Student"}
+                              onClose={() => setDmWith(null)}
+                            />
+                          ) : (
+                            <button
+                              onClick={() => setDmWith(p.user_id)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                            >
+                              <MessageCircle className="h-3 w-3" /> Message
+                            </button>
+                          ))}
                         </div>
-                        {g.topic && <p className="mt-1 text-xs text-muted-foreground">{g.topic}</p>}
-                        <p className="mt-1.5 text-[11px] text-muted-foreground">
-                          {[g.school, g.department, g.level && `${g.level} level`].filter(Boolean).join(" · ")}
-                        </p>
-                        <p className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                          {g.meeting_place && (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3" /> {g.meeting_place}
-                            </span>
-                          )}
-                          {g.meeting_time && (
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> {g.meeting_time}
-                            </span>
-                          )}
-                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Groups */}
+            <section className={`glass rounded-3xl p-6 ${tab === "groups" ? "block" : "hidden"}`}>
+              <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
+                <Users className="h-4 w-4 text-primary" /> Study groups
+              </h2>
+
+              {/* Search + filter chips */}
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    value={groupQuery}
+                    onChange={(e) => setGroupQuery(e.target.value)}
+                    placeholder="Search by name, topic, school or department"
+                    className="w-full rounded-full border border-border bg-background/60 py-2.5 pl-9 pr-4 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary"
+                  />
+                </div>
+                <div className="flex gap-1.5">
+                  {(["all", "joined", "open"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setGroupFilter(f)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                        groupFilter === f
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-border text-muted-foreground hover:border-primary/40"
+                      }`}
+                    >
+                      {f === "open" ? "Open seats" : f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-2 rounded-2xl border border-border bg-background/50 p-4">
+                <input
+                  value={newGroup.name}
+                  onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })}
+                  placeholder="Group name, e.g. CSC 201 night readers"
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+                <input
+                  value={newGroup.topic}
+                  onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })}
+                  placeholder="What you are studying"
+                  className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    value={newGroup.meeting_place}
+                    onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })}
+                    placeholder="Meeting place, e.g. Main library"
+                    className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                  />
+                  <input
+                    value={newGroup.meeting_time}
+                    onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })}
+                    placeholder="Meeting time, e.g. Tue and Thu 6pm"
+                    className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                  />
+                </div>
+                <button
+                  onClick={createGroup}
+                  disabled={creating}
+                  className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                >
+                  {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create group
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {filteredGroups.length === 0 && (
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    {groups.length === 0
+                      ? "No groups yet, be the first to start one."
+                      : "No groups match your search."}
+                  </p>
+                )}
+                {filteredGroups.map((g) => {
+                  const joined = myGroups.includes(g.id);
+                  const count = counts[g.id] ?? 0;
+                  return (
+                    <div
+                      key={g.id}
+                      className="flex flex-col rounded-2xl border border-border bg-background/50 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">{g.name}</h3>
+                        {joined && (
+                          <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            Joined
+                          </span>
+                        )}
+                      </div>
+                      {g.topic && <p className="mt-1 text-xs text-muted-foreground">{g.topic}</p>}
+                      <p className="mt-1.5 text-[11px] text-muted-foreground">
+                        {[g.school, g.department, g.level && `${g.level} level`].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+                        {g.meeting_place && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" /> {g.meeting_place}
+                          </span>
+                        )}
+                        {g.meeting_time && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3 w-3" /> {g.meeting_time}
+                          </span>
+                        )}
+                      </p>
+                      <CapacityBar count={count} capacity={g.capacity || 0} />
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => toggleGroup(g.id, joined)}
-                          className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                             joined
                               ? "border border-border hover:bg-accent/10"
-                              : "bg-primary text-primary-foreground"
+                              : "bg-primary text-primary-foreground hover:bg-primary/90"
                           }`}
                         >
                           {joined ? <LogOut className="h-3 w-3" /> : <LogIn className="h-3 w-3" />}
@@ -501,18 +649,110 @@ function CampusPage() {
                         </button>
                         {joined && (
                           <button
-                            onClick={() => setTab("chats")}
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                            onClick={() => {
+                              setOpenChat(g.id);
+                              setTab("chats");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
                           >
                             <MessagesSquare className="h-3 w-3" /> Open chat
                           </button>
                         )}
                       </div>
-                    );
-                  })}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Active chats */}
+            <section className={`glass rounded-3xl p-6 ${tab === "chats" ? "block" : "hidden"}`}>
+              <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
+                <MessagesSquare className="h-4 w-4 text-primary" /> Active chats
+                {joinedGroups.length > 0 && (
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                    {joinedGroups.length}
+                  </span>
+                )}
+              </h2>
+
+              {joinedGroups.length === 0 ? (
+                <div className="mt-6 rounded-2xl border border-dashed border-border bg-background/40 p-8 text-center">
+                  <MessagesSquare className="mx-auto h-6 w-6 text-primary" />
+                  <p className="mt-2 text-sm font-medium">No active chats yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Join a study group and its chat opens here, right on this page.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab("groups")}
+                    className="mt-3 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                  >
+                    <Users className="h-3.5 w-3.5" /> Browse groups
+                  </button>
                 </div>
-              </section>
-            </div>
+              ) : (
+                <div className="mt-4 grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+                  {/* Mobile chips */}
+                  <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1 lg:hidden">
+                    {joinedGroups.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setOpenChat(g.id)}
+                        className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          openChat === g.id
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-border text-muted-foreground"
+                        }`}
+                      >
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Desktop list */}
+                  <div className="hidden flex-col gap-2 lg:flex">
+                    {joinedGroups.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setOpenChat(g.id)}
+                        className={`rounded-2xl border p-3 text-left transition-colors ${
+                          openChat === g.id
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-background/50 hover:border-primary/40"
+                        }`}
+                      >
+                        <div className="text-sm font-semibold">{g.name}</div>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
+                          {counts[g.id] ?? 0}/{g.capacity} members
+                          {g.meeting_time ? ` · ${g.meeting_time}` : ""}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Selected chat */}
+                  <div className="min-w-0">
+                    {activeGroup && user ? (
+                      <GroupChat
+                        key={activeGroup.id}
+                        groupId={activeGroup.id}
+                        userId={user.id}
+                        senderName={String(
+                          user.user_metadata?.display_name ?? user.email?.split("@")[0] ?? "Student",
+                        ).slice(0, 60)}
+                      />
+                    ) : (
+                      <p className="rounded-2xl border border-dashed border-border bg-background/40 p-8 text-center text-sm text-muted-foreground">
+                        Pick a group to open its chat.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
         )}
       </main>

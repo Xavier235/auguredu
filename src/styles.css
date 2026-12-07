@@ -322,3 +322,15 @@ a, button { touch-action: manipulation; }
 @media (max-width: 640px) {
   .orb, .glow-primary, .glow-cyan { filter: blur(50px); }
 }
+
+/* Chat panes: thin, subtle scrollbar */
+.chat-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 25%, transparent) transparent;
+}
+.chat-scroll::-webkit-scrollbar { width: 6px; }
+.chat-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, currentColor 22%, transparent);
+  border-radius: 999px;
+}
+.chat-scroll::-webkit-scrollbar-track { background: transparent; }
