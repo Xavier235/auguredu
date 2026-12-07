@@ -47,7 +47,7 @@ export function PaymentNotifier() {
             });
           } else if (row.status === "rejected") {
             toast.error(`${planName} receipt was rejected`, {
-              description: row.admin_notes || "Check the Upgrade page for details.",
+              description: row.admin_notes || "Check the Pricing page for details.",
               duration: 8000,
             });
           }

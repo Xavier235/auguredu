@@ -46,7 +46,7 @@ function Home() {
           <div className="orb orb-float-slow right-[-140px] top-[40px] h-[480px] w-[480px] bg-violet-500/25" />
           <div className="orb orb-float left-[38%] top-[420px] h-[320px] w-[320px] bg-fuchsia-400/15" />
           <div className="absolute inset-0 bg-grid opacity-70" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,transparent_40%,rgba(5,5,16,0.55)_100%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,transparent_40%,rgba(5,5,16,0.18)_100%)]" />
         </div>
         <section className="relative mx-auto max-w-7xl px-6 pt-20 pb-24 md:pt-28">
           <div className="mx-auto max-w-4xl text-center">

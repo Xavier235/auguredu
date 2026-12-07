@@ -110,10 +110,9 @@
   .dark body, html.dark body {
     background-color: #050510;
     background-image:
-      radial-gradient(ellipse 90% 60% at 15% 0%, oklch(0.55 0.22 195 / 0.22), transparent 55%),
-      radial-gradient(ellipse 70% 55% at 85% 10%, oklch(0.50 0.22 275 / 0.28), transparent 60%),
-      radial-gradient(ellipse 60% 45% at 50% 110%, oklch(0.55 0.18 195 / 0.14), transparent 60%);
-    background-attachment: fixed;
+      radial-gradient(ellipse 70% 60% at 20% 0%, oklch(0.60 0.20 195 / 0.20), transparent 60%),
+      radial-gradient(ellipse 70% 60% at 80% 0%, oklch(0.58 0.20 275 / 0.20), transparent 60%),
+      radial-gradient(ellipse 80% 50% at 50% 100%, oklch(0.55 0.18 330 / 0.10), transparent 65%);
   }
   h1,h2,h3,h4,h5 { font-family: var(--font-display); letter-spacing: -0.02em; }
   ::selection { background: oklch(0.75 0.18 195 / 0.35); color: white; }
@@ -135,8 +134,8 @@
       linear-gradient(oklch(0.72 0.10 240 / 0.07) 1px, transparent 1px),
       linear-gradient(90deg, oklch(0.72 0.10 240 / 0.07) 1px, transparent 1px);
     background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, black 30%, transparent 75%);
-    -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, black 30%, transparent 75%);
+    mask-image: radial-gradient(ellipse 100% 90% at 50% 30%, black 45%, transparent 95%);
+    -webkit-mask-image: radial-gradient(ellipse 100% 90% at 50% 30%, black 45%, transparent 95%);
   }
   .bg-grid-fine {
     background-image:

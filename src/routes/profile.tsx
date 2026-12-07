@@ -873,7 +873,7 @@ function PremiumBanner({ tier, expiresAt }: { tier: string; expiresAt: string | 
             </div>
           </div>
           <Link
-            to="/upgrade"
+            to="/pricing"
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow hover:opacity-95"
           >
             <Zap className="h-4 w-4" /> Upgrade
@@ -935,7 +935,7 @@ function PremiumBanner({ tier, expiresAt }: { tier: string; expiresAt: string | 
             <Sparkles className="h-3.5 w-3.5" /> Open chat
           </Link>
           <Link
-            to="/upgrade"
+            to="/pricing"
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-4 py-2 text-xs font-medium hover:bg-accent/20"
           >
             Manage plan
