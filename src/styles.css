@@ -258,3 +258,66 @@ a, button { -webkit-tap-highlight-color: transparent; }
   body { background: #fff !important; color: #111 !important; }
   .glass, .glass-strong { background: #fff !important; box-shadow: none !important; border: 1px solid #ddd !important; color: #111 !important; }
 }
+
+/* ===== PWA / mobile optimization (phones + iPads) ===== */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+body {
+  touch-action: manipulation;
+  overscroll-behavior-y: none;
+  /* Prevent iOS rubber-band scroll while keeping natural pull-to-refresh elsewhere */
+  position: relative;
+  min-height: 100dvh;
+}
+img, picture, video {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+/* iOS 100vh bug: prefer dvh, fall back to vh */
+.min-h-screen {
+  min-height: 100svh;
+}
+/* Safe-area helpers for notched phones / iPads */
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* Prevent input zoom on iOS (font < 16px triggers auto-zoom) */
+@media (max-width: 768px) {
+  input, select, textarea, [contenteditable] {
+    font-size: 16px !important;
+  }
+}
+/* Large touch targets */
+@media (pointer: coarse) {
+  button, a, [role="button"], input, select, textarea {
+    min-height: 44px;
+  }
+  button[class*="rounded-full"], a[class*="rounded-full"] {
+    min-width: 44px;
+  }
+}
+/* Prevent horizontal overflow on small screens */
+html, body { overflow-x: hidden; }
+body { max-width: 100%; }
+/* PWA standalone: no browser chrome bounce */
+@media (display-mode: standalone) {
+  html { overscroll-behavior: none; }
+  body { -webkit-user-select: auto; }
+}
+/* Prevent double-tap zoom delay */
+a, button { touch-action: manipulation; }
+/* Readable tables on phones: allow scroll */
+.table-wrapper, .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+/* Reduce motion-safe glow cost on low-power phones */
+@media (max-width: 640px) {
+  .orb, .glow-primary, .glow-cyan { filter: blur(50px); }
+}

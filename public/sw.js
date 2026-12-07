@@ -1,0 +1,87 @@
+// Augur.edu service worker — installable PWA, offline-aware, cache-safe.
+const CORE_CACHE = "augur-core-v2";
+const RUNTIME_CACHE = "augur-runtime-v2";
+
+const CORE_ASSETS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-192-maskable.png",
+  "/icon-512-maskable.png",
+  "/apple-touch-icon.png",
+  "/favicon.ico",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CORE_CACHE)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
+      .catch(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CORE_CACHE && key !== RUNTIME_CACHE) return caches.delete(key);
+          })
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  // Only handle same-origin; let Supabase/auth go straight to network.
+  if (url.origin !== self.location.origin) return;
+
+  // Navigation: network-first, fall back to cached "/" when offline.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request, { ignoreSearch: true });
+          if (cached) return cached;
+          const home = await caches.match("/", { ignoreSearch: true });
+          if (home) return home;
+          return new Response("You are offline. Please reconnect and try again.", {
+            status: 503,
+            headers: { "Content-Type": "text/html" },
+          });
+        })
+    );
+    return;
+  }
+
+  // Static assets: stale-while-revalidate.
+  if (/\.(js|css|png|jpg|jpeg|svg|ico|woff2?|webp)$/.test(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+            return response;
+          })
+          .catch(() => cached);
+        return cached || network;
+      })
+    );
+  }
+});
