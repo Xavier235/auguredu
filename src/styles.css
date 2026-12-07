@@ -388,3 +388,48 @@ a, button { touch-action: manipulation; }
 :root:not(.dark) .border-white\/15:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.7); }
 :root:not(.dark) [class*="bg-white/"]:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(0.24 0.05 260 / 0.05); }
 :root:not(.dark) .bg-white:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(1 0 0); }
+
+/* ===== Light mode readability fixes: pale-on-dark text classes -> strong colors =====
+   (Campus stays dark via .augur-dark-zone; gradient/buttons keep white text.) */
+:root:not(.dark) .text-cyan-50:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-cyan-100:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-cyan-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-cyan-300:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.12 210); }
+:root:not(.dark) .text-cyan-100\/90:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-cyan-200\/70:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.12 210); }
+:root:not(.dark) .text-amber-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-amber-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-amber-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.47 0.13 70); }
+:root:not(.dark) .text-emerald-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-emerald-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-emerald-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.47 0.13 160); }
+:root:not(.dark) .text-rose-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-rose-300:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.16 25); }
+:root:not(.dark) .text-gray-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-gray-300:not(.augur-dark-zone):not(.augur-dark-zone *) { color: var(--color-muted-foreground); }
+:root:not(.dark) .text-white\/30:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 60%, transparent); }
+:root:not(.dark) .text-white\/25:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 58%, transparent); }
+:root:not(.dark) .text-white\/20:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 56%, transparent); }
+/* Placeholders and gradient headline text */
+:root:not(.dark) ::placeholder { color: color-mix(in oklab, var(--color-foreground) 55%, transparent) !important; }
+:root:not(.dark) .text-gradient { background: linear-gradient(100deg, oklch(0.50 0.14 195) 0%, oklch(0.48 0.15 235) 40%, oklch(0.52 0.17 275) 100%); }
+:root:not(.dark) .text-gradient-via { background: linear-gradient(90deg, oklch(0.52 0.13 195), oklch(0.52 0.15 250), oklch(0.55 0.16 300), oklch(0.52 0.13 195)); }
+/* Dark scrims -> light surfaces in light mode */
+:root:not(.dark) .bg-black\/30:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(1 0 0 / 0.78); }
+:root:not(.dark) .bg-black\/80:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(0.22 0.05 260 / 0.50); }
+/* White text inside dark scrims or solid colored buttons stays white */
+:root:not(.dark) [class*="bg-black/"] .text-white,
+:root:not(.dark) [class*="bg-emerald-500"] .text-white,
+:root:not(.dark) [class*="bg-emerald-600"] .text-white,
+:root:not(.dark) [class*="bg-green-500"] .text-white { color: oklch(0.99 0.005 260); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/90 { color: oklch(0.99 0.005 260 / 0.9); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/80 { color: oklch(0.99 0.005 260 / 0.8); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/70 { color: oklch(0.99 0.005 260 / 0.7); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/60 { color: oklch(0.99 0.005 260 / 0.6); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/50 { color: oklch(0.99 0.005 260 / 0.55); }
+:root:not(.dark) [class*="bg-black/"] .text-white\/40 { color: oklch(0.99 0.005 260 / 0.5); }
+:root:not(.dark) [class*="bg-black/"] .placeholder\:text-white\/40::placeholder { color: oklch(0.99 0.005 260 / 0.55) !important; }
+/* Extra faint borders */
+:root:not(.dark) .border-white\/5:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.75 0.03 260 / 0.4); }
+:root:not(.dark) .border-white\/20:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.8); }
+:root:not(.dark) .border-white:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.7); }
