@@ -66,6 +66,7 @@ type SavedPrediction = {
 type Profile = {
   id: string;
   display_name: string | null;
+  username: string | null;
   avatar_url: string | null;
   school: string | null;
   level: string | null;
@@ -77,8 +78,9 @@ type Profile = {
 const LEVELS = ["Prospective (JAMB)", "100L", "200L", "300L", "400L", "500L", "600L", "Graduate"];
 
 function computeCompleteness(p: Profile | null): { pct: number; missing: string[] } {
-  if (!p) return { pct: 0, missing: ["display name", "school", "level", "bio", "avatar"] };
+  if (!p) return { pct: 0, missing: ["username", "display name", "school", "level", "bio", "avatar"] };
   const checks: [string, boolean][] = [
+    ["username", !!p.username?.trim()],
     ["display name", !!p.display_name?.trim()],
     ["school", !!p.school?.trim()],
     ["level", !!p.level?.trim()],
@@ -104,6 +106,7 @@ function ProfilePage() {
   const [tab, setTab] = useState<"overview" | "predictions" | "history">("overview");
   const [form, setForm] = useState<Partial<Profile>>({});
   const [saving, setSaving] = useState(false);
+  const [usernameError, setUsernameError] = useState("");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -155,10 +158,29 @@ function ProfilePage() {
 
   const saveProfile = async () => {
     if (!user) return;
+    const username = (form.username || "").trim().replace(/^@/, "").toLowerCase();
+    setUsernameError("");
+    if (!/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)) {
+      setUsernameError("Use 3–24 lowercase letters, numbers or underscores.");
+      toast.error("That username is not valid.");
+      return;
+    }
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("username", username)
+      .neq("id", user.id)
+      .maybeSingle();
+    if (existing) {
+      setUsernameError("That username is already taken.");
+      toast.error("That username is already taken.");
+      return;
+    }
     setSaving(true);
     const payload = {
       id: user.id,
       display_name: form.display_name?.trim() || null,
+      username,
       school: form.school?.trim() || null,
       level: form.level || null,
       bio: form.bio?.trim() || null,
@@ -167,10 +189,12 @@ function ProfilePage() {
     const { error } = await supabase.from("profiles").upsert(payload, { onConflict: "id" });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      const msg = error.code === "23505" ? "That username is already taken." : error.message;
+      setUsernameError(msg);
+      toast.error(msg);
       return;
     }
-    setProfile((p) => ({ ...(p || { id: user.id, display_name: null, avatar_url: null, school: null, level: null, bio: null }), ...payload }));
+    setProfile((p) => ({ ...(p || { id: user.id, display_name: null, username: null, avatar_url: null, school: null, level: null, bio: null }), ...payload }));
     setEditing(false);
     toast.success("Profile saved");
   };
@@ -193,7 +217,7 @@ function ProfilePage() {
         .upsert({ id: user.id, avatar_url: path }, { onConflict: "id" });
       if (error) throw error;
       setProfile((p) =>
-        p ? { ...p, avatar_url: path } : { id: user.id, display_name: null, avatar_url: path, school: null, level: null, bio: null },
+        p ? { ...p, avatar_url: path } : { id: user.id, display_name: null, username: null, avatar_url: path, school: null, level: null, bio: null },
       );
       setForm((f) => ({ ...f, avatar_url: path }));
       toast.success("Avatar updated");
@@ -276,6 +300,9 @@ function ProfilePage() {
                     </span>
                   )}
                 </h1>
+                {profile?.username && (
+                  <div className="mt-1 text-sm font-medium text-primary">@{profile.username}</div>
+                )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/40 px-2.5 py-1">
                     <Mail className="h-3 w-3" /> {user?.email}
@@ -338,7 +365,7 @@ function ProfilePage() {
                 <div className="mt-0.5 font-display text-xl font-semibold">
                   {completeness.pct}%{" "}
                   <span className="text-sm font-normal text-muted-foreground">
-                    {completeness.pct === 100 ? "— all set!" : `· ${5 - completeness.missing.length}/5 complete`}
+                    {completeness.pct === 100 ? "— all set!" : `· ${6 - completeness.missing.length}/6 complete`}
                   </span>
                 </div>
               </div>
@@ -386,6 +413,24 @@ function ProfilePage() {
                   onChange={(e) => setForm({ ...form, display_name: e.target.value })}
                   placeholder="Ada Lovelace"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="username">Username</Label>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">@</span>
+                  <Input
+                    id="username"
+                    value={form.username || ""}
+                    onChange={(e) => {
+                      setForm({ ...form, username: e.target.value.replace(/^@/, "").toLowerCase() });
+                      setUsernameError("");
+                    }}
+                    placeholder="debola_123"
+                    maxLength={24}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">3–24 characters: lowercase letters, numbers and underscores.</p>
+                {usernameError && <p className="text-xs font-medium text-destructive">{usernameError}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sch">School / University</Label>
@@ -679,7 +724,8 @@ function OverviewPanel({
         </h3>
         <dl className="mt-4 space-y-3 text-sm">
           <Row label="Email" value={user} />
-          <Row label="Display name" value={profile?.display_name || "—"} />
+          <Row label="Username" value={profile?.username ? `@${profile.username}` : "—"} />
+    <Row label="Display name" value={profile?.display_name || "—"} />
           <Row label="School" value={profile?.school || "—"} />
           <Row label="Level" value={profile?.level || "—"} />
         </dl>

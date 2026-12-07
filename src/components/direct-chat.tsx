@@ -8,17 +8,19 @@ type Msg = { id: string; sender_id: string; recipient_id: string; body: string; 
 
 const QUICK_REPLIES = ["Hello! When are you free?", "Let's plan a study session", "I'll bring past questions"];
 
-/** One to one chat between two matched students. */
+/** One to one chat between discoverable campus students. */
 export function DirectChat({
   userId,
   peerId,
   peerLabel,
+  peerUsername,
   senderName,
   onClose,
 }: {
   userId: string;
   peerId: string;
   peerLabel: string;
+  peerUsername?: string;
   senderName: string;
   onClose: () => void;
 }) {
@@ -119,7 +121,7 @@ export function DirectChat({
     <div className="mt-3 flex flex-col overflow-hidden rounded-2xl border border-border bg-card/80">
       <div className="flex items-center">
         <div className="min-w-0 flex-1">
-          <ChatHeader name={peerLabel} />
+          <ChatHeader name={peerLabel} subtitle={peerUsername ? `@${peerUsername}` : undefined} />
         </div>
         <button onClick={onClose} aria-label="Close chat" className="mr-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
           <X className="h-4 w-4" />

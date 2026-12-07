@@ -1,0 +1,171 @@
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.16), transparent 34%),
+    radial-gradient(circle at 50% 55%, rgba(168, 85, 247, 0.13), transparent 44%),
+    #050510;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.app-splash--fade {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.app-splash__stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 28px;
+}
+
+.app-splash__beams {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  top: 50%;
+  left: 50%;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(34, 211, 238, 0.12) 30deg, transparent 70deg, rgba(168, 85, 247, 0.1) 130deg, transparent 175deg, rgba(34, 211, 238, 0.12) 250deg, transparent 310deg);
+  filter: blur(2px);
+  animation: app-splash-spin 4.5s linear infinite;
+  opacity: 0.75;
+}
+
+.app-splash__icon-wrap {
+  position: relative;
+  width: clamp(112px, 28vmin, 148px);
+  aspect-ratio: 1;
+  overflow: visible;
+  border-radius: 32px;
+  animation: app-splash-breathe 1.4s ease-in-out infinite alternate;
+}
+
+.app-splash__icon {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 32px;
+  box-shadow:
+    0 0 28px rgba(34, 211, 238, 0.38),
+    0 0 82px rgba(168, 85, 247, 0.28),
+    inset 0 0 24px rgba(255, 255, 255, 0.08);
+}
+
+.app-splash__halo {
+  position: absolute;
+  inset: -22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(103, 232, 249, 0.22), rgba(168, 85, 247, 0.12) 38%, transparent 68%);
+  filter: blur(10px);
+  animation: app-splash-halo 1.5s ease-in-out infinite alternate;
+}
+
+.app-splash__star-glow {
+  position: absolute;
+  z-index: 3;
+  top: 18%;
+  right: 16%;
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255,255,255,0.96), rgba(103,232,249,0.54) 34%, transparent 72%);
+  filter: blur(1px);
+  opacity: 0.8;
+  animation: app-splash-star 1.25s ease-in-out infinite alternate;
+}
+
+.app-splash__shine-sweep {
+  position: absolute;
+  z-index: 4;
+  inset: -20%;
+  border-radius: inherit;
+  background: linear-gradient(112deg, transparent 38%, rgba(255,255,255,0.34) 49%, transparent 61%);
+  transform: translateX(-38%) skewX(-12deg);
+  animation: app-splash-sweep 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.app-splash__progress {
+  position: relative;
+  width: min(190px, 56vw);
+  height: 5px;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255,255,255,0.1);
+}
+
+.app-splash__progress span {
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #67e8f9, #c084fc, #67e8f9, transparent);
+  animation: app-splash-progress 1s ease-in-out infinite;
+}
+
+@keyframes app-splash-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes app-splash-breathe {
+  from { transform: scale(0.99); filter: saturate(1); }
+  to { transform: scale(1.025); filter: saturate(1.18); }
+}
+
+@keyframes app-splash-halo {
+  from { opacity: 0.52; transform: scale(0.96); }
+  to { opacity: 0.92; transform: scale(1.06); }
+}
+
+@keyframes app-splash-star {
+  from { opacity: 0.42; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes app-splash-sweep {
+  0% { transform: translateX(-48%) skewX(-12deg); }
+  55% { transform: translateX(48%) skewX(-12deg); }
+  100% { transform: translateX(48%) skewX(-12deg); }
+}
+
+@keyframes app-splash-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(280%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-splash__beams,
+  .app-splash__icon-wrap,
+  .app-splash__halo,
+  .app-splash__star-glow,
+  .app-splash__shine-sweep,
+  .app-splash__progress span {
+    animation: none;
+  }
+}
+
+.app-splash--nav {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.12), transparent 32%),
+    radial-gradient(circle at 50% 55%, rgba(168, 85, 247, 0.09), transparent 42%),
+    rgba(5, 5, 16, 0.96);
+}
+
+.app-splash--nav .app-splash__stage {
+  transform: scale(0.94);
+}
+
+.app-splash--nav .app-splash__icon-wrap {
+  width: clamp(88px, 22vmin, 116px);
+}

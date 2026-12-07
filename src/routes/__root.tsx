@@ -20,6 +20,7 @@ import { PwaPrompt } from "@/components/pwa-prompt";
 import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
+import { AppSplash } from "@/components/app-splash";
 
 
 function NotFoundComponent() {
@@ -157,6 +158,7 @@ function RootComponent() {
 
       <ThemeProvider>
         <AuthProvider>
+          <AppSplash />
           <AnnouncementBar />
           <PaymentNotifier />
           <Outlet />

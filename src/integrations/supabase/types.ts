@@ -473,6 +473,7 @@ export type Database = {
           subscription_expires_at: string | null
           subscription_tier: string
           updated_at: string
+          username: string | null
           verified_domain: string | null
         }
         ComputedFields: never
@@ -488,6 +489,7 @@ export type Database = {
           subscription_expires_at?: string | null
           subscription_tier?: string
           updated_at?: string
+          username?: string | null
           verified_domain?: string | null
         }
         Update: {
@@ -502,6 +504,7 @@ export type Database = {
           subscription_expires_at?: string | null
           subscription_tier?: string
           updated_at?: string
+          username?: string | null
           verified_domain?: string | null
         }
         Relationships: []

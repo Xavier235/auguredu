@@ -37,12 +37,13 @@ export function AvatarInitials({ name, size = "md" }: { name: string; size?: "sm
   );
 }
 
-export function ChatHeader({ name }: { name: string }) {
+export function ChatHeader({ name, subtitle }: { name: string; subtitle?: string }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
       <AvatarInitials name={name} />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold leading-tight">{name}</p>
+        {subtitle && <p className="truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</p>}
         <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
           <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
           Active now
