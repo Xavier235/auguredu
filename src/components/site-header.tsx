@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { Sparkles, LogOut, Search, Menu, X, ShieldCheck, Crown } from "lucide-react";
+import { Sparkles, LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,6 +8,15 @@ import { NotificationCenter } from "@/components/notification-center";
 import { useTheme } from "@/hooks/use-theme";
 import { Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { alphabeticalBy } from "@/lib/list-order";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export function SiteHeader() {
   const { location } = useRouterState();
@@ -32,26 +41,63 @@ export function SiteHeader() {
     })();
   }, [user?.id]);
 
-  const links = [
-    { to: "/", label: "Home" },
-    { to: "/predictor", label: "JAMB Predictor" },
-    { to: "/cgpa", label: "CGPA" },
-    { to: "/exam", label: "Exams" },
-    { to: "/study-plan", label: "Study Plan" },
-    { to: "/library", label: "Library" },
-    { to: "/projects", label: "Projects" },
-    { to: "/campus", label: "Campus" },
-    { to: "/chat", label: "Chat" },
+  const navSections = [
+    {
+      label: "Study",
+      links: alphabeticalBy(
+        [
+          { to: "/exam", label: "Exams" },
+          { to: "/library", label: "Library" },
+          { to: "/study-plan", label: "Study Plan" },
+        ],
+        (link) => link.label,
+      ),
+    },
+    {
+      label: "Tools",
+      links: alphabeticalBy(
+        [
+          { to: "/cgpa", label: "CGPA" },
+          { to: "/predictor", label: "JAMB Predictor" },
+          { to: "/projects", label: "Projects" },
+          ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),
+        ],
+        (link) => link.label,
+      ),
+    },
+    {
+      label: "Community",
+      links: alphabeticalBy(
+        [
+          { to: "/campus", label: "Campus" },
+          { to: "/chat", label: "Chat" },
+        ],
+        (link) => link.label,
+      ),
+    },
     ...(user
       ? [
-          { to: "/profile", label: "My profile" },
-          { to: "/settings", label: "Settings" },
-          { to: "/weakness", label: "Weak spots" },
-          ...(tier === "free" ? [{ to: "/upgrade", label: "Upgrade" }] : []),
+          {
+            label: "Account",
+            links: alphabeticalBy(
+              [
+                { to: "/profile", label: "My profile" },
+                { to: "/settings", label: "Settings" },
+                ...(tier === "free" ? [{ to: "/upgrade", label: "Upgrade" }] : []),
+              ],
+              (link) => link.label,
+            ),
+          },
         ]
       : []),
-    { to: "/how-it-works", label: "How it works & FAQ" },
+    {
+      label: "Help",
+      links: [{ to: "/how-it-works", label: "How it works & FAQ" }],
+    },
   ];
+
+  const isActive = (path: string) =>
+    location.pathname === path || (path !== "/" && location.pathname.startsWith(`${path}/`));
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -73,24 +119,38 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        {/* Desktop nav */}
-        <nav className="glass hidden max-w-[60vw] items-center gap-1 overflow-x-auto rounded-full px-2 py-1.5 2xl:flex">
-          {links.map((l) => {
-            const active = location.pathname === l.to;
-            return (
-              <Link
-                key={l.to}
-                to={l.to}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
+        {/* Compact desktop navigation, grouped by destination */}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 xl:flex">
+          {navSections.map((section) => (
+            <DropdownMenu key={section.label}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+                >
+                  {section.label}
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-48">
+                <DropdownMenuLabel>{section.label}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {section.links.map((link) => (
+                  <DropdownMenuItem key={link.to} asChild>
+                    <Link
+                      to={link.to}
+                      aria-current={isActive(link.to) ? "page" : undefined}
+                      className={isActive(link.to) ? "font-semibold text-primary" : ""}
+                    >
+                      {link.label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
         </nav>
 
         <Button
@@ -100,7 +160,7 @@ export function SiteHeader() {
           onClick={toggle}
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="h-10 w-10 shrink-0 rounded-full bg-background/50"
+          className="h-9 w-9 shrink-0 rounded-full bg-background/50"
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -108,14 +168,14 @@ export function SiteHeader() {
         {/* Desktop search */}
         <form
           onSubmit={submitSearch}
-          className="hidden items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1.5 xl:flex"
+          className="hidden items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1.5 2xl:flex"
         >
           <Search className="h-3.5 w-3.5 text-muted-foreground" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search…"
-            className="w-40 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </form>
 
@@ -137,16 +197,18 @@ export function SiteHeader() {
               <span className="hidden text-sm text-muted-foreground xl:inline">
                 {user.email}
               </span>
-              <button
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={async () => {
                   await signOut();
                   navigate({ to: "/" });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-4 py-2 text-sm font-medium transition-colors hover:bg-accent/20"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
-              </button>
+              </Button>
             </div>
           ) : (
             <Link
@@ -164,7 +226,7 @@ export function SiteHeader() {
           variant="outline"
           size="icon"
           onClick={() => setOpen((v) => !v)}
-          className="h-10 w-10 shrink-0 rounded-full bg-background/50 2xl:hidden"
+          className="h-9 w-9 shrink-0 rounded-full bg-background/50 xl:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
         >
@@ -174,7 +236,7 @@ export function SiteHeader() {
 
       {/* Mobile drawer */}
       {open && (
-        <div className="2xl:hidden">
+        <div className="xl:hidden">
           <div className="mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur">
             <form
               onSubmit={submitSearch}
@@ -189,24 +251,31 @@ export function SiteHeader() {
               />
             </form>
 
-            <nav className="flex flex-col">
-              {links.map((l) => {
-                const active = location.pathname === l.to;
-                return (
-                  <Link
-                    key={l.to}
-                    to={l.to}
-                    onClick={() => setOpen(false)}
-                    className={`rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "text-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {l.label}
-                  </Link>
-                );
-              })}
+            <nav aria-label="Main navigation" className="space-y-4">
+              {navSections.map((section) => (
+                <section key={section.label}>
+                  <h2 className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {section.label}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-1">
+                    {section.links.map((link) => (
+                      <Link
+                        key={link.to}
+                        to={link.to}
+                        onClick={() => setOpen(false)}
+                        aria-current={isActive(link.to) ? "page" : undefined}
+                        className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                          isActive(link.to)
+                            ? "bg-primary text-primary-foreground"
+                            : "text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              ))}
             </nav>
 
             <div className="mt-3 border-t border-border pt-3">
@@ -215,17 +284,20 @@ export function SiteHeader() {
                   <div className="px-2 text-xs text-muted-foreground truncate">
                     {user.email}
                   </div>
-                  <button
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
                     onClick={async () => {
                       setOpen(false);
                       await signOut();
                       navigate({ to: "/" });
                     }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-full border border-border bg-background/50 px-4 py-2 text-sm font-medium hover:bg-accent/20"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Sign out
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <Link
