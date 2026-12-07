@@ -18,6 +18,7 @@ const KIND_STYLE: Record<string, string> = {
   payment: "border-amber-500/40 bg-amber-500/10 text-amber-300",
   xp: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   info: "border-primary/40 bg-primary/10 text-primary",
+  chat: "border-cyan-500/40 bg-cyan-500/10 text-cyan-300",
 };
 
 export function NotificationCenter() {
