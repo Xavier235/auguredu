@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { ChatBubble, ChatComposer, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
+import { ChatBubble, ChatComposer, ChatHeader, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
 
 type Msg = {
   id: string;
@@ -19,10 +19,12 @@ export function GroupChat({
   groupId,
   userId,
   senderName,
+  groupName,
 }: {
   groupId: string;
   userId: string;
   senderName: string;
+  groupName?: string;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
@@ -76,13 +78,17 @@ export function GroupChat({
   const rendered = useMemo(() => {
     const out: React.ReactNode[] = [];
     let lastDay = "";
-    messages.forEach((m) => {
+    messages.forEach((m, i) => {
       const day = dayLabel(m.created_at);
       if (day !== lastDay) {
         out.push(<DayDivider key={`day-${day}-${m.id}`} label={day} />);
         lastDay = day;
       }
       const mine = m.user_id === userId;
+      const prev = messages[i - 1];
+      const next = messages[i + 1];
+      const groupedBefore = !!prev && prev.user_id === m.user_id && dayLabel(prev.created_at) === day;
+      const groupedAfter = !!next && next.user_id === m.user_id && dayLabel(next.created_at) === day;
       out.push(
         <ChatBubble
           key={m.id}
@@ -90,6 +96,9 @@ export function GroupChat({
           name={m.sender_name}
           body={m.body}
           time={formatMsgTime(m.created_at)}
+          groupedBefore={groupedBefore}
+          groupedAfter={groupedAfter}
+          showTime={!groupedAfter}
         />,
       );
     });
@@ -110,10 +119,11 @@ export function GroupChat({
   }
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-background/50">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-background/50">
+      <ChatHeader name={groupName ?? "Study group"} />
       <div
         ref={scrollerRef}
-        className="chat-scroll h-[420px] space-y-3 overflow-y-auto px-3 py-3 sm:h-[480px]"
+        className="chat-scroll h-[420px] space-y-1.5 overflow-y-auto px-3 py-3 sm:h-[480px]"
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">

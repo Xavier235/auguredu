@@ -739,6 +739,7 @@ function CampusPage() {
                       <GroupChat
                         key={activeGroup.id}
                         groupId={activeGroup.id}
+                        groupName={activeGroup.name}
                         userId={user.id}
                         senderName={String(
                           user.user_metadata?.display_name ?? user.email?.split("@")[0] ?? "Student",

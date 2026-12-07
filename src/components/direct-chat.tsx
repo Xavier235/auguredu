@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
-import { ChatBubble, ChatComposer, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
+import { ChatBubble, ChatComposer, ChatHeader, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
 
@@ -73,12 +73,16 @@ export function DirectChat({
   const rendered = useMemo(() => {
     const out: React.ReactNode[] = [];
     let lastDay = "";
-    messages.forEach((m) => {
+    messages.forEach((m, i) => {
       const day = dayLabel(m.created_at);
       if (day !== lastDay) {
         out.push(<DayDivider key={`day-${day}-${m.id}`} label={day} />);
         lastDay = day;
       }
+      const prev = messages[i - 1];
+      const next = messages[i + 1];
+      const groupedBefore = !!prev && prev.sender_id === m.sender_id && dayLabel(prev.created_at) === day;
+      const groupedAfter = !!next && next.sender_id === m.sender_id && dayLabel(next.created_at) === day;
       out.push(
         <ChatBubble
           key={m.id}
@@ -86,6 +90,9 @@ export function DirectChat({
           name={peerLabel}
           body={m.body}
           time={formatMsgTime(m.created_at)}
+          groupedBefore={groupedBefore}
+          groupedAfter={groupedAfter}
+          showTime={!groupedAfter}
         />,
       );
     });
@@ -109,17 +116,19 @@ export function DirectChat({
   }
 
   return (
-    <div className="mt-3 flex flex-col rounded-2xl border border-border bg-card/80">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-sm font-semibold">Chat with {peerLabel}</span>
-        <button onClick={onClose} aria-label="Close chat" className="rounded-full p-1.5 hover:bg-muted">
+    <div className="mt-3 flex flex-col overflow-hidden rounded-2xl border border-border bg-card/80">
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          <ChatHeader name={peerLabel} />
+        </div>
+        <button onClick={onClose} aria-label="Close chat" className="mr-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <div
         ref={scrollerRef}
-        className="chat-scroll h-[360px] space-y-3 overflow-y-auto px-3 py-3 sm:h-[420px]"
+        className="chat-scroll h-[360px] space-y-1.5 overflow-y-auto px-3 py-3 sm:h-[420px]"
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
