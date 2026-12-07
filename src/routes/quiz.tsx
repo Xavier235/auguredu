@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { QUIZ_SETS } from "@/data/examBank";
-import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles } from "lucide-react";
+import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
+import { saveDraft, loadDraft, saveResult, loadBestMap } from "@/lib/quiz-progress";
 
 export const Route = createFileRoute("/quiz")({
   head: () => ({
@@ -22,20 +23,41 @@ function QuizPage() {
   const [setId, setSetId] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [best, setBest] = useState(loadBestMap());
+
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (setId && !submitted && picked.length > 0) saveDraft(setId, picked);
+  }, [setId, picked, submitted]);
   const set = QUIZ_SETS.find(s => s.id === setId) ?? null;
   const score = useMemo(() => {
     if (!set) return 0;
     return set.questions.reduce((n, q, i) => n + (picked[i] === q.answer ? 1 : 0), 0);
   }, [set, picked]);
 
-  const start = (id: string) => { setSetId(id); setPicked([]); setSubmitted(false); };
+  const start = (id: string) => { setSetId(id); setPicked(loadDraft(id) ?? []); setSubmitted(false); };
 
   return (
     <div className="relative min-h-screen bg-[#050510] text-white">
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-6 pt-16 pb-20">
         <div className="text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Brain className="h-3 w-3 text-primary" /> Free practice · no sign-in needed</div>
+          <div className="mb-4 inline-flex flex-wrap justify-center items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Brain className="h-3 w-3 text-primary" /> Free practice · no sign-in needed</div>
+          <div className={`mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${online ? "glass text-muted-foreground" : "bg-amber-400/15 text-amber-200"}`}>
+            {online ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {online ? "Offline-ready — works without internet" : "Offline mode — quiz still works, answers save on this device"}
+          </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Exam prep <span className="text-gradient">quiz bank</span></h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">JAMB / WAEC / NECO style questions in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
         </div>
@@ -49,6 +71,7 @@ function QuizPage() {
                 <p className="mt-2 text-sm text-muted-foreground">{s.description}</p>
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Start quiz <ArrowRight className="h-4 w-4" /></div>
                 <div className="mt-2 text-xs text-muted-foreground">{s.questions.length} questions · instant score</div>
+                {best[s.id] && (<div className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300"><History className="h-3 w-3" /> Best {best[s.id].best}/{s.questions.length} · {best[s.id].attempts} attempt{best[s.id].attempts > 1 ? "s" : ""}</div>)}
               </button>
             ))}
           </div>
@@ -73,7 +96,7 @@ function QuizPage() {
                 </div>
               </div>
             ))}
-            <button disabled={picked.length < set.questions.length} onClick={() => setSubmitted(true)} className="btn-futur w-full rounded-full py-4 text-sm font-bold text-white disabled:opacity-50">See my score ({picked.length}/{set.questions.length} answered)</button>
+            <button disabled={picked.length < set.questions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="btn-futur w-full rounded-full py-4 text-sm font-bold text-white disabled:opacity-50">See my score ({picked.length}/{set.questions.length} answered)</button>
           </div>
         )}
 

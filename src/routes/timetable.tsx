@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { CalendarDays, Plus, Trash2, Bell } from "lucide-react";
+import { CalendarDays, Plus, Trash2, Bell, BellRing } from "lucide-react";
+import { getPermission, requestPermission } from "@/lib/reminders";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/timetable")({
   head: () => ({
@@ -58,7 +60,10 @@ function TimetablePage() {
             <input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Goal e.g. Past questions" className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
             <button onClick={add} className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> Add</button>
           </div>
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Bell className="h-3.5 w-3.5" /> Reminders: keep this tab open and enable browser notifications for your study times — your plan saves automatically.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><Bell className="h-3.5 w-3.5" /> Blocks remind you automatically at their times.</span>
+            <button onClick={async () => { const ok = await requestPermission(); toast[ok ? "success" : "error"](ok ? "Reminders on — blocks will remind you" : "Notifications blocked — allow them in settings"); }} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[11px]"><BellRing className="h-3 w-3" /> {getPermission() === "granted" ? "Reminders on" : "Enable reminders"}</button>
+          </div>
         </div>
 
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">

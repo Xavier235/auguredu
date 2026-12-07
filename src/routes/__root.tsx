@@ -17,6 +17,7 @@ import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { PwaPrompt } from "@/components/pwa-prompt";
+import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -162,6 +163,7 @@ function RootComponent() {
           <AugurBubble />
           <Onboarding />
           <PwaPrompt />
+          <ReminderChecker />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>

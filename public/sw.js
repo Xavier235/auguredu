@@ -1,9 +1,10 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v2";
-const RUNTIME_CACHE = "augur-runtime-v2";
+const CORE_CACHE = "augur-core-v3";
+const RUNTIME_CACHE = "augur-runtime-v3";
 
 const CORE_ASSETS = [
   "/",
+  "/quiz",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
@@ -43,10 +44,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Only handle same-origin; let Supabase/auth go straight to network.
   if (url.origin !== self.location.origin) return;
 
-  // Navigation: network-first, fall back to cached "/" when offline.
+  // Navigation: network-first, fall back to cached page/home when offline.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -69,7 +69,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate.
   if (/\.(js|css|png|jpg|jpeg|svg|ico|woff2?|webp)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -84,4 +83,37 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+// Local reminders: open/focus the right page when tapped.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/timetable";
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeControlled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if (client.url.includes(url) && "focus" in client) return client.focus();
+        }
+        if (clients.length > 0 && "focus" in clients[0]) return clients[0].focus();
+        return self.clients.openWindow(url);
+      })
+  );
+});
+
+// Future server Web Push hook (works once a push service sends).
+self.addEventListener("push", (event) => {
+  let payload = { title: "Augur", body: "You have a reminder." };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url: payload.url || "/timetable" },
+    })
+  );
 });

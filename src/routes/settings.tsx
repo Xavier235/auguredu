@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing } from "lucide-react";
 import { StudyProfileForm } from "@/components/study-profile-form";
+import { ReminderSettings } from "@/components/reminder-settings";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -149,6 +150,18 @@ function SettingsPage() {
                 </Button>
               </div>
             </form>
+          </section>
+
+          <section className="glass rounded-3xl p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <BellRing className="h-4 w-4 text-primary" /> Study & prediction reminders
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Daily quiz + timetable + prediction reminders in this app.
+            </p>
+            <div className="mt-5">
+              <ReminderSettings />
+            </div>
           </section>
 
           <section className="glass rounded-3xl p-6">
