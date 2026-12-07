@@ -285,8 +285,9 @@ function personMeta(p: Person) {
   return [p.school, p.department, p.level && `${p.level} level`, p.campus_area].filter(Boolean).join(" · ");
 }
 
-function personSearchText(p: Person) {
+function personSearchText(p: Person, isSelf = false) {
   return [
+    isSelf ? "you me myself" : null,
     p.username && `@${p.username}`,
     p.username,
     p.display_name,
@@ -347,15 +348,20 @@ function CampusPage() {
       return;
     }
     setLoading(true);
-    const [{ data: studyRows }, { data: groupRows }, { data: memberRows }] = await Promise.all([
+    const [{ data: studyRows }, { data: groupRows }, { data: memberRows }, { data: myStudyRow }] = await Promise.all([
       supabase.from("study_profiles").select("*").eq("discoverable", true).limit(300),
       supabase.from("study_groups").select("*, member_count").order("created_at", { ascending: false }).limit(100),
       supabase.from("study_group_members").select("group_id, user_id").eq("user_id", user.id),
+      supabase.from("study_profiles").select("*").eq("user_id", user.id).maybeSingle(),
     ]);
 
-    const peerRows = (((studyRows ?? []) as any[]).filter((p) => p.user_id !== user.id));
+    // Include your own row so you can find/search yourself in People.
+    const allRows = ((studyRows ?? []) as any[]);
+    const peerRows = allRows.filter((p) => p.user_id !== user.id);
+    const selfRow = myStudyRow ?? allRows.find((p) => p.user_id === user.id) ?? null;
+    const personRows = selfRow ? [selfRow, ...peerRows] : peerRows;
     const mineId = (memberRows ?? []).map((m: any) => m.group_id as string);
-    const ids = [user.id, ...peerRows.map((p) => p.user_id as string)];
+    const ids = [user.id, ...personRows.map((p) => p.user_id as string)];
     const { data: publicRows } = await supabase
       .from("profiles")
       .select("id, display_name, username, avatar_url")
@@ -365,7 +371,7 @@ function CampusPage() {
     for (const row of ((publicRows ?? []) as any[])) publicById.set(row.id, row);
 
     setMyPublic(publicById.get(user.id) ?? null);
-    setPeople(peerRows.map((p) => ({ ...p, ...(publicById.get(p.user_id) ?? { display_name: null, username: null, avatar_url: null }) })));
+    setPeople(personRows.map((p) => ({ ...p, ...(publicById.get(p.user_id) ?? { display_name: null, username: null, avatar_url: null }) })));
     setGroups((groupRows ?? []) as any[]);
     setMyGroups(mineId);
     const tally: Record<string, number> = {};
@@ -451,11 +457,12 @@ function CampusPage() {
   const matches = useMemo(() => {
     if (!me.school && !me.department) return [];
     return people
+      .filter((p) => p.user_id !== user?.id)
       .map((p) => ({ p, ...matchDetail(me, p) }))
       .filter((m) => m.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 12);
-  }, [people, me]);
+  }, [people, me, user?.id]);
 
   const joinedGroups = useMemo(
     () => groups.filter((g) => myGroups.includes(g.id)),
@@ -497,7 +504,7 @@ function CampusPage() {
       };
     });
 
-    const dmEntries: ChatEntry[] = people.map((p) => {
+    const dmEntries: ChatEntry[] = people.filter((p) => p.user_id !== user?.id).map((p) => {
       const last = lastDirectMessage[p.user_id];
       return {
         key: `dm-${p.user_id}`,
@@ -543,7 +550,7 @@ function CampusPage() {
   const peopleSearchMatches = useMemo(() => {
     const q = normalizeQuery(chatQuery);
     if (!q) return people;
-    return people.filter((p) => personSearchText(p).includes(q));
+    return people.filter((p) => personSearchText(p, p.user_id === user?.id).includes(q));
   }, [people, chatQuery]);
 
   const activeGroup = selectedKind === "group" ? joinedGroups.find((g) => g.id === selectedId) ?? null : null;
@@ -658,26 +665,7 @@ function CampusPage() {
             <h1 className="font-display text-[34px] font-bold leading-none tracking-tight">Campus</h1>
             <p className="mt-1 text-xs text-white/50">{people.length} people online for a study session</p>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="People"
-              title="People"
-              onClick={() => setTab("people")}
-              className="rounded-full p-2.5 text-white/85 hover:bg-white/10"
-            >
-              <Camera className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="More campus actions"
-              title="More campus actions"
-              onClick={() => setShowCreate(true)}
-              className="rounded-full p-2.5 text-white/85 hover:bg-white/10"
-            >
-              <MoreVertical className="h-5 w-5" />
-            </button>
-          </div>
+
         </div>
 
         <div className="mt-3 flex items-center gap-3 rounded-full bg-[#202C33] px-4 py-1.5 shadow-inner">
@@ -890,7 +878,7 @@ function CampusPage() {
                           {initials(personLabel(person))}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold text-white">{personLabel(person)}</span>
+                          <span className="block truncate text-[15px] font-semibold text-white">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>
                           <span className="block text-xs text-[#00A884]">{person.username ? `@${person.username}` : "No username set"}</span>
                           <span className="mt-0.5 block truncate text-xs text-[#8696A0]">{personMeta(person) || "Discoverable on campus"}</span>
                           {(person.study_style || person.goal) && (
@@ -899,17 +887,26 @@ function CampusPage() {
                             </span>
                           )}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedKind("dm");
-                            setSelectedId(person.user_id);
-                            setTab("chats");
-                          }}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" /> Message
-                        </button>
+                        {person.user_id === user?.id ? (
+                          <Link
+                            to="/profile"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#202C33] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" /> View profile
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedKind("dm");
+                              setSelectedId(person.user_id);
+                              setTab("chats");
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" /> Message
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
