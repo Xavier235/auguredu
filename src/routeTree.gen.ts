@@ -17,6 +17,7 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as ExamRouteImport } from './routes/exam'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as PredictorRouteImport } from './routes/predictor'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SearchRouteImport } from './routes/search'
@@ -29,6 +30,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibraryItemIdRouteImport } from './routes/library.$itemId'
 import { Route as ReadPdfIdRouteImport } from './routes/read.$pdfId'
+import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 import { Route as ApiVoiceSpeakRouteImport } from './routes/api/voice/speak'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
 
@@ -70,6 +72,11 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
 const PredictorRoute = PredictorRouteImport.update({
   id: '/predictor',
   path: '/predictor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -132,6 +139,11 @@ const ReadPdfIdRoute = ReadPdfIdRouteImport.update({
   path: '/read/$pdfId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
+  id: '/api/paystack/webhook',
+  path: '/api/paystack/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoiceSpeakRoute = ApiVoiceSpeakRouteImport.update({
   id: '/api/voice/speak',
   path: '/api/voice/speak',
@@ -152,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
+  '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/search': typeof SearchRoute
@@ -164,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
 }
@@ -176,6 +190,7 @@ export interface FileRoutesByTo {
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
+  '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/search': typeof SearchRoute
@@ -188,6 +203,7 @@ export interface FileRoutesByTo {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library': typeof LibraryIndexRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
 }
@@ -201,6 +217,7 @@ export interface FileRoutesById {
   '/exam': typeof ExamRoute
   '/how-it-works': typeof HowItWorksRoute
   '/predictor': typeof PredictorRoute
+  '/pricing': typeof PricingRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/search': typeof SearchRoute
@@ -213,6 +230,7 @@ export interface FileRoutesById {
   '/library/$itemId': typeof LibraryItemIdRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
 }
@@ -227,6 +245,7 @@ export interface FileRouteTypes {
     | '/exam'
     | '/how-it-works'
     | '/predictor'
+    | '/pricing'
     | '/profile'
     | '/projects'
     | '/search'
@@ -239,6 +258,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
   fileRoutesByTo: FileRoutesByTo
@@ -251,6 +271,7 @@ export interface FileRouteTypes {
     | '/exam'
     | '/how-it-works'
     | '/predictor'
+    | '/pricing'
     | '/profile'
     | '/projects'
     | '/search'
@@ -263,6 +284,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library'
+    | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
   id:
@@ -275,6 +297,7 @@ export interface FileRouteTypes {
     | '/exam'
     | '/how-it-works'
     | '/predictor'
+    | '/pricing'
     | '/profile'
     | '/projects'
     | '/search'
@@ -287,6 +310,7 @@ export interface FileRouteTypes {
     | '/library/$itemId'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
   fileRoutesById: FileRoutesById
@@ -300,6 +324,7 @@ export interface RootRouteChildren {
   ExamRoute: typeof ExamRoute
   HowItWorksRoute: typeof HowItWorksRoute
   PredictorRoute: typeof PredictorRoute
+  PricingRoute: typeof PricingRoute
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
   SearchRoute: typeof SearchRoute
@@ -312,6 +337,7 @@ export interface RootRouteChildren {
   LibraryItemIdRoute: typeof LibraryItemIdRoute
   ReadPdfIdRoute: typeof ReadPdfIdRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
+  ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
   ApiVoiceSpeakRoute: typeof ApiVoiceSpeakRoute
   ApiVoiceTranscribeRoute: typeof ApiVoiceTranscribeRoute
 }
@@ -372,6 +398,13 @@ declare module '@tanstack/react-router' {
       path: '/predictor'
       fullPath: '/predictor'
       preLoaderRoute: typeof PredictorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -458,6 +491,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadPdfIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/paystack/webhook': {
+      id: '/api/paystack/webhook'
+      path: '/api/paystack/webhook'
+      fullPath: '/api/paystack/webhook'
+      preLoaderRoute: typeof ApiPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voice/speak': {
       id: '/api/voice/speak'
       path: '/api/voice/speak'
@@ -484,6 +524,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExamRoute: ExamRoute,
   HowItWorksRoute: HowItWorksRoute,
   PredictorRoute: PredictorRoute,
+  PricingRoute: PricingRoute,
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
   SearchRoute: SearchRoute,
@@ -496,6 +537,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryItemIdRoute: LibraryItemIdRoute,
   ReadPdfIdRoute: ReadPdfIdRoute,
   LibraryIndexRoute: LibraryIndexRoute,
+  ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
   ApiVoiceSpeakRoute: ApiVoiceSpeakRoute,
   ApiVoiceTranscribeRoute: ApiVoiceTranscribeRoute,
 }

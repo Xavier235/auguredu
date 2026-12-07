@@ -172,3 +172,69 @@
     box-shadow: 0 0 40px -8px oklch(0.62 0.22 275 / 0.5);
   }
 }
+
+/* ---- UI effects (Paystack pricing polish) ---- */
+@keyframes pageFadeSlide {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@layer utilities {
+  .page-enter {
+    animation: pageFadeSlide 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .gradient-animate {
+    background-size: 200% 200%;
+    animation: gradientShift 6s ease-in-out infinite;
+  }
+  .card-hover {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    will-change: transform, box-shadow;
+  }
+  .card-hover:hover {
+    transform: translateY(-4px) scale(1.01);
+    box-shadow: 0 20px 40px -16px oklch(0.62 0.22 275 / 0.35);
+  }
+  .card-hover:active { transform: translateY(-1px) scale(0.995); }
+  .btn-press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
+  .btn-press:active { transform: scale(0.97) translateY(0); }
+  .float-soft { animation: floatY 5s ease-in-out infinite; }
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, var(--color-muted) 25%, var(--color-secondary) 50%, var(--color-muted) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+  }
+  /* button shine sweep helper */
+  .btn-shine { position: relative; overflow: hidden; }
+  .btn-shine::after {
+    content: "";
+    position: absolute; inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+    transition: transform 0.7s ease;
+    pointer-events: none;
+  }
+  .btn-shine:hover::after { transform: translateX(100%); }
+}
+
+/* Smooth route transitions + focus rings */
+a, button { -webkit-tap-highlight-color: transparent; }
+*:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer { animation: none !important; }
+  .card-hover:hover { transform: none; }
+}

@@ -83,6 +83,7 @@ export function SiteHeader() {
               [
                 { to: "/profile", label: "My profile" },
                 { to: "/settings", label: "Settings" },
+                { to: "/pricing", label: "Pricing" },
                 ...(tier === "free" ? [{ to: "/upgrade", label: "Upgrade" }] : []),
               ],
               (link) => link.label,
