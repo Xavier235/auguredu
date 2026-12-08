@@ -4,31 +4,17 @@ import { z } from "zod";
 import { cleanAugurText, STYLE_RULES } from "@/lib/text-clean";
 import { getLibraryEntry } from "@/lib/library-catalogue";
 import { buildBankPaper } from "@/lib/exam-bank.server";
+import { geminiText, GEMINI_FAST_MODEL } from "@/lib/gemini";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-3.6-flash";
+const MODEL = GEMINI_FAST_MODEL;
 
 async function askJson(system: string, prompt: string): Promise<any> {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("Missing LOVABLE_API_KEY");
-  const res = await fetch(GATEWAY, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: `${system}\n\nYou always reply with strict JSON only, no code fences.\n\n${STYLE_RULES}` },
-        { role: "user", content: prompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    if (res.status === 429) throw new Error("Augur is busy right now, please try again in a moment.");
-    if (res.status === 402) throw new Error("AI credits exhausted, please contact support.");
-    throw new Error(`Augur could not complete that (${res.status}).`);
-  }
-  const json = await res.json();
-  const raw: string = json?.choices?.[0]?.message?.content ?? "";
+  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  const raw: string = await geminiText(
+    `${system}\n\nYou always reply with strict JSON only, no code fences.\n\n${STYLE_RULES}`,
+    prompt,
+    MODEL,
+  );
   const match = raw.match(/[[{][\s\S]*[\]}]/);
   if (!match) throw new Error("Augur returned an unreadable answer, please try again.");
   try {

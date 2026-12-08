@@ -38,21 +38,43 @@ export const Route = createFileRoute("/api/voice/speak")({
           });
         }
 
-        const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`,
-            "Content-Type": "application/json",
+        // Direct Gemini TTS (GEMINI_API_KEY) — replaces the Lovable/OpenAI gateway.
+        // NOTE: voice output needs live verification of the TTS model name
+        // ("gemini-2.5-flash-preview-tts"); if it 404s, swap the model id.
+        const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+        if (!geminiKey) {
+          return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        const voiceName = body.voice === "professor" ? "Kore" : "Aoede";
+        const res = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `Speak warmly and clearly, like a friendly Nigerian university lecturer explaining to a student. Moderate pace. Style: ${voiceName}. Read this aloud: ${firstChunk(raw)}`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+              },
+            }),
           },
-          body: JSON.stringify({
-            model: "openai/gpt-4o-mini-tts",
-            input: firstChunk(raw),
-            voice: body.voice === "professor" ? "onyx" : "alloy",
-            instructions:
-              "Speak warmly and clearly, like a friendly Nigerian university lecturer explaining to a student. Moderate pace.",
-            response_format: "mp3",
-          }),
-        });
+        );
 
         if (!res.ok) {
           const detail = await res.text().catch(() => "");
@@ -63,8 +85,20 @@ export const Route = createFileRoute("/api/voice/speak")({
           });
         }
 
-        return new Response(res.body, {
-          headers: { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
+        const payload: any = await res.json().catch(() => ({}));
+        const audioPart = (payload?.candidates?.[0]?.content?.parts ?? []).find(
+          (x: any) => x?.inlineData?.data,
+        );
+        if (!audioPart) {
+          return new Response(JSON.stringify({ error: "Voice returned no audio." }), {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        const audioBytes = Buffer.from(audioPart.inlineData.data, "base64");
+        const outType = audioPart.inlineData.mimeType || "audio/mpeg";
+        return new Response(audioBytes, {
+          headers: { "Content-Type": outType, "Cache-Control": "no-store" },
         });
       },
     },

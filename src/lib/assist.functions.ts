@@ -4,31 +4,14 @@ import { z } from "zod";
 import { cleanAugurText, STYLE_RULES } from "@/lib/text-clean";
 import { FREE_EXPLAIN_LIMIT, trackLabel, streamLabel } from "@/lib/track";
 import { REPLY_STYLES, REPLY_STYLE_KEYS, EXAM_BLOCK_MESSAGE, matchesExamQuestion, liveExamQuestions } from "@/lib/reply-style";
+import { geminiText, GEMINI_FAST_MODEL } from "@/lib/gemini";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-3.6-flash";
+const MODEL = GEMINI_FAST_MODEL;
 
 async function ask(system: string, user: string) {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("Missing LOVABLE_API_KEY");
-  const res = await fetch(GATEWAY, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: `${system}\n\n${STYLE_RULES}` },
-        { role: "user", content: user },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    if (res.status === 429) throw new Error("Augur is busy right now, try again in a moment.");
-    if (res.status === 402) throw new Error("AI credits exhausted, please contact support.");
-    throw new Error(`Augur could not answer that (${res.status}).`);
-  }
-  const json: any = await res.json();
-  return cleanAugurText(json?.choices?.[0]?.message?.content ?? "");
+  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  const raw = await geminiText(`${system}\n\n${STYLE_RULES}`, user, MODEL);
+  return cleanAugurText(raw ?? "");
 }
 
 /** Records which parts of Augur a student actually uses, so Augur can learn. */

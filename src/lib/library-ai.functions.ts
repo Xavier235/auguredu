@@ -3,9 +3,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { getLibraryEntry } from "@/lib/library-catalogue";
 import { cleanAugurText, STYLE_RULES } from "@/lib/text-clean";
+import { callGemini, GEMINI_FAST_MODEL } from "@/lib/gemini";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-3.6-flash";
+const MODEL = GEMINI_FAST_MODEL;
 
 export type GeneratedReading = {
   summary: string;
@@ -26,9 +26,6 @@ export const generateCourseReading = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeneratedReading> => {
     const entry = getLibraryEntry(data.entryId);
     if (!entry) throw new Error("Unknown course");
-
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("Missing LOVABLE_API_KEY");
 
     const today = new Date().toISOString().slice(0, 10);
 
@@ -56,30 +53,17 @@ Give 6 sections, 6 key terms, 4 exam tips and 4 quiz questions. "answer" is the 
 
 ${STYLE_RULES}`;
 
-    const res = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a senior Nigerian university lecturer writing accurate, exam focused course notes. You always reply with strict JSON only.",
-          },
-          { role: "user", content: prompt },
-        ],
-      }),
-    });
-
-    if (!res.ok) {
-      if (res.status === 429) throw new Error("The library is busy right now, please try again in a moment.");
-      if (res.status === 402) throw new Error("Reading credits exhausted, please contact support.");
-      throw new Error(`Could not build this reading (${res.status}).`);
-    }
-
-    const json = await res.json();
-    const raw: string = json?.choices?.[0]?.message?.content ?? "";
+    const raw: string = await callGemini(
+      [
+        {
+          role: "system",
+          content:
+            "You are a senior Nigerian university lecturer writing accurate, exam focused course notes. You always reply with strict JSON only.",
+        },
+        { role: "user", content: prompt },
+      ],
+      MODEL,
+    );
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) throw new Error("Could not build this reading, please try again.");
 

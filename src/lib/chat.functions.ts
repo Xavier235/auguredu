@@ -5,11 +5,11 @@ import { cleanAugurText, STYLE_RULES } from "@/lib/text-clean";
 import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 import { REPLY_STYLES, REPLY_STYLE_KEYS, EXAM_BLOCK_MESSAGE, matchesExamQuestion, liveExamQuestions } from "@/lib/reply-style";
+import { callGemini, GEMINI_FAST_MODEL, GEMINI_PRO_MODEL } from "@/lib/gemini";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const MODEL = "google/gemini-3.6-flash";
+const MODEL = GEMINI_FAST_MODEL;
 // Professor Access runs on the stronger Gemini Pro model for accuracy.
-const PROFESSOR_MODEL = "google/gemini-3.1-pro-preview";
+const PROFESSOR_MODEL = GEMINI_PRO_MODEL;
 
 /**
  * User-selectable AI models for the chat model picker.
@@ -126,24 +126,8 @@ type ChatMsg = {
 };
 
 async function callGateway(messages: ChatMsg[], model: string = MODEL): Promise<string> {
-  const key = process.env.LOVABLE_API_KEY;
-  if (!key) throw new Error("Missing LOVABLE_API_KEY");
-  const res = await fetch(GATEWAY, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({ model, messages }),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    if (res.status === 429) throw new Error("AI is busy — please try again in a moment.");
-    if (res.status === 402) throw new Error("AI credits exhausted. Please contact support.");
-    throw new Error(`AI error (${res.status}): ${text.slice(0, 200)}`);
-  }
-  const data = await res.json();
-  return data?.choices?.[0]?.message?.content ?? "";
+  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  return callGemini(messages, model);
 }
 
 async function signAttachment(

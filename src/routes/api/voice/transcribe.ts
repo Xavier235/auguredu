@@ -53,33 +53,61 @@ export const Route = createFileRoute("/api/voice/transcribe")({
         }
 
         const base = (audio.type || "audio/webm").split(";")[0];
-        const ext = EXT[base] ?? "webm";
+        void EXT[base];
 
-        const upstream = new FormData();
-        upstream.append("model", "openai/gpt-4o-mini-transcribe");
-        upstream.append("file", audio, `recording.${ext}`);
-
-        const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}` },
-          body: upstream,
-        });
-
-        const text = await res.text();
-        if (!res.ok) {
-          console.error("Transcription failed", res.status, text);
-          return new Response(JSON.stringify({ error: `Transcription failed (${res.status})`, detail: text }), {
-            status: res.status,
+        // Direct Gemini transcription (GEMINI_API_KEY) — replaces the Lovable gateway.
+        const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+        if (!geminiKey) {
+          return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
+            status: 500,
             headers: { "Content-Type": "application/json" },
           });
         }
-        let parsed: any = {};
-        try {
-          parsed = JSON.parse(text);
-        } catch {
-          parsed = { text };
+        const audioBytes = Buffer.from(await audio.arrayBuffer());
+        const geminiRes = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      inlineData: {
+                        mimeType: base || "audio/webm",
+                        data: audioBytes.toString("base64"),
+                      },
+                    },
+                    { text: "Transcribe this audio verbatim. Return only the transcript text, no timestamps, no commentary." },
+                  ],
+                },
+              ],
+              generationConfig: { temperature: 0 },
+            }),
+          },
+        );
+        const geminiText = await geminiRes.text().catch(() => "");
+        if (!geminiRes.ok) {
+          console.error("Transcription failed", geminiRes.status, geminiText);
+          return new Response(JSON.stringify({ error: `Transcription failed (${geminiRes.status})`, detail: geminiText }), {
+            status: geminiRes.status,
+            headers: { "Content-Type": "application/json" },
+          });
         }
-        return new Response(JSON.stringify({ text: parsed.text ?? "" }), {
+        let transcribed = "";
+        try {
+          const parsed: any = JSON.parse(geminiText);
+          const parts = parsed?.candidates?.[0]?.content?.parts ?? [];
+          transcribed = parts.map((x: any) => (typeof x?.text === "string" ? x.text : "")).join("");
+        } catch {
+          transcribed = geminiText;
+        }
+        return new Response(JSON.stringify({ text: transcribed }), {
           headers: { "Content-Type": "application/json" },
         });
       },

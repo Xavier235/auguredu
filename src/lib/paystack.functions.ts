@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { PLANS, priceFor, makeReferenceCode, type PlanId } from "@/lib/payments-config";
+import { PLANS, priceFor, makeReferenceCode, REFERRAL_DISCOUNT, type PlanId } from "@/lib/payments-config";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const planSchema = z.enum(["lecturer_monthly", "lecturer_yearly", "pro_monthly", "pro_yearly"]);
 
@@ -108,14 +109,16 @@ export const initializePaystackPayment = createServerFn({ method: "POST" })
 
 /**
  * Verify a Paystack transaction after payment.
- * Stub for now: verifies with Paystack API and returns status.
- * Next step: update profiles.subscription_tier on success (requires DB migration).
+ * On success, this activates the paid plan immediately: it records the
+ * transaction in payment_requests, updates profiles.subscription_tier and
+ * subscription_expires_at, and sends the user a payment notification.
  */
 export const verifyPaystackPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ reference: z.string().trim().min(5).max(64) }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const reference = data.reference.trim();
+    const { userId } = context as unknown as { userId: string; supabase: any };
 
     if (!isConfigured()) {
       return {
@@ -143,21 +146,180 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
       };
     }
 
-    // TODO: On success, update user's subscription in Supabase.
-    // Requires: profiles table subscription_tier + subscription_expires_at
-    // Example (once columns exist):
-    // await supabase.from("profiles").update({ subscription_tier: ..., subscription_expires_at: ... }).eq("id", userId)
+    const metadata = json.data.metadata ?? {};
+    const planParse = planSchema.safeParse(metadata.plan);
+    if (!planParse.success) {
+      return {
+        mock: false as const,
+        status: "failed" as const,
+        reference,
+        message: "Payment verified, but it did not include a valid plan.",
+        data: json.data ?? null,
+      };
+    }
+    const planId = planParse.data as PlanId;
+    const plan = PLANS[planId];
 
-    return {
-      mock: false as const,
-      status: "success" as const,
-      reference,
-      amount: json.data.amount,
-      currency: json.data.currency,
-      email: json.data.customer?.email,
-      plan: json.data.metadata,
-      message: "Payment verified",
-    };
+    if (metadata.user_id && String(metadata.user_id) !== userId) {
+      return {
+        mock: false as const,
+        status: "failed" as const,
+        reference,
+        message: "Payment verified, but it does not belong to this account.",
+        data: json.data ?? null,
+      };
+    }
+
+    const amountKobo = Number(json.data.amount ?? 0);
+    const expectedFullKobo = plan.priceNaira * 100;
+    const expectedDiscountKobo = Math.round(plan.priceNaira * (1 - REFERRAL_DISCOUNT)) * 100;
+    const currency = String(json.data.currency ?? "NGN").toUpperCase();
+    if (
+      !Number.isFinite(amountKobo) ||
+      currency !== "NGN" ||
+      (amountKobo !== expectedFullKobo && amountKobo !== expectedDiscountKobo)
+    ) {
+      return {
+        mock: false as const,
+        status: "failed" as const,
+        reference,
+        message: "Payment verified, but the paid amount does not match the selected plan.",
+        data: json.data ?? null,
+      };
+    }
+
+    const amountNaira = Math.round(amountKobo / 100);
+    const tier = plan.tier;
+    const expiresAt = new Date(
+      Date.now() + (plan.period === "year" ? 365 : 30) * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    try {
+      const admin = supabaseAdmin as any;
+
+      const { data: existingRows, error: existingError } = await admin
+        .from("payment_requests")
+        .select("*")
+        .eq("reference_code", reference)
+        .limit(2);
+      if (existingError) throw new Error(existingError.message);
+
+      const existing = (existingRows ?? [])[0] as any | undefined;
+      if (existing && existing.user_id !== userId) {
+        return {
+          mock: false as const,
+          status: "failed" as const,
+          reference,
+          message: "Payment verified, but it does not belong to this account.",
+          data: json.data ?? null,
+        };
+      }
+      if (existing?.status === "approved") {
+        return {
+          mock: false as const,
+          status: "success" as const,
+          reference,
+          amount: json.data.amount,
+          currency: json.data.currency,
+          email: json.data.customer?.email,
+          plan: json.data.metadata,
+          plan_id: planId,
+          tier,
+          expires_at: expiresAt,
+          activated: false,
+          duplicate: true,
+          message: "Payment already activated for this account.",
+        };
+      }
+
+      let paymentRequest = existing;
+      if (paymentRequest) {
+        const { data: updated, error: updateError } = await admin
+          .from("payment_requests")
+          .update({
+            status: "approved",
+            amount_naira: amountNaira,
+            plan: planId,
+            note: "Paystack verify: payment confirmed",
+            reviewed_at: new Date().toISOString(),
+          })
+          .eq("id", paymentRequest.id)
+          .select()
+          .single();
+        if (updateError) throw new Error(updateError.message);
+        paymentRequest = updated;
+      } else {
+        const { data: inserted, error: insertError } = await admin
+          .from("payment_requests")
+          .insert({
+            user_id: userId,
+            plan: planId,
+            amount_naira: amountNaira,
+            receipt_path: "paystack/webhook",
+            reference_code: reference,
+            sender_name: json.data.customer?.email ?? null,
+            note: "Paystack verify: payment confirmed",
+            status: "approved",
+            reviewed_at: new Date().toISOString(),
+          })
+          .select()
+          .single();
+        if (insertError) throw new Error(insertError.message);
+        paymentRequest = inserted;
+      }
+
+      const { error: profileError } = await admin
+        .from("profiles")
+        .update({ subscription_tier: tier, subscription_expires_at: expiresAt })
+        .eq("id", userId);
+      if (profileError) throw new Error(profileError.message);
+
+      try {
+        await admin.from("notifications").insert({
+          user_id: userId,
+          kind: "payment",
+          title: "Premium activated",
+          body: `Your Paystack payment for ${plan.name} was confirmed. Premium is now active.`,
+          href: "/pricing",
+        });
+      } catch (notificationError) {
+        console.error("[paystack verify] notification insert failed", notificationError);
+      }
+
+      return {
+        mock: false as const,
+        status: "success" as const,
+        reference,
+        amount: json.data.amount,
+        currency: json.data.currency,
+        email: json.data.customer?.email,
+        plan: json.data.metadata,
+        plan_id: planId,
+        tier,
+        expires_at: expiresAt,
+        activated: true,
+        duplicate: false,
+        payment_request_id: paymentRequest?.id ?? null,
+        message: "Payment verified and premium activated.",
+      };
+    } catch (activationError) {
+      console.error("[paystack verify] activation failed", activationError);
+      return {
+        mock: false as const,
+        status: "success" as const,
+        reference,
+        amount: json.data.amount,
+        currency: json.data.currency,
+        email: json.data.customer?.email,
+        plan: json.data.metadata,
+        plan_id: planId,
+        tier,
+        expires_at: expiresAt,
+        activated: false,
+        duplicate: false,
+        message: "Payment verified, but premium activation could not be completed. Please contact support with this reference.",
+      };
+    }
   });
 
 /**
