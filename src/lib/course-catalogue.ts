@@ -309,6 +309,13 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHT 303", title: "Exercise Therapy", units: 3, department: "pht", level: "300" },
   { code: "PHT 401", title: "Cardiorespiratory Physiotherapy", units: 4, department: "pht", level: "400" },
   { code: "PHT 402", title: "Paediatric Physiotherapy", units: 3, department: "pht", level: "400" },
+  { code: "PHT 403", title: "Cardiopulmonary Physiotherapy", units: 4, department: "pht", level: "400", semester: 1 },
+  { code: "PHT 404", title: "Oncology Physiotherapy", units: 3, department: "pht", level: "400", semester: 1 },
+  { code: "PHT 405", title: "Women's Health Physiotherapy", units: 3, department: "pht", level: "400", semester: 2 },
+  { code: "PHT 406", title: "Paediatric Physiotherapy II", units: 3, department: "pht", level: "400", semester: 1 },
+  { code: "PHT 407", title: "Neurological Physiotherapy II", units: 4, department: "pht", level: "400", semester: 2 },
+  { code: "PHT 408", title: "Orthopaedic Physiotherapy", units: 4, department: "pht", level: "400", semester: 1 },
+  { code: "PHT 409", title: "Geriatric Physiotherapy", units: 3, department: "pht", level: "400", semester: 2 },
   { code: "PHT 501", title: "Community-Based Rehabilitation", units: 3, department: "pht", level: "500" },
   { code: "PHT 502", title: "Clinical Practice and Rehabilitation", units: 4, department: "pht", level: "500" },
 
