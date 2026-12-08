@@ -7,7 +7,7 @@ export function SiteFooter() {
       <div className="relative mx-auto max-w-7xl px-6 py-10 text-sm text-white/50">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-3">
-            <span className="font-display text-xs font-bold uppercase tracking-[0.28em] text-white/80">Augur<span className="text-gradient">.edu</span></span>
+            <span className="logo-brand text-[15px]">augur<i>edu</i></span>
             <span className="h-3 w-px bg-white/15" />
             <p className="text-white/50">© {new Date().getFullYear()} Predictions for learners.</p>
           </div>

@@ -120,7 +120,7 @@ export function SiteHeader() {
         <Link to="/" className="group relative flex items-center gap-3">
           <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)]" />
           <span className="flex flex-col leading-none">
-            <span className="font-display text-[17px] font-bold tracking-[0.14em] text-white">AUGUR<span className="text-gradient">.EDU</span></span>
+            <span className="logo-brand text-[18.4px]">augur<i>edu</i></span>
             <span className="mt-1 hidden text-[8px] font-semibold uppercase tracking-[0.32em] text-cyan-200/70 sm:block">Predict · Elevate</span>
           </span>
         </Link>
@@ -134,7 +134,7 @@ export function SiteHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`nav-link-glow gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-cyan-400/10 text-cyan-100" : "text-white/70 hover:text-white"}`}
+                  className={`nav-link-glow gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-primary/10 text-cyan-100 shadow-[inset_0_-3px_0_var(--color-primary)]" : "text-white/70 hover:text-white"}`}
                 >
                   {section.label}
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -217,10 +217,7 @@ export function SiteHeader() {
               </Button>
             </div>
           ) : (
-            <Link
-              to="/auth"
-              className="btn-futur btn-shine rounded-full px-5 py-2 text-sm font-semibold text-white"
-            >
+            <Link to="/auth" className="pill-glossy pill-glossy-sm px-6 py-2 text-sm font-semibold">
               Sign in
             </Link>
           )}
@@ -309,7 +306,7 @@ export function SiteHeader() {
                 <Link
                   to="/auth"
                   onClick={() => setOpen(false)}
-                  className="block rounded-full bg-primary px-5 py-2 text-center text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                  className="pill-glossy pill-glossy-sm block px-5 py-2 text-center text-sm font-medium"
                 >
                   Sign in
                 </Link>

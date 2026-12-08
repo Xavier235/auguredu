@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AugurEdu — Predict your academic future</title>
+<meta name="description" content="AugurEdu — AI-powered admission and CGPA prediction for Nigerian university students.">
+<link rel="icon" type="image/png" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════════════════════════════
+   Augur immersive hero — prompt STRUCTURE, Augur BRAND.
+   Kept from spec: --u scale, eyebrow+headline+rule+lede+pill,
+   nav, masked reveals, tiers A/B/C. Stripped: planets, cyan hex,
+   Prata/Hanken/Poppins. Brand: Space Grotesk / DM Sans,
+   primary teal oklch(0.75 .18 195), accent violet oklch(0.65 .22 275),
+   bg #050510 (existing dark theme).
+   ════════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0 }
+
+:root{
+  --dw:1353; --dh:1163; --gutter:25;
+  --u:max(min(.72px, calc(100vh / 700)), min(calc(100vw / 1353), calc(100vh / 1163)));
+  --dh-px:calc(1163 * var(--u));
+  --vshift:calc(max(0px, (100vh - var(--dh-px))) * .42);
+  --bg:#050510;
+  --primary:oklch(0.75 0.18 195);
+  --accent:oklch(0.65 0.22 275);
+  --ink:#ffffff;
+  --rule:rgba(255,255,255,.23);
+  --btn-ink:#0a0b1e;
+  --font-display:'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-body:'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+@supports (height:100dvh){
+  :root{
+    --u:max(min(.72px, calc(100dvh / 700)), min(calc(100vw / 1353), calc(100dvh / 1163)));
+    --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .42);
+  }
+}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--font-body);
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  text-rendering:geometricPrecision; overflow-x:hidden;
+}
+
+/* ---------- immersive backdrop: layered brand glows ---------- */
+.stage{position:fixed; inset:0; overflow:hidden; isolation:isolate; background:var(--bg)}
+.glows{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none}
+.glow{position:absolute; border-radius:50%; filter:blur(2px); will-change:transform}
+.g1{width:calc(720 * var(--u)); height:calc(720 * var(--u)); left:calc(-240 * var(--u)); top:calc(-260 * var(--u));
+  background:radial-gradient(circle, oklch(0.60 0.20 195 / .26), transparent 62%)}
+.g2{width:calc(820 * var(--u)); height:calc(820 * var(--u)); right:calc(-300 * var(--u)); top:calc(-220 * var(--u));
+  background:radial-gradient(circle, oklch(0.58 0.20 275 / .24), transparent 62%)}
+.g3{width:calc(680 * var(--u)); height:calc(680 * var(--u)); left:50%; top:calc(520 * var(--u));
+  margin-left:calc(-340 * var(--u));
+  background:radial-gradient(circle, oklch(0.55 0.18 330 / .10), transparent 62%)}
+.grid-bg{position:absolute; inset:0; opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:calc(64 * var(--u)) calc(64 * var(--u));
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 75%);
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 75%)}
+@keyframes drift{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(calc(-18 * var(--u)))} }
+.g2{animation:drift 11s ease-in-out infinite}
+.g1{animation:drift 14s ease-in-out infinite reverse}
+
+/* ---------- layout ---------- */
+.ui{position:absolute; inset:0; z-index:3}
+.copy{position:absolute; inset:0; transform:translateY(var(--vshift))}
+
+/* ---------- nav (spec layout, brand colors) ---------- */
+.navbar{position:absolute; top:0; left:0; right:0; z-index:6; height:calc(88 * var(--u))}
+.navbar::after{content:""; position:absolute; left:calc(25 * var(--u));
+  right:calc(49 * var(--u)); top:calc(86 * var(--u)); height:calc(2 * var(--u));
+  background:var(--rule)}
+.navrow{position:absolute; left:calc(25 * var(--u)); right:calc(49 * var(--u)); top:0;
+  height:calc(86 * var(--u)); display:flex; align-items:center; justify-content:space-between}
+.logo{font-family:var(--font-display); font-weight:700; font-size:calc(19 * var(--u));
+  letter-spacing:calc(-0.3 * var(--u)); line-height:1; color:#fff; text-decoration:none;
+  white-space:nowrap; position:relative; top:calc(-1 * var(--u))}
+.logo i{font-style:normal; color:var(--primary)}
+.burger{display:none; position:relative; width:calc(46 * var(--u)); height:calc(46 * var(--u));
+  padding:0; border:0; background:none; cursor:pointer; flex-direction:column;
+  align-items:center; justify-content:center; gap:calc(6 * var(--u)); flex:none}
+.burger span{display:block; width:calc(24 * var(--u)); height:calc(2 * var(--u));
+  border-radius:calc(2 * var(--u)); background:#fff;
+  transition:transform .28s cubic-bezier(.4,0,.2,1), opacity .18s linear}
+.navrow[data-open="true"] .burger span:nth-child(1){transform:translateY(calc(8 * var(--u))) rotate(45deg)}
+.navrow[data-open="true"] .burger span:nth-child(2){opacity:0}
+.navrow[data-open="true"] .burger span:nth-child(3){transform:translateY(calc(-8 * var(--u))) rotate(-45deg)}
+.links{display:flex; align-items:center}
+.links a{position:relative; display:flex; align-items:center; height:calc(86 * var(--u));
+  font-size:calc(18.4 * var(--u)); font-weight:400; line-height:1; color:#fff;
+  text-decoration:none; padding:0 calc(17.5 * var(--u));
+  letter-spacing:calc(-1 * var(--u)); white-space:nowrap}
+.links a[aria-current="page"]::after{content:""; position:absolute; left:0; right:0;
+  top:calc(83.5 * var(--u)); height:calc(4 * var(--u)); background:var(--primary);
+  border-radius:calc(2 * var(--u))}
+.links a:nth-child(2){margin-left:calc(24 * var(--u))}
+.links a:nth-child(3){margin-left:calc(26 * var(--u))}
+.links a:nth-child(4){margin-left:calc(27 * var(--u))}
+.links a.enroll{margin-left:calc(28.5 * var(--u)); width:calc(107 * var(--u));
+  height:calc(38 * var(--u)); border-radius:calc(19 * var(--u)); display:flex;
+  align-items:center; justify-content:center; font-size:calc(17 * var(--u));
+  font-weight:700; letter-spacing:calc(-0.75 * var(--u)); line-height:1;
+  color:var(--btn-ink); text-decoration:none; padding-top:calc(2 * var(--u));
+  background:linear-gradient(180deg,#ffffff 0%,#dbeafe 9%,#e0e7ff 72%,#f4f9ff 100%);
+  box-shadow:0 calc(3 * var(--u)) calc(14 * var(--u)) rgba(255,255,255,.22),
+             inset 0 0 0 calc(1.5 * var(--u)) rgba(255,255,255,.92);
+  flex:none}
+
+/* ---------- entrance masks (kept) ---------- */
+.ent-mask{display:block; overflow:hidden}
+.ent-line{display:block; transform:translateY(110%);
+  transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.is-in .ent-line, .ent-line.is-in{transform:translateY(0)}
+.eyebrow .ent-line{transition-delay:.08s}
+h1.title .ent-line{transition-delay:.16s}
+.rule .ent-line{transition-delay:.24s}
+@media (prefers-reduced-motion:reduce){ .ent-line{transition:none; transform:translateY(0)} }
+
+/* ---------- hero copy (spec positions) ---------- */
+.col{position:absolute; left:0; right:calc(var(--gutter) * var(--u)); text-align:center}
+.eyebrow{top:calc(188.8 * var(--u)); font-size:calc(30.45 * var(--u)); font-weight:600;
+  line-height:1; letter-spacing:calc(4 * var(--u)); text-indent:calc(4 * var(--u)); color:#fff}
+h1.title{top:calc(268 * var(--u)); font-family:var(--font-display); font-weight:700;
+  font-size:calc(96 * var(--u)); line-height:1.02; letter-spacing:calc(-2 * var(--u));
+  text-indent:0; color:#fff; max-width:calc(1100 * var(--u)); margin-left:auto; margin-right:auto;
+  left:0; right:calc(var(--gutter) * var(--u))}
+.rule{top:calc(405.5 * var(--u)); height:calc(5 * var(--u)); font-size:0; line-height:0;
+  padding-right:calc(2 * var(--u))}
+.rule span{display:inline-block; vertical-align:top; width:calc(100 * var(--u));
+  height:100%; border-radius:calc(2.5 * var(--u)); background:var(--primary)}
+p.lede{top:calc(433.2 * var(--u)); font-size:calc(18.36 * var(--u)); font-weight:400;
+  line-height:calc(30 * var(--u)); color:rgba(255,255,255,.95)}
+
+/* ---------- CTA + floating prediction cards ---------- */
+.cta{top:calc(540 * var(--u)); height:calc(66 * var(--u)); isolation:isolate}
+.cta a.main{display:inline-flex; align-items:center; justify-content:center;
+  width:calc(216 * var(--u)); height:calc(66 * var(--u)); border-radius:calc(33 * var(--u));
+  font-size:calc(17 * var(--u)); font-weight:700; letter-spacing:0; text-indent:0;
+  line-height:1; color:var(--btn-ink); text-decoration:none; padding-top:calc(2 * var(--u));
+  background:linear-gradient(180deg,#ffffff 0%,#dbeafe 4%,#e0e7ff 72%,#ffffff 100%);
+  box-shadow:0 calc(10 * var(--u)) calc(18 * var(--u)) calc(-8 * var(--u)) rgba(255,255,255,.50),
+             0 0 calc(26 * var(--u)) rgba(255,255,255,.18),
+             inset 0 0 0 calc(2 * var(--u)) rgba(255,255,255,.9)}
+.cta a.ghost{display:inline-flex; align-items:center; justify-content:center;
+  margin-left:calc(18 * var(--u)); height:calc(66 * var(--u)); border-radius:calc(33 * var(--u));
+  padding:0 calc(36 * var(--u)); font-size:calc(17 * var(--u)); font-weight:500;
+  color:#fff; text-decoration:none; border:calc(1 * var(--u)) solid rgba(255,255,255,.28);
+  background:rgba(255,255,255,.06); backdrop-filter:blur(calc(6 * var(--u))); -webkit-backdrop-filter:blur(calc(6 * var(--u)))}
+
+.float-card{position:absolute; z-index:2; border-radius:calc(20 * var(--u));
+  padding:calc(16 * var(--u)) calc(20 * var(--u));
+  background:rgba(255,255,255,.06); border:calc(1 * var(--u)) solid rgba(255,255,255,.14);
+  backdrop-filter:blur(calc(12 * var(--u))); -webkit-backdrop-filter:blur(calc(12 * var(--u)));
+  box-shadow:0 calc(20 * var(--u)) calc(44 * var(--u)) rgba(2,6,16,.45);
+  text-align:left; will-change:transform; pointer-events:none}
+.float-card .k{font-size:calc(12 * var(--u)); font-weight:600; letter-spacing:calc(2.4 * var(--u));
+  text-transform:uppercase; color:rgba(255,255,255,.55)}
+.float-card .v{font-family:var(--font-display); font-weight:700; font-size:calc(30 * var(--u));
+  line-height:1.1; margin-top:calc(4 * var(--u)); color:#fff}
+.float-card .v em{font-style:normal; color:var(--primary)}
+.fc-adm{left:calc(120 * var(--u)); top:calc(300 * var(--u))}
+.fc-cgpa{right:calc(120 * var(--u)); top:calc(430 * var(--u))}
+@keyframes floaty{ 0%,100%{translate:0 0} 50%{translate:0 calc(-12 * var(--u))} }
+.fc-adm{animation:floaty 7s ease-in-out infinite}
+.fc-cgpa{animation:floaty 9s ease-in-out infinite reverse}
+@media (prefers-reduced-motion:reduce){
+  .fc-adm,.fc-cgpa,.g1,.g2{animation:none}
+}
+
+/* ---------- scroll cue ---------- */
+.scroll{position:absolute; z-index:4; left:50%;
+  margin-left:calc((-48 - (var(--gutter) / 2)) * var(--u)); bottom:calc(68 * var(--u));
+  width:calc(96 * var(--u)); height:calc(96 * var(--u)); border-radius:50%;
+  background:rgba(24,30,42,.70); border:calc(1 * var(--u)) solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(calc(6 * var(--u)));
+  backdrop-filter:blur(calc(6 * var(--u))); display:flex; align-items:center;
+  justify-content:center; cursor:pointer}
+.scroll svg{width:calc(20 * var(--u)); height:calc(25 * var(--u)); display:block}
+
+/* ---------- focus ---------- */
+.scroll:focus-visible,.links a:focus-visible,.enroll:focus-visible,
+.cta a:focus-visible,.logo:focus-visible{
+  outline:calc(2 * var(--u)) solid var(--primary); outline-offset:calc(3 * var(--u))}
+
+/* ═══ Tier A — nav collapse ═══ */
+@media (max-width:1030px), (max-height:620px){
+  .navrow{left:calc(25 * var(--u)); right:calc(25 * var(--u))}
+  .burger{display:flex}
+  .links{position:absolute; top:calc(96 * var(--u)); right:0; z-index:5;
+    width:min(calc(324 * var(--u)), calc(100vw - 50 * var(--u)));
+    flex-direction:column; align-items:stretch; padding:calc(12 * var(--u));
+    border-radius:calc(20 * var(--u)); background:rgba(9,10,24,.86);
+    backdrop-filter:blur(calc(18 * var(--u)));
+    border:calc(1 * var(--u)) solid rgba(255,255,255,.14);
+    box-shadow:0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(2,8,20,.55);
+    opacity:0; visibility:hidden; transform:translateY(calc(-10 * var(--u)));
+    transition:opacity .24s ease, transform .28s cubic-bezier(.4,0,.2,1), visibility .28s}
+  .navrow[data-open="true"] .links{opacity:1; visibility:visible; transform:none}
+  .links a:nth-child(n){margin-left:0; height:auto; justify-content:flex-start;
+    padding:calc(14 * var(--u)) calc(16 * var(--u)); font-size:calc(19 * var(--u));
+    letter-spacing:calc(-.6 * var(--u))}
+  .links a + a{border-top:calc(1 * var(--u)) solid rgba(255,255,255,.08)}
+  .links a[aria-current="page"]::after{top:auto; bottom:calc(9 * var(--u));
+    left:calc(16 * var(--u)); right:auto; width:calc(26 * var(--u)); height:calc(3 * var(--u))}
+  .links a.enroll{margin:calc(14 * var(--u)) 0 calc(2 * var(--u)); width:100%;
+    height:calc(46 * var(--u)); border-radius:calc(23 * var(--u)); justify-content:center;
+    padding-top:calc(2 * var(--u)); font-size:calc(18 * var(--u));
+    letter-spacing:calc(-.4 * var(--u)); border-top:0}
+  .links a.enroll::after{content:none}
+}
+
+/* ═══ Tier B — tablet: re-proportioned, composition survives ═══ */
+@media (min-width:580px) and (max-width:1030px) and (min-height:621px){
+  :root{--gutter:0;
+    --u:min(max(min(.85px, calc(100vh / 780)), min(calc(100vw / 900), calc(100vh / 1163))), 1.15px);
+    --dh-px:calc(1120 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .38)}
+  .navbar::after{left:calc(25 * var(--u)); right:calc(25 * var(--u))}
+  p.lede{max-width:calc(620 * var(--u)); margin-left:auto; margin-right:auto; text-wrap:pretty}
+  .fc-adm{left:calc(48 * var(--u))}
+  .fc-cgpa{right:calc(48 * var(--u))}
+}
+@supports (height:100dvh){
+  @media (min-width:580px) and (max-width:1030px) and (min-height:621px){
+    :root{--gutter:0;
+      --u:min(max(min(.85px, calc(100dvh / 780)), min(calc(100vw / 900), calc(100dvh / 1163))), 1.15px);
+      --dh-px:calc(1120 * var(--u));
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .38)}
+  }
+}
+
+/* ═══ Tier C — phone: flow layout ═══ */
+@media (max-width:579px), (max-height:620px){
+  :root{--gutter:0;
+    --u:max(min(.92px, calc(100vh / 620)), min(calc(100vw / 430), calc(100vh / 880)));
+    --dh-px:calc(880 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .34)}
+  .navbar{height:calc(76 * var(--u))}
+  .navbar::after{left:calc(24 * var(--u)); right:calc(24 * var(--u)); top:calc(74 * var(--u))}
+  .navrow{left:calc(24 * var(--u)); right:calc(24 * var(--u)); height:calc(74 * var(--u))}
+  .links{top:calc(84 * var(--u))}
+  .copy{top:calc(76 * var(--u)); display:flex; flex-direction:column; align-items:center;
+    padding:calc(56 * var(--u)) calc(26 * var(--u)) calc(120 * var(--u)); overflow-y:auto}
+  .col{position:static; width:100%; right:auto}
+  .eyebrow{font-size:calc(20 * var(--u)); letter-spacing:calc(5 * var(--u)); text-indent:calc(5 * var(--u))}
+  h1.title{font-size:calc(64 * var(--u)); margin-top:calc(15 * var(--u)); max-width:none}
+  .rule{margin-top:calc(20 * var(--u)); height:calc(5 * var(--u)); padding-right:0}
+  .rule span{width:calc(84 * var(--u))}
+  p.lede{margin-top:calc(19 * var(--u)); font-size:calc(15.5 * var(--u));
+    line-height:calc(26 * var(--u)); max-width:calc(400 * var(--u)); text-wrap:balance}
+  .cta{top:auto; margin-top:calc(32 * var(--u)); height:auto; display:flex; flex-direction:column; gap:calc(14 * var(--u)); align-items:center}
+  .cta a.main{width:calc(240 * var(--u)); min-height:calc(60 * var(--u))}
+  .cta a.ghost{margin-left:0; width:calc(240 * var(--u)); min-height:calc(60 * var(--u))}
+  .float-card{display:none}
+  .scroll{width:calc(72 * var(--u)); height:calc(72 * var(--u)); bottom:calc(28 * var(--u));
+    margin-left:calc((-36 - (var(--gutter) / 2)) * var(--u))}
+  .scroll svg{width:calc(16 * var(--u)); height:calc(20 * var(--u))}
+}
+@supports (height:100dvh){
+  @media (max-width:579px), (max-height:620px){
+    :root{--gutter:0;
+      --u:max(min(.92px, calc(100dvh / 620)), min(calc(100vw / 430), calc(100dvh / 880)));
+      --dh-px:calc(880 * var(--u));
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .34)}
+  }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="glows" aria-hidden="true">
+    <div class="grid-bg"></div>
+    <div class="glow g1"></div>
+    <div class="glow g2"></div>
+    <div class="glow g3"></div>
+  </div>
+  <div class="ui">
+    <header class="navbar">
+      <div class="navrow" id="navrow" data-open="false">
+        <a class="logo" href="#">augur<i>edu</i></a>
+        <nav class="links" id="site-nav">
+          <a href="#" aria-current="page">Home</a>
+          <a href="#">Predictor</a>
+          <a href="#">Study</a>
+          <a href="#">Plans</a>
+          <a class="enroll" href="#">Enroll</a>
+        </nav>
+        <button class="burger" type="button" aria-label="Open navigation"
+                aria-expanded="false" aria-controls="site-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </header>
+    <div class="copy">
+      <div class="col eyebrow"><span class="ent-mask"><span class="ent-line">PREDICT · ELEVATE</span></span></div>
+      <h1 class="col title"><span class="ent-mask"><span class="ent-line">Predict the academic future you're actually building.</span></span></h1>
+      <div class="col rule"><span></span></div>
+      <p class="col lede">Augur reads your habits, scores, and ambitions — and tells you, with cold clarity, where you're headed and what to change.</p>
+      <div class="col cta">
+        <a class="main" href="#">GET STARTED</a>
+        <a class="ghost" href="#">How it works &amp; FAQ</a>
+      </div>
+      <aside class="float-card fc-adm" aria-hidden="true">
+        <div class="k">Admission</div>
+        <div class="v">87% · <em>High</em></div>
+      </aside>
+      <aside class="float-card fc-cgpa" aria-hidden="true">
+        <div class="k">CGPA Forecast</div>
+        <div class="v">4.21 / 5.0</div>
+      </aside>
+    </div>
+  </div>
+  <button class="scroll" type="button" aria-label="Scroll to next section">
+    <svg viewBox="0 0 26 33" fill="none" aria-hidden="true">
+      <path d="M13 1.5 V31.5 M1.9 20.4 L13 31.5 L24.1 20.4" stroke="#ffffff"
+            stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Masked entrance: double rAF like the spec. */
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      document.querySelectorAll('.eyebrow .ent-line, h1.title .ent-line').forEach(function(el){
+        el.classList.add('is-in');
+      });
+    });
+  });
+
+  /* Subtle pointer parallax on the floating cards (fine pointers only). */
+  if (!reduced && window.matchMedia('(pointer: fine)').matches){
+    var stage = document.querySelector('.stage');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.float-card'));
+    var glows = Array.prototype.slice.call(document.querySelectorAll('.glow'));
+    var tx = 0, ty = 0, cx = 0, cy = 0;
+    stage.addEventListener('pointermove', function(e){
+      tx = (e.clientX / window.innerWidth - 0.5);
+      ty = (e.clientY / window.innerHeight - 0.5);
+    });
+    (function loop(){
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      cards.forEach(function(card, i){
+        var depth = i === 0 ? 14 : -18;
+        card.style.transform = 'translate(' + (cx * depth) + 'px,' + (cy * depth) + 'px)';
+      });
+      glows.forEach(function(g, i){
+        var depth = i === 1 ? 24 : -16;
+        g.style.marginLeft = (cx * depth) + 'px'; /* nudges the radial layer only */
+      });
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  /* Burger — same <a> elements re-compose into a panel, no duplicate markup. */
+  var navrow = document.getElementById('navrow');
+  var burger = navrow.querySelector('.burger');
+  burger.addEventListener('click', function(){
+    var open = navrow.getAttribute('data-open') === 'true';
+    navrow.setAttribute('data-open', String(!open));
+    burger.setAttribute('aria-expanded', String(!open));
+    burger.setAttribute('aria-label', !open ? 'Close navigation' : 'Open navigation');
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && navrow.getAttribute('data-open') === 'true'){
+      navrow.setAttribute('data-open','false');
+      burger.setAttribute('aria-expanded','false');
+      burger.focus();
+    }
+  });
+
+  /* Scroll cue nudge (hero-only preview). */
+  var scrollBtn = document.querySelector('.scroll');
+  scrollBtn.addEventListener('click', function(){
+    scrollBtn.animate(
+      [{ transform:'translateY(0)' }, { transform:'translateY(8px)' }, { transform:'translateY(0)' }],
+      { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }
+    );
+  });
+})();
+</script>
+</body>
+</html>

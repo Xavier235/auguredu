@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing } from "lucide-react";
 import { StudyProfileForm } from "@/components/study-profile-form";
+import { PageHero } from "@/components/page-hero";
 import { ReminderSettings } from "@/components/reminder-settings";
 import { PushSettings } from "@/components/push-settings";
 
@@ -71,12 +72,14 @@ function SettingsPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to profile
         </Link>
-        <h1 className="mt-4 font-display text-3xl font-semibold md:text-4xl">
-          Account <span className="text-gradient">settings</span>
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Manage your login, password and session.
-        </p>
+        <div className="mt-6">
+          <PageHero
+            align="left"
+            eyebrow="Your account"
+            title={<>Account <span className="text-gradient">settings</span></>}
+            lede={<>Manage your login, password and session.</>}
+          />
+        </div>
 
         <div className="mt-8 grid gap-6">
           <section className="glass rounded-3xl p-6">

@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { IgcseWaitlist } from "@/components/igcse-waitlist";
 import { WelcomeBack } from "@/components/welcome-back";
-import { useAuth } from "@/hooks/use-auth";
+import { SpaceHero } from "@/components/space-hero";
 import {
   ArrowRight,
   Brain,
@@ -31,70 +31,17 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { user } = useAuth();
-  const displayName = typeof user?.user_metadata?.display_name === "string"
-    ? user.user_metadata.display_name.trim().split(/\s+/)[0]
-    : "";
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="relative">
         <WelcomeBack />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="orb orb-float left-[-120px] top-[-80px] h-[420px] w-[420px] bg-cyan-400/25" />
-          <div className="orb orb-float-slow right-[-140px] top-[40px] h-[480px] w-[480px] bg-violet-500/25" />
-          <div className="orb orb-float left-[38%] top-[420px] h-[320px] w-[320px] bg-fuchsia-400/15" />
-          <div className="absolute inset-0 bg-grid opacity-70" />
-          <div className="absolute inset-0 dark:bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,transparent_40%,rgba(5,5,16,0.18)_100%)]" />
-        </div>
-        <section className="relative mx-auto max-w-7xl px-6 pt-20 pb-24 md:pt-28">
-          <div className="mx-auto max-w-4xl text-center">
-            {user && (
-              <p className="mb-4 text-sm font-semibold text-primary">
-                Welcome back{displayName ? `, ${displayName}` : ""}.
-              </p>
-            )}
-            <div className="mb-8 inline-flex items-center gap-3 rounded-full glass-strong px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-cyan-100/90">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-200" /></span>
-              Live · 200k+ student profiles
-            </div>
+        <SpaceHero />
 
-            <h1 className="font-display text-5xl font-bold leading-[0.98] tracking-tight md:text-7xl">
-              Predict the academic <br />
-              future you're <span className="text-gradient-via">actually building</span>.
-            </h1>
-
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground md:text-xl">
-              Augur reads your habits, scores, and ambitions — and tells you, with cold clarity, where you're headed and what to change.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
-              {["JAMB", "WAEC", "NECO", "University courses"].map((t) => (
-                <span key={t} className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  Learn {t}
-                </span>
-              ))}
-            </div>
-
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to="/predictor"
-                className="btn-futur btn-shine group inline-flex items-center gap-2 rounded-full px-8 py-4 text-sm font-bold text-white"
-              >
-                Run my prediction
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-              <Link
-                to="/how-it-works"
-                className="rounded-full border border-border px-7 py-3.5 text-sm font-medium text-foreground hover:bg-surface"
-              >
-                How it works &amp; FAQ
-              </Link>
-            </div>
-          </div>
-
-          {/* Stat band */}
-          <div className="stagger mx-auto mt-20 grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-3">
+        {/* Stat band */}
+        <section id="space-hero-next" className="relative mx-auto max-w-7xl scroll-mt-24 px-6 py-16">
+          <div className="stagger mx-auto grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-3">
             {[
               { k: "94%", v: "Grade-prediction accuracy on holdout set", sub: "HOLDOUT · VALIDATED" },
               { k: "60s", v: "Average time to your first result", sub: "AVG · 12 SIGNALS" },
@@ -110,25 +57,13 @@ function Home() {
               </div>
             ))}
           </div>
-          {/* floating glass HUD cards */}
-          <div className="pointer-events-none absolute right-10 top-24 hidden xl:block float-soft">
-            <div className="glass-strong rounded-2xl px-4 py-3 text-xs text-cyan-100 shadow-[0_0_32px_-6px_rgba(34,211,238,0.6)]">
-              <span className="futuristic-label text-white/50">Admission</span><br/><span className="font-display text-lg font-bold">87% · High</span>
-            </div>
-          </div>
-          <div className="pointer-events-none absolute left-8 top-[340px] hidden xl:block float-soft" style={{animationDelay:'-2s'}}>
-            <div className="glass rounded-2xl px-4 py-3 text-xs text-violet-100">
-              <span className="futuristic-label text-white/50">CGPA Forecast</span><br/><span className="font-display text-lg font-bold">4.21 / 5.0</span>
-            </div>
-          </div>
         </section>
 
         {/* Three predictors */}
         <section className="mx-auto max-w-7xl px-6 pb-16">
           <div className="mb-12 max-w-2xl">
-            <div className="text-xs font-medium uppercase tracking-widest text-primary">
-              Three predictions, one form
-            </div>
+            <p className="space-eyebrow text-primary">Three predictions, one form</p>
+            <span className="space-rule mt-4" aria-hidden="true" />
             <h2 className="mt-3 font-display text-4xl font-semibold md:text-5xl">
               Everything an advisor would tell you — in seconds.
             </h2>
@@ -184,9 +119,8 @@ function Home() {
           <div className="glass rounded-3xl p-10 md:p-14">
             <div className="grid items-center gap-12 md:grid-cols-2">
               <div>
-                <div className="text-xs font-medium uppercase tracking-widest text-primary">
-                  Under the hood
-                </div>
+                <p className="space-eyebrow text-primary">Under the hood</p>
+                <span className="space-rule mt-4" aria-hidden="true" />
                 <h2 className="mt-3 font-display text-4xl font-semibold leading-tight">
                   We weigh what actually moves the needle.
                 </h2>

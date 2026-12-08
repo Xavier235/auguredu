@@ -6,8 +6,9 @@ import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { PLANS, PlanId, formatNaira, isValidReferral, priceFor } from "@/lib/payments-config";
 import { PaystackButton } from "@/components/paystack-button";
-import { Crown, Check, Sparkles, ShieldCheck } from "lucide-react";
+import { Crown, Check, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHero } from "@/components/page-hero";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -50,22 +51,11 @@ function PricingPage() {
     <div className="page-enter relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-cyan-400/15" /><div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-50" /></div>
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        {/* Header with animated gradient */}
-        <div className="glass-strong relative mb-10 overflow-hidden rounded-[28px] p-8 text-center">
-          <div className="gradient-animate absolute inset-0 bg-gradient-to-br from-primary/20 via-accent/20 to-primary/10 opacity-60" />
-          <div className="relative">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Pay in Naira via Paystack — card · transfer · USSD
-            </div>
-            <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
-              Unlock <span className="text-gradient">Premium</span>
-            </h1>
-            <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">
-              Start free, upgrade when you&apos;re ready. Instant activation with Paystack, or classic bank transfer on the upgrade page.
-            </p>
-          </div>
-        </div>
+        <PageHero
+          eyebrow="Pay in Naira via Paystack — card · transfer · USSD"
+          title={<>Unlock <span className="text-gradient">Premium</span></>}
+          lede={<>Start free, upgrade when you&apos;re ready. Instant activation with Paystack, or classic bank transfer on the upgrade page.</>}
+        />
 
         {!user && (
           <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/10 p-4">

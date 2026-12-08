@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageHero } from "@/components/page-hero";
 import { LibraryReadingLog } from "@/components/library-reading-log";
 import {
   buildStudyPlan,
@@ -116,17 +117,12 @@ function StudyPlanPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-6 pb-20 pt-12">
-        <header className="mb-10 max-w-3xl">
-          <div className="text-xs font-medium uppercase tracking-widest text-primary">
-            For students already in university
-          </div>
-          <h1 className="mt-3 font-display text-4xl font-semibold md:text-6xl">
-            Personal <span className="text-gradient">study workflow</span>.
-          </h1>
-          <p className="mt-5 text-lg text-muted-foreground">
-            Tell us your target. We'll tell you exactly how many hours to study
-            and turn each day you show up into a streak with rewards.
-          </p>
+        <PageHero
+          align="left"
+          eyebrow="For students already in university"
+          title={<>Personal <span className="text-gradient">study workflow</span>.</>}
+          lede={<>Tell us your target. We&apos;ll tell you exactly how many hours to study and turn each day you show up into a streak with rewards.</>}
+        />
           <div className="mt-5">
             <Link
               to="/cgpa"
@@ -135,7 +131,6 @@ function StudyPlanPage() {
               Forecast my CGPA first → <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </header>
 
         {/* Streak hero */}
         <section className="glass mb-8 rounded-3xl p-6 md:p-8">

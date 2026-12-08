@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ArrowRight } from "lucide-react";
+import { PageHero } from "@/components/page-hero";
 
 export const Route = createFileRoute("/how-it-works")({
   head: () => ({
@@ -24,18 +25,11 @@ function HowPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-4xl px-6 pt-16 pb-20">
-        <div className="text-center">
-          <div className="text-xs font-medium uppercase tracking-widest text-primary">
-            The method
-          </div>
-          <h1 className="mt-3 font-display text-5xl font-semibold leading-tight md:text-6xl">
-            Honest math. <br />
-            <span className="text-gradient">No black box.</span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-muted-foreground">
-            Every number Augur shows you comes from a weighted combination of the inputs you provide. Here's the recipe.
-          </p>
-        </div>
+        <PageHero
+          eyebrow="The method"
+          title={<>Honest math. <br /><span className="text-gradient">No black box.</span></>}
+          lede={<>Every number Augur shows you comes from a weighted combination of the inputs you provide. Here&apos;s the recipe.</>}
+        />
 
         <div className="mt-16 space-y-12">
           <Section title="1. Grade & GPA forecast">

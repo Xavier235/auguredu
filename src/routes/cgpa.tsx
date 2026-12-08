@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageHero } from "@/components/page-hero";
 import {
   computeCgpa,
   totalScore,
@@ -139,19 +140,12 @@ function CgpaPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-6 pb-20 pt-12">
-        <header className="mb-10 max-w-3xl">
-          <div className="text-xs font-medium uppercase tracking-widest text-primary">
-            For students already in university
-          </div>
-          <h1 className="mt-3 font-display text-4xl font-semibold md:text-6xl">
-            CGPA <span className="text-gradient">forecaster</span>.
-          </h1>
-          <p className="mt-5 text-lg text-muted-foreground">
-            Enter each course's <strong>CA score (out of 30)</strong> and{" "}
-            <strong>Exam score (out of 70)</strong>. We compute totals, derive
-            letter grades, then project your semester GPA and end-of-year CGPA
-            on the standard 5.0 scale.
-          </p>
+        <PageHero
+          align="left"
+          eyebrow="For students already in university"
+          title={<>CGPA <span className="text-gradient">forecaster</span>.</>}
+          lede={<>Enter each course&apos;s <strong>CA score (out of 30)</strong> and{" "}<strong>Exam score (out of 70)</strong>. We compute totals, derive letter grades, then project your semester GPA and end-of-year CGPA on the standard 5.0 scale.</>}
+        />
           <div className="mt-5">
             <Link
               to="/study-plan"
@@ -160,7 +154,6 @@ function CgpaPage() {
               Build a personal study workflow → <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </header>
 
         {/* Student context */}
         <section className="glass mb-6 rounded-3xl p-6">

@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PredictorHistory } from "@/components/predictor-history";
+import { PageHero } from "@/components/page-hero";
 import { saveHistory } from "@/lib/history";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -183,20 +184,11 @@ function PredictorPage() {
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-medium text-muted-foreground">
-            <Sparkles className="h-3 w-3 text-primary" />
-            Nigerian universities — JAMB course predictor
-          </div>
-          <h1 className="font-display text-4xl font-semibold md:text-5xl">
-            What can I study at <span className="text-gradient">{uni.shortName}</span>?
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-            Pick your target university, then enter your JAMB, Post-UTME and O'Level.
-            We'll match you with courses you actually have a shot at — and you can
-            download the full breakdown as a PDF.
-          </p>
-        </div>
+        <PageHero
+          eyebrow="Nigerian universities — JAMB course predictor"
+          title={<>What can I study at <span className="text-gradient">{uni.shortName}</span>?</>}
+          lede={<>Pick your target university, then enter your JAMB, Post-UTME and O&apos;Level. We&apos;ll match you with courses you actually have a shot at — and you can download the full breakdown as a PDF.</>}
+        />
 
         {/* Form */}
         <div className="mt-12 glass rounded-3xl p-8 md:p-10">

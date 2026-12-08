@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PageHero } from "@/components/page-hero";
 import { Search, ArrowRight, X, BookOpen, User, Building2, Wrench, Home, Globe, Loader2, Plus, Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
@@ -302,11 +303,12 @@ function SearchPage() {
     <div className="bg-grid min-h-screen">
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-6 py-16">
-        <h1 className="font-display text-3xl font-semibold md:text-4xl">Search Augur</h1>
-        <p className="mt-2 text-muted-foreground">
-          Live autocomplete — tools, Nigerian universities, courses and professors. If it is not on Augur yet, source it online and add it instantly. Share URLs like{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/search?q=csc%20201</code>.
-        </p>
+        <PageHero
+          align="left"
+          eyebrow="Explore Augur"
+          title={<>Search Augur</>}
+          lede={<>Live autocomplete — tools, Nigerian universities, courses and professors. If it is not on Augur yet, source it online and add it instantly. Share URLs like{" "}<code className="rounded bg-muted px-1.5 py-0.5 text-xs">/search?q=csc%20201</code>.</>}
+        />
 
         <div className="relative mt-8">
           <div className="flex items-center gap-2 rounded-full border border-border bg-background/60 px-4 py-2">

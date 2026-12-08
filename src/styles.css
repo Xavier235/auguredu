@@ -431,3 +431,130 @@ a, button { touch-action: manipulation; }
 :root:not(.dark) .border-white\/5:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.75 0.03 260 / 0.4); }
 :root:not(.dark) .border-white\/20:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.8); }
 :root:not(.dark) .border-white:not(.augur-dark-zone):not(.augur-dark-zone *) { border-color: oklch(0.72 0.03 260 / 0.7); }
+
+/* ===== Prompt-structure system (SpaceEdu spec, Augur brand) =====
+   Structure kept from the spec: --u pixel scale, eyebrow + huge headline +
+   short rule + lede + glossy pill CTA, masked reveals, responsive tiers
+   A(nav collapse ~1030px)/B(tablet)/C(phone). Planets/accent/fonts unchanged:
+   Augur fonts (Space Grotesk / DM Sans) and brand primary/accent kept. */
+:root {
+  --dw:1353; --dh:1163; --gutter:25;
+  --u:max(min(.72px, calc(100vh / 700)), min(calc(100vw / 1353), calc(100vh / 1163)));
+  --dh-px:calc(1163 * var(--u));
+  --vshift:calc(max(0px, (100vh - var(--dh-px))) * .42);
+  --ink:#ffffff;
+  --rule:rgba(255,255,255,.23);
+}
+@supports (height:100dvh){
+  :root{
+    --u:max(min(.72px, calc(100dvh / 700)), min(calc(100vw / 1353), calc(100dvh / 1163)));
+    --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .42);
+  }
+}
+
+/* Logo: augur<i>edu</i> in Augur's current font + brand colors */
+.logo-brand {
+  font-family: var(--font-display);
+  font-weight:700; letter-spacing:-0.15px; line-height:1;
+  color: var(--color-foreground); text-decoration:none; white-space:nowrap;
+}
+.logo-brand i { font-style:normal; color: var(--color-primary); }
+
+/* Eyebrow + display headline + short rule (used on all pages) */
+.space-eyebrow {
+  font-family: var(--font-sans);
+  font-weight:600;
+  letter-spacing:0.28em;
+  text-transform:uppercase;
+  font-size:0.75rem;
+  line-height:1.2;
+  color: var(--color-primary);
+}
+.space-title {
+  font-family: var(--font-display);
+  font-weight:700;
+  line-height:1.02;
+  letter-spacing:-0.02em;
+}
+.space-rule {
+  display:block;
+  width:100px;
+  height:5px;
+  border-radius:2.5px;
+  background: var(--color-primary);
+}
+.space-rule-center { margin-left:auto; margin-right:auto; }
+
+/* Glossy white pill CTA (shape from spec, Augur brand neutral) */
+.pill-glossy {
+  display:inline-flex; align-items:center; justify-content:center; gap:0.5rem;
+  border-radius:9999px;
+  background:linear-gradient(180deg,#ffffff 0%,#d6e8f8 4%,#d9ecfe 72%,#ffffff 100%);
+  color:#071227;
+  font-weight:700;
+  box-shadow:0 10px 18px -8px rgba(255,255,255,.50), 0 0 26px rgba(255,255,255,.18), inset 0 0 0 2px rgba(255,255,255,.9);
+  transition:transform .2s cubic-bezier(.22,1,.36,1);
+}
+.pill-glossy:hover { transform:scale(1.02); }
+.pill-glossy:active { transform:scale(.98); }
+.pill-glossy-sm {
+  background:linear-gradient(180deg,#ffffff 0%,#d8ecfe 9%,#dceefe 72%,#f4f9ff 100%);
+  box-shadow:0 3px 14px rgba(255,255,255,.22), inset 0 0 0 1.5px rgba(255,255,255,.92);
+}
+
+/* Entrance masks (hero) */
+.ent-mask{display:block; overflow:hidden}
+.ent-line{display:block; transform:translateY(110%); transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.is-in .ent-line, .ent-line.is-in{transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){ .ent-line{transition:none; transform:translateY(0)} }
+
+/* Responsive tiers (spec order): A nav collapse, B tablet, C phone */
+@media (max-width:1030px), (max-height:620px){
+  :root{ --gutter:0; }
+}
+@media (min-width:580px) and (max-width:1030px) and (min-height:621px){
+  :root{ --gutter:0;
+    --u:min(max(min(.85px, calc(100vh / 780)), min(calc(100vw / 900), calc(100vh / 1163))), 1.15px);
+    --dh-px:calc(1120 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .38)}
+}
+@supports (height:100dvh){
+  @media (min-width:580px) and (max-width:1030px) and (min-height:621px){
+    :root{ --gutter:0;
+      --u:min(max(min(.85px, calc(100dvh / 780)), min(calc(100vw / 900), calc(100dvh / 1163))), 1.15px);
+      --dh-px:calc(1120 * var(--u));
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .38)}
+  }
+}
+@media (max-width:579px), (max-height:620px){
+  :root{ --gutter:0;
+    --u:max(min(.92px, calc(100vh / 620)), min(calc(100vw / 430), calc(100vh / 880)));
+    --dh-px:calc(880 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .34)}
+}
+@supports (height:100dvh){
+  @media (max-width:579px), (max-height:620px){
+    :root{ --gutter:0;
+      --u:max(min(.92px, calc(100dvh / 620)), min(calc(100vw / 430), calc(100dvh / 880)));
+      --dh-px:calc(880 * var(--u));
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .34)}
+  }
+}
+
+/* Immersive hero depth: floating prediction cards (spec --u scale) */
+.float-card{
+  position:absolute; z-index:2; border-radius:20px;
+  padding:14px 20px;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  box-shadow:0 20px 44px rgba(2,6,16,.45);
+  text-align:left; pointer-events:none;
+}
+.float-card .k{font-size:11px; font-weight:600; letter-spacing:.18em; text-transform:uppercase; color:rgba(255,255,255,.55)}
+.float-card .v{font-family:var(--font-display); font-weight:700; font-size:1.35rem; line-height:1.15; margin-top:2px; color:#fff}
+.float-card .v em{font-style:normal; color:var(--color-primary)}
+.fc-adm{left:calc(120 * var(--u)); top:calc(300 * var(--u)); animation:floaty 7s ease-in-out infinite}
+.fc-cgpa{right:calc(120 * var(--u)); top:calc(430 * var(--u)); animation:floaty 9s ease-in-out infinite reverse}
+@keyframes floaty{ 0%,100%{translate:0 0} 50%{translate:0 -12px} }
+@media (prefers-reduced-motion:reduce){ .fc-adm,.fc-cgpa{animation:none} }
+@media (max-width:579px), (max-height:620px){ .float-card{display:none} }
