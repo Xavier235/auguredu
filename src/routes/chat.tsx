@@ -40,7 +40,6 @@ import {
   Globe,
   Zap,
   Brain,
-  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -121,10 +120,8 @@ function ChatPage() {
       return "fast";
     }
   });
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   function pickModel(m: AIModelKey) {
     setAiModel(m);
-    setModelMenuOpen(false);
     try { localStorage.setItem("augur-ai-model", m); } catch {}
   }
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -339,7 +336,7 @@ function ChatPage() {
       </div>
       <SiteHeader />
       <main className="relative mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-        <div className="glass mb-4 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
+        <div className="glass relative z-20 mb-4 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -365,45 +362,32 @@ function ChatPage() {
             </h1>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setModelMenuOpen((o) => !o)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-border/70 bg-card/40 px-3 py-1.5 text-xs font-medium backdrop-blur-sm hover:border-primary/50 hover:bg-primary/10"
-                aria-haspopup="menu"
-                aria-expanded={modelMenuOpen}
-                aria-label="Choose AI model"
-              >
-                {aiModel === "deep" ? <Brain className="h-3.5 w-3.5 text-primary" /> : <Zap className="h-3.5 w-3.5 text-amber-400" />}
-                <span className="hidden sm:inline">{AI_MODELS[aiModel].label}</span>
-                <ChevronDown className="h-3 w-3 text-muted-foreground" />
-              </button>
-              {modelMenuOpen && (
-                <>
-                  <button aria-label="Close model picker" className="fixed inset-0 z-30 cursor-default" onClick={() => setModelMenuOpen(false)} />
-                  <div role="menu" className="glass-strong absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl shadow-2xl">
-                    {(Object.keys(AI_MODELS) as AIModelKey[]).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={aiModel === k}
-                        onClick={() => pickModel(k)}
-                        className={`flex w-full items-start gap-3 px-4 py-3 text-left text-sm hover:bg-accent/10 ${aiModel === k ? "bg-primary/10" : ""}`}
-                      >
-                        {k === "deep" ? <Brain className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />}
-                        <span>
-                          <span className="block font-medium">{AI_MODELS[k].label}</span>
-                          <span className="block text-xs text-muted-foreground">{AI_MODELS[k].hint}</span>
-                        </span>
-                        {aiModel === k && <span className="ml-auto text-xs font-semibold text-primary">✓</span>}
-                      </button>
-                    ))}
-                    <p className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">Deep uses Gemini Pro + web search — slower, more detailed.</p>
-                  </div>
-                </>
-              )}
+          <div className="relative z-20 flex items-center gap-2">
+            {/* Fast/Deep model picker — always visible inline, no dropdown to hide under chat */}
+            <div
+              role="radiogroup"
+              aria-label="Choose AI model"
+              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/50 p-1 backdrop-blur-sm"
+            >
+              {(Object.keys(AI_MODELS) as AIModelKey[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={aiModel === k}
+                  aria-label={`${AI_MODELS[k].label} model`}
+                  title={k === "deep" ? "Deep uses Gemini Pro + web search — slower, more detailed." : AI_MODELS[k].hint}
+                  onClick={() => pickModel(k)}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
+                    aiModel === k
+                      ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
+                      : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
+                  }`}
+                >
+                  {k === "deep" ? <Brain className="h-3.5 w-3.5 shrink-0" /> : <Zap className="h-3.5 w-3.5 shrink-0" />}
+                  {AI_MODELS[k].label}
+                </button>
+              ))}
             </div>
             <button
               onClick={exportPdf}
