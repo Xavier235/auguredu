@@ -18,7 +18,7 @@ function allowed(url: string) { const d = domain(url); return ALLOW.some(a => d 
 async function fetchLive(query: string): Promise<LiveNote[]> {
   const q = encodeURIComponent(`${query} lecture notes PDF site:openstax.org OR site:ocw.mit.edu OR site:learn.saylor.org`);
   try {
-    const res = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, { headers: { "User-Agent": "AugurEdu-course-scraper/1.0 (educational search)" }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, { headers: { "User-Agent": "AugurEdu-course-scraper/1.0 (educational search)" }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) return [];
     const html = await res.text();
     const out: LiveNote[] = [];
@@ -53,12 +53,29 @@ function localSearch(query: string, level?: number, semester?: number, departmen
 export const searchCourses = createServerFn({ method: "GET" })
   .inputValidator(z.object({ query: z.string().max(120).default(""), level: z.number().optional(), semester: z.number().optional(), department: z.string().optional() }))
   .handler(async ({ data }) => {
+    // Curated results never depend on the live scrape: if the external fetch
+    // fails or runs long, return the built-in list with liveStatus "unavailable".
+    const local = localSearch(data.query, data.level, data.semester, data.department);
+    const notice = "Live results are public open courseware links; curated entries link to free OpenStax/MIT/Saylor/Wikiversity material. Always verify with your course outline.";
+    if (!data.query.trim()) {
+      return { local, live: [] as LiveNote[], liveStatus: "ok" as const, generatedAt: new Date().toISOString(), notice, cached: false };
+    }
     const key = JSON.stringify(data);
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < TTL) return { ...hit.data, cached: true };
-    const local = localSearch(data.query, data.level, data.semester, data.department);
-    const live = data.query.trim() ? await fetchLive(data.query) : [];
-    const payload = { local, live, generatedAt: new Date().toISOString(), notice: "Live results are public open courseware links; curated entries link to free OpenStax/MIT/Saylor/Wikiversity material. Always verify with your course outline." };
+    let live: LiveNote[] = [];
+    let liveStatus: "ok" | "unavailable" = "ok";
+    try {
+      const LIVE_CAP_MS = 6000;
+      live = await Promise.race([
+        fetchLive(data.query),
+        new Promise<LiveNote[]>((_, reject) => setTimeout(() => reject(new Error("live-timeout")), LIVE_CAP_MS)),
+      ]);
+    } catch {
+      live = [];
+      liveStatus = "unavailable";
+    }
+    const payload = { local, live, liveStatus, generatedAt: new Date().toISOString(), notice };
     cache.set(key, { at: Date.now(), data: payload });
     return { ...payload, cached: false };
   });
@@ -97,7 +114,7 @@ async function ddgSearch(query: string, allow: string[], max = 6): Promise<{ tit
   try {
     const res = await fetch(`https://html.duckduckgo.com/html/?q=${q}`, {
       headers: { "User-Agent": "AugurEdu-catalog-search/1.0 (educational search)" },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
     const html = await res.text();
