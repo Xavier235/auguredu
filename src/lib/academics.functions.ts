@@ -9,7 +9,7 @@ import { geminiText, GEMINI_FAST_MODEL } from "@/lib/gemini";
 const MODEL = GEMINI_FAST_MODEL;
 
 async function askJson(system: string, prompt: string): Promise<any> {
-  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  // Direct Gemini (GEMINI_API_KEY).
   const raw: string = await geminiText(
     `${system}\n\nYou always reply with strict JSON only, no code fences.\n\n${STYLE_RULES}`,
     prompt,

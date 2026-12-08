@@ -5,4 +5,4 @@ Disallow: /admin/
 Disallow: /settings
 Disallow: /profile
 
-Sitemap: https://auguredu.lovable.app/sitemap.xml
+Sitemap: https://auguredu-lrb4.vercel.app/sitemap.xml

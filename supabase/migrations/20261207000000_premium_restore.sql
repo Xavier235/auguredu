@@ -1,4 +1,4 @@
--- Grandfathered premium: emails that had premium on the old (Lovable Cloud) database
+-- Grandfathered premium: emails that had premium on the old database
 -- get their tier restored automatically on signup in the new Supabase project.
 create table if not exists public.premium_restore (
   email text primary key,

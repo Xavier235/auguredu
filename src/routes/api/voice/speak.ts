@@ -38,7 +38,7 @@ export const Route = createFileRoute("/api/voice/speak")({
           });
         }
 
-        // Direct Gemini TTS (GEMINI_API_KEY) — replaces the Lovable/OpenAI gateway.
+        // Direct Gemini TTS (GEMINI_API_KEY).
         // NOTE: gemini-2.5-flash-preview-tts is under the same 2.5 new-user
         // restriction as the text models; current TTS model verified in docs.
         // Still needs a live read-aloud to confirm for this key.

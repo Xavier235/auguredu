@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Sparkles, AlertCircle, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,23 +82,9 @@ function AuthPage() {
       await signInWithGoogleDirect();
     } catch (err: unknown) {
       const msg = friendlyAuthError(err instanceof Error ? err.message : undefined);
-      try {
-        const result = await lovable.auth.signInWithOAuth("google", {
-          redirect_uri: window.location.origin,
-        });
-        if (result.error) {
-          toast.error(msg || result.error.message || "Google sign-in failed");
-          setErrorMsg(msg || result.error.message || "Google sign-in failed");
-          setBusy(false);
-          return;
-        }
-        if (result.redirected) return;
-        navigate({ to: "/" });
-      } catch {
-        toast.error(msg);
-        setErrorMsg(msg);
-        setBusy(false);
-      }
+      toast.error(msg);
+      setErrorMsg(msg);
+      setBusy(false);
     }
   };
 

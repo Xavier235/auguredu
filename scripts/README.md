@@ -1,6 +1,6 @@
 # Python data-science scripts
 
-These scripts are **separate from the web app**. The Lovable app runs on
+These scripts are **separate from the web app**. The web app runs on
 Cloudflare Workers (TypeScript) and cannot execute Python. Run these
 locally on your machine or in a notebook environment.
 

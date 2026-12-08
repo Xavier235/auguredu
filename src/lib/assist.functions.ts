@@ -9,7 +9,7 @@ import { geminiText, GEMINI_FAST_MODEL } from "@/lib/gemini";
 const MODEL = GEMINI_FAST_MODEL;
 
 async function ask(system: string, user: string) {
-  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  // Direct Gemini (GEMINI_API_KEY).
   const raw = await geminiText(`${system}\n\n${STYLE_RULES}`, user, MODEL);
   return cleanAugurText(raw ?? "");
 }

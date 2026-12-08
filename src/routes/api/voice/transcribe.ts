@@ -55,7 +55,7 @@ export const Route = createFileRoute("/api/voice/transcribe")({
         const base = (audio.type || "audio/webm").split(";")[0];
         void EXT[base];
 
-        // Direct Gemini transcription (GEMINI_API_KEY) — replaces the Lovable gateway.
+        // Direct Gemini transcription (GEMINI_API_KEY).
         const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
         if (!geminiKey) {
           return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {

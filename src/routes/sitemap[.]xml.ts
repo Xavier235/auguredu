@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 
-const BASE_URL = "https://auguredu.lovable.app";
+const BASE_URL = "https://auguredu-lrb4.vercel.app";
 
 interface SitemapEntry {
   path: string;

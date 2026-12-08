@@ -126,7 +126,7 @@ type ChatMsg = {
 };
 
 async function callGateway(messages: ChatMsg[], model: string = MODEL): Promise<string> {
-  // Direct Gemini (GEMINI_API_KEY) — replaces the Lovable gateway.
+  // Direct Gemini (GEMINI_API_KEY).
   return callGemini(messages, model);
 }
 

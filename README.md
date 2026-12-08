@@ -4,7 +4,7 @@ Augur.edu is a Nigerian academic platform that helps students predict university
 admission chances, forecast CGPA, study NUC course material, and prepare for
 JAMB, WAEC and NECO exams with an AI study buddy.
 
-**Live site:** https://auguredu.lovable.app
+**Live site:** https://auguredu-lrb4.vercel.app
 
 > Predictions are statistical guidance, not admission or grading guarantees.
 
@@ -122,7 +122,7 @@ src/
   components/    UI components, including shadcn/ui primitives
   lib/           Predictors, CGPA maths, exam bank, library, payments, SEO
   hooks/         Auth, theme and reply-style hooks
-  integrations/  Supabase and Lovable integrations
+  integrations/  Supabase integrations
 scripts/         Standalone Python ML model scripts
 supabase/        Supabase migrations and config
 public/          Static assets, robots.txt and llms.txt
@@ -133,7 +133,7 @@ roadmap.md       Product roadmap checklist
 
 The app builds with `npm run build` and deploys as a TanStack Start app on
 Cloudflare Workers (see `wrangler.jsonc`). The live deployment used by the
-site is at https://auguredu.lovable.app .
+site is at https://auguredu-lrb4.vercel.app .
 
 ## Roadmap
 

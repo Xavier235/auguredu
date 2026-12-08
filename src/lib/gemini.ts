@@ -1,5 +1,5 @@
 /**
- * Direct Google Gemini server helper — replaces the Lovable AI gateway.
+ * Direct Google Gemini server helper.
  *
  * Env: GEMINI_API_KEY (server-only; also accepts GOOGLE_API_KEY as fallback).
  * Models (direct API names, per Google AI docs — 2.5 deprecated):
@@ -8,7 +8,7 @@
  * - Deep / Professor: gemini-3.8-flash (docs replacement for gemini-2.5-pro;
  *   no gemini-3.5-pro exists)
  *
- * The old Lovable-router ids ("google/gemini-3.6-flash",
+ * The old gateway-router ids ("google/gemini-3.6-flash",
  * "google/gemini-3.1-pro-preview") are NOT valid on the direct API,
  * so we map them to stable direct names here.
  */
