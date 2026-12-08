@@ -15,7 +15,9 @@ import {
   sendChatMessage,
   generateFlashcardsFromAttachment,
   CHAT_MODES,
+  AI_MODELS,
   type ChatMode,
+  type AIModelKey,
 } from "@/lib/chat.functions";
 import { cleanAugurText } from "@/lib/text-clean";
 import { MicButton, SpeakButton } from "@/components/voice";
@@ -36,6 +38,9 @@ import {
   BrainCircuit,
   X,
   Globe,
+  Zap,
+  Brain,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -108,6 +113,20 @@ function ChatPage() {
     { path: string; name: string; mimeType: string } | null
   >(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [aiModel, setAiModel] = useState<AIModelKey>(() => {
+    try {
+      const saved = localStorage.getItem("augur-ai-model");
+      return saved === "deep" ? "deep" : "fast";
+    } catch {
+      return "fast";
+    }
+  });
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  function pickModel(m: AIModelKey) {
+    setAiModel(m);
+    setModelMenuOpen(false);
+    try { localStorage.setItem("augur-ai-model", m); } catch {}
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -229,10 +248,10 @@ function ChatPage() {
 
     try {
       if (isProfessor) {
-        await ask({ data: { threadId, question: contentToSend } });
+        await ask({ data: { threadId, question: contentToSend, model: aiModel } });
       } else {
         await send({
-          data: { threadId, content: contentToSend, attachments: attToSend, mode, style: replyStyle },
+          data: { threadId, content: contentToSend, attachments: attToSend, mode, style: replyStyle, model: aiModel },
         });
       }
       // Reload messages fresh (gets real IDs + signed URLs)
@@ -303,9 +322,9 @@ function ChatPage() {
   }
 
   return (
-    <div className="bg-grid min-h-screen">
+    <div className="bg-grid min-h-screen overflow-x-hidden">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
@@ -330,17 +349,56 @@ function ChatPage() {
             </h1>
           </div>
           <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setModelMenuOpen((o) => !o)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent/10"
+                aria-haspopup="menu"
+                aria-expanded={modelMenuOpen}
+                aria-label="Choose AI model"
+              >
+                {aiModel === "deep" ? <Brain className="h-3.5 w-3.5 text-primary" /> : <Zap className="h-3.5 w-3.5 text-amber-400" />}
+                <span className="hidden sm:inline">{AI_MODELS[aiModel].label}</span>
+                <ChevronDown className="h-3 w-3 text-muted-foreground" />
+              </button>
+              {modelMenuOpen && (
+                <>
+                  <button aria-label="Close model picker" className="fixed inset-0 z-30 cursor-default" onClick={() => setModelMenuOpen(false)} />
+                  <div role="menu" className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-popover shadow-xl">
+                    {(Object.keys(AI_MODELS) as AIModelKey[]).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={aiModel === k}
+                        onClick={() => pickModel(k)}
+                        className={`flex w-full items-start gap-3 px-4 py-3 text-left text-sm hover:bg-accent/10 ${aiModel === k ? "bg-primary/10" : ""}`}
+                      >
+                        {k === "deep" ? <Brain className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />}
+                        <span>
+                          <span className="block font-medium">{AI_MODELS[k].label}</span>
+                          <span className="block text-xs text-muted-foreground">{AI_MODELS[k].hint}</span>
+                        </span>
+                        {aiModel === k && <span className="ml-auto text-xs font-semibold text-primary">✓</span>}
+                      </button>
+                    ))}
+                    <p className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">Deep uses Gemini Pro + web search — slower, more detailed.</p>
+                  </div>
+                </>
+              )}
+            </div>
             <button
               onClick={exportPdf}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border hover:bg-accent/10" aria-label="Export PDF"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border hover:bg-accent/10" aria-label="Export PDF"
             >
               <FileDown className="h-4 w-4" />
             </button>
             <button
               onClick={() => newThread()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground hover:bg-primary/90"
             >
-              <Plus className="h-3.5 w-3.5" /> New chat
+              <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New chat</span>
             </button>
           </div>
         </div>
@@ -348,14 +406,17 @@ function ChatPage() {
 
         <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
           {/* Sidebar */}
+          {sidebarOpen && (
+            <button aria-label="Close chats" onClick={() => setSidebarOpen(false)} className="fixed inset-0 z-30 bg-black/50 lg:hidden" />
+          )}
           <aside
-            className={`fixed inset-0 z-40 bg-background/95 backdrop-blur p-4 lg:static lg:z-auto lg:bg-transparent lg:p-0 lg:backdrop-blur-none ${
-              sidebarOpen ? "block" : "hidden lg:block"
-            }`}
+            className={`fixed inset-y-0 left-0 z-40 w-[85vw] max-w-[320px] overflow-y-auto bg-background p-4 shadow-2xl transition-transform lg:static lg:z-auto lg:w-auto lg:max-w-none lg:overflow-visible lg:bg-transparent lg:p-0 lg:shadow-none ${
+              sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+            } ${sidebarOpen ? "block" : "hidden lg:block"}`}
           >
             <div className="flex items-center justify-between lg:hidden">
               <div className="text-sm font-semibold">Your chats</div>
-              <button onClick={() => setSidebarOpen(false)} aria-label="Close">
+              <button onClick={() => setSidebarOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -370,7 +431,7 @@ function ChatPage() {
                     <button
                       key={r.id}
                       onClick={() => newThread(r.id)}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-muted"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-muted"
                     >
                       <r.icon className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="font-medium">{r.label}</span>
@@ -396,7 +457,7 @@ function ChatPage() {
                             navigate({ to: "/chat", search: { t: t.id } });
                             setSidebarOpen(false);
                           }}
-                          className={`flex-1 truncate rounded-lg px-3 py-2 text-left text-sm ${
+                          className={`flex-1 truncate rounded-lg px-3 py-2.5 min-h-[44px] text-left text-sm ${
                             active
                               ? "bg-primary text-primary-foreground"
                               : "hover:bg-muted"
@@ -422,8 +483,8 @@ function ChatPage() {
           </aside>
 
           {/* Chat pane */}
-          <section className="flex h-[calc(100vh-14rem)] min-h-[500px] flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/30">
-            <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
+          <section className="flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/30 sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
+            <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {messages.length === 0 && !sending && (
                 <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onPick={(q) => setInput(q)} />
               )}
@@ -438,7 +499,7 @@ function ChatPage() {
             </div>
 
             {/* Composer */}
-            <div className="border-t border-border/60 p-3">
+            <div className="border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {pendingAttachment && (
                 <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
@@ -469,13 +530,13 @@ function ChatPage() {
               {isProfessor ? (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · mention a course code like CSC 201</p>
               ) : (
-                <div className="mb-2 flex items-center justify-center gap-1.5">
+                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center">
                   {(Object.keys(CHAT_MODES) as ChatMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] ${
+                      className={`shrink-0 rounded-full px-3 py-1.5 min-h-[32px] text-[11px] ${
                         mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
                       }`}
                     >
@@ -505,7 +566,7 @@ function ChatPage() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"
                   aria-label="Attach"
                 >
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
@@ -530,7 +591,7 @@ function ChatPage() {
                 <button
                   type="submit"
                   disabled={sending || (!input.trim() && !pendingAttachment)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   aria-label="Send"
                 >
                   <Send className="h-4 w-4" />
@@ -563,7 +624,7 @@ function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: st
       <p className="mt-1 text-sm text-muted-foreground">{room.desc}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => onPick?.(s)} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
+          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
             {s}
           </button>
         ))}
@@ -604,7 +665,7 @@ function Bubble({ m }: { m: Message }) {
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
+        className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm sm:max-w-[85%] sm:px-4 ${
           mine ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
         }`}
       >

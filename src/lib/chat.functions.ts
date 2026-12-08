@@ -11,6 +11,19 @@ const MODEL = "google/gemini-3.6-flash";
 // Professor Access runs on the stronger Gemini Pro model for accuracy.
 const PROFESSOR_MODEL = "google/gemini-3.1-pro-preview";
 
+/**
+ * User-selectable AI models for the chat model picker.
+ * - fast: Gemini Flash — quick, short answers for everyday questions.
+ * - deep: Gemini Pro — thorough reasoning + live web search, slower and more detailed.
+ */
+export const AI_MODELS = {
+  fast: { label: "Fast", model: MODEL, hint: "Quick answers" },
+  deep: { label: "Deep", model: PROFESSOR_MODEL, hint: "Thorough + web search" },
+} as const;
+export type AIModelKey = keyof typeof AI_MODELS;
+const DEEP_MODE_PROMPT =
+  "DEEP MODE. Reason thoroughly step by step before answering. Use the live web results when provided, compare sources, and give a detailed, well-structured answer with examples and a short summary. Prefer depth over brevity in this mode.";
+
 function todayLine() {
   const now = new Date();
   return `Current date and time (UTC): ${now.toISOString().slice(0, 16).replace("T", " ")}. Today is ${now.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. Treat this as the present, never say your knowledge stops at an earlier year.`;
@@ -236,8 +249,8 @@ export async function webLookup(query: string, limit = 5): Promise<WebHit[]> {
   return [];
 }
 
-async function webContext(question: string, mode: string): Promise<{ context: string; hits: WebHit[] }> {
-  const wanted = needsWeb(question) || mode === "waec" || mode === "neco" || mode === "pastq";
+async function webContext(question: string, mode: string, force = false): Promise<{ context: string; hits: WebHit[] }> {
+  const wanted = force || needsWeb(question) || mode === "waec" || mode === "neco" || mode === "pastq";
   if (!wanted) return { context: "", hits: [] };
   const hits = await webLookup(question, 5);
   if (hits.length === 0) {
@@ -438,6 +451,7 @@ const sendSchema = z.object({
     .enum(["study-buddy", "drill", "waec", "neco", "blueprint", "paper", "pastq"])
     .default("study-buddy"),
   style: z.enum(REPLY_STYLE_KEYS).default("balanced"),
+  model: z.enum(["fast", "deep"]).default("fast"),
 });
 
 export const sendChatMessage = createServerFn({ method: "POST" })
@@ -479,9 +493,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 
     const who = await studentContext(supabase, userId);
 
-    const { context: live, hits: webHits } = await webContext(data.content, data.mode);
+    const isDeep = data.model === "deep";
+    const { context: live, hits: webHits } = await webContext(data.content, data.mode, isDeep);
 
-    const systemContent = [SYSTEM_PROMPT, todayLine(), MODE_PROMPTS[data.mode], REPLY_STYLES[data.style].prompt, who, libraryHint(data.content), live]
+    const systemContent = [SYSTEM_PROMPT, todayLine(), MODE_PROMPTS[data.mode], isDeep ? DEEP_MODE_PROMPT : null, REPLY_STYLES[data.style].prompt, who, libraryHint(data.content), live]
       .filter(Boolean)
       .join("\n\n");
     const messages: ChatMsg[] = [{ role: "system", content: systemContent }];
@@ -503,7 +518,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       messages.push({ role: h.role, content: parts.length > 1 ? parts : h.content });
     }
 
-    const assistantContent = cleanAugurText(await callGateway(messages));
+    const assistantContent = cleanAugurText(await callGateway(messages, AI_MODELS[data.model].model));
 
     // Save assistant reply
     const { error: aErr } = await (supabase as any).from("chat_messages_v2").insert({
@@ -743,7 +758,7 @@ function courseContext(question: string) {
 export const askLecturer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ threadId: z.string().uuid(), question: z.string().min(3).max(2000) }).parse(d),
+    z.object({ threadId: z.string().uuid(), question: z.string().min(3).max(2000), model: z.enum(["fast", "deep"]).default("deep") }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -770,7 +785,8 @@ export const askLecturer = createServerFn({ method: "POST" })
 
     const who = await studentContext(supabase, userId);
 
-    const { context: live, hits: webHits } = await webContext(data.question, "study-buddy");
+    const isDeepLecturer = data.model !== "fast";
+    const { context: live, hits: webHits } = await webContext(data.question, "study-buddy", isDeepLecturer);
 
     await (supabase as any).from("chat_messages_v2").insert({
       thread_id: data.threadId,
@@ -790,7 +806,7 @@ export const askLecturer = createServerFn({ method: "POST" })
           ...history,
           { role: "user", content: data.question },
         ],
-        PROFESSOR_MODEL,
+        AI_MODELS[data.model].model,
       ),
     );
 
