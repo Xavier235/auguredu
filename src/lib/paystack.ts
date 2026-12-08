@@ -5,6 +5,9 @@
  * Public key (browser): VITE_PAYSTACK_PUBLIC_KEY
  * Secret key (server): PAYSTACK_SECRET_KEY — never expose to frontend.
  * Webhook secret: PAYSTACK_WEBHOOK_SECRET
+ * Inline popup: v2 CDN https://js.paystack.co/v2/inline.js defines window.PaystackPop class.
+ * v2 API: const popup = new PaystackPop(); popup.newTransaction({...}).
+ * (paystack.js / v1 paystack.js define window.Paystack core, NOT PaystackPop.)
  */
 
 export interface PaystackPaymentSuccess {
@@ -15,19 +18,27 @@ export interface PaystackPaymentSuccess {
   email?: string;
 }
 
+export interface PaystackPopTransactionOptions {
+  key: string;
+  email: string;
+  amount: number; // kobo
+  currency?: string;
+  ref?: string;
+  reference?: string;
+  metadata?: Record<string, unknown>;
+  onClose?: () => void;
+  onCancel?: () => void;
+  onSuccess?: (res: PaystackPaymentSuccess) => void;
+  callback?: (res: PaystackPaymentSuccess) => void;
+  onError?: (err: { message: string }) => void;
+  onLoad?: (res: unknown) => void;
+}
+
 declare global {
   interface Window {
-    PaystackPop?: {
-      setup: (options: {
-        key: string;
-        email: string;
-        amount: number; // kobo
-        currency?: string;
-        ref?: string;
-        metadata?: Record<string, unknown>;
-        onClose?: () => void;
-        callback?: (res: PaystackPaymentSuccess) => void;
-      }) => { openIframe: () => void };
+    PaystackPop?: new () => {
+      newTransaction: (options: PaystackPopTransactionOptions) => void;
+      checkout?: (options: PaystackPopTransactionOptions) => Promise<unknown>;
     };
   }
 }
@@ -41,7 +52,7 @@ export function loadPaystackScript(): Promise<boolean> {
 
   scriptPromise = new Promise((resolve) => {
     const s = document.createElement("script");
-    s.src = "https://js.paystack.co/v1/paystack.js";
+    s.src = "https://js.paystack.co/v2/inline.js";
     s.async = true;
     s.onload = () => resolve(true);
     s.onerror = () => {

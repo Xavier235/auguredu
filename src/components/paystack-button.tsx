@@ -53,7 +53,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         return;
       }
 
-      // Live: open Paystack popup
+      // Live: open Paystack popup (v2 inline API)
       const pubKey = getPaystackPublicKey();
       if (!pubKey) {
         throw new Error("VITE_PAYSTACK_PUBLIC_KEY not set. Add it to .env (pk_test_… for test).");
@@ -64,18 +64,25 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
       const email = user.email || initRes.email || "";
       if (!email) throw new Error("Your account email is missing");
 
-      window.PaystackPop.setup({
+      const popup = new window.PaystackPop();
+      popup.newTransaction({
         key: pubKey,
         email,
         amount: amountKobo,
         currency: "NGN",
         ref: initRes.reference,
+        reference: initRes.reference,
         metadata: { plan: planId, user_id: user.id },
-        onClose: () => {
+        onCancel: () => {
           setLoading(false);
           toast.info("Payment cancelled");
         },
-        callback: async (res: any) => {
+        onError: (err: any) => {
+          setStatus("failed");
+          toast.error(err?.message || "Payment failed");
+          setLoading(false);
+        },
+        onSuccess: async (res: any) => {
           try {
             const v: any = await verify({ data: { reference: res.reference || initRes.reference } });
             if (v?.status === "success" || v?.mock) {
@@ -95,7 +102,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
             setLoading(false);
           }
         },
-      }).openIframe();
+      });
 
       // Handle popup immediately (common pattern)
       if (!isPaystackConfigured() && !pubKey) {
