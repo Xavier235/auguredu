@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ArrowUp, Camera, Loader2, Plus } from "lucide-react";
+import { ArrowUp, Loader2 } from "lucide-react";
 
 /** Shared Messenger-style pieces for campus chat panes. */
 
@@ -162,23 +162,9 @@ export function ChatComposer({
   }, [value]);
 
   return (
-    <div className="sticky bottom-0 z-10 -mx-3 border-t border-border bg-background/90 px-3 pb-2 pt-2 backdrop-blur-md">
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          aria-label="Add"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#0084FF] transition-colors hover:bg-[#2E3338]"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Camera"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#0084FF] transition-colors hover:bg-[#2E3338]"
-        >
-          <Camera className="h-5 w-5" />
-        </button>
-        <div className="flex min-h-[44px] flex-1 items-center rounded-full bg-[#2E3338] px-4">
+    <div className="sticky bottom-0 z-10 border-t border-white/10 bg-[#0B141A]/95 px-3 py-2.5 backdrop-blur-md">
+      <div className="flex items-center gap-2">
+        <div className="flex min-h-[44px] flex-1 items-center rounded-full bg-[#202C33] px-4">
           <textarea
             ref={taRef}
             value={value}
@@ -198,12 +184,12 @@ export function ChatComposer({
           onClick={onSend}
           disabled={sending || !value.trim()}
           aria-label="Send message"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0084FF] text-white shadow-lg shadow-[#0084FF]/30 transition-transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00A884] text-[#06251F] shadow-lg shadow-[#00A884]/25 transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
         >
           {sending ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
         </button>
       </div>
-      <p className="mt-1.5 text-center text-[10px] text-muted-foreground">Enter to send · Shift+Enter for a new line</p>
+
     </div>
   );
 }

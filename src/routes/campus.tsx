@@ -16,10 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import {
-  AtSign,
-  BellOff,
   BookOpen,
-  Camera,
   ChevronDown,
   Clock,
   LogIn,
@@ -28,13 +25,10 @@ import {
   MapPin,
   MessageCircle,
   MessagesSquare,
-  MoreVertical,
-  Pin,
   Plus,
   Search,
   Settings2,
   Sparkles,
-  Star,
   Users,
 } from "lucide-react";
 
@@ -628,12 +622,11 @@ function CampusPage() {
   }
 
   const summary = studyProfileSummary(me);
-  const chatFilters: { id: ChatFilter; label: string; count: number }[] = [
-    { id: "all", label: "All", count: chatEntries.length },
-    { id: "unread", label: "Unread", count: totalUnread },
-    { id: "favourites", label: "Favourites", count: favourites.size },
-    { id: "groups", label: "Groups", count: groups.length },
-    { id: "dms", label: "People", count: people.length },
+  const chatFilters: { id: ChatFilter; label: string }[] = [
+    { id: "all", label: "All chats" },
+    { id: "unread", label: `Unread${totalUnread ? ` · ${totalUnread}` : ""}` },
+    { id: "groups", label: "Groups" },
+    { id: "dms", label: "People" },
   ];
 
   if (!user) {
@@ -707,7 +700,7 @@ function CampusPage() {
                       : "border-white/10 bg-[#202C33] text-[#8696A0] hover:border-[#00A884]/50 hover:text-white"
                   }`}
                 >
-                  {f.label} {f.count}
+                  {f.label}
                 </button>
               ))}
             </div>
@@ -732,9 +725,6 @@ function CampusPage() {
                     <ul className="divide-y divide-white/[0.06]">
                       {filteredChatEntries.map((entry) => {
                         const selected = selectedId === entry.id && selectedKind === entry.kind;
-                        const isPinned = pinned.has(entry.key);
-                        const isMuted = muted.has(entry.key);
-                        const isFavourite = favourites.has(entry.key);
                         return (
                           <li key={entry.key}>
                             <button
@@ -756,57 +746,13 @@ function CampusPage() {
                                     {formatListTime(entry.time)}
                                   </span>
                                 </span>
-                                {entry.username && <span className="mt-0.5 block text-xs text-[#8696A0]">@{entry.username}</span>}
-                                <span className="mt-0.5 flex items-center gap-1 text-sm text-[#8696A0]">
-                                  <span className="min-w-0 flex-1 truncate">{entry.snippet}</span>
-                                  {entry.snippet.includes("@") && <AtSign className="h-3.5 w-3.5 shrink-0 text-[#00A884]" />}
-                                  {isMuted && <BellOff className="h-3.5 w-3.5 shrink-0" />}
-                                  {isPinned && <Pin className="h-3.5 w-3.5 shrink-0" />}
-                                </span>
-                                {entry.subtitle && <span className="mt-0.5 block truncate text-[11px] text-white/45">{entry.subtitle}</span>}
+                                <span className="mt-0.5 block truncate text-sm text-[#8696A0]">{entry.snippet}</span>
                               </span>
-                              <span className="flex shrink-0 flex-col items-end gap-1.5">
-                                {entry.unread > 0 && (
-                                  <span className="rounded-full bg-[#00A884] px-2 py-0.5 text-[11px] font-bold text-[#06251F]">
-                                    {entry.unread > 99 ? "99+" : entry.unread}
-                                  </span>
-                                )}
-                                <span className="flex items-center gap-1">
-                                  <span
-                                    role="button"
-                                    aria-label={isFavourite ? "Remove favourite" : "Add favourite"}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleSet(setFavourites, entry.key);
-                                    }}
-                                    className={`rounded-full p-1 ${isFavourite ? "text-[#F5A623]" : "text-white/40 hover:text-white"}`}
-                                  >
-                                    <Star className="h-3.5 w-3.5" fill={isFavourite ? "currentColor" : "none"} />
-                                  </span>
-                                  <span
-                                    role="button"
-                                    aria-label={isPinned ? "Unpin chat" : "Pin chat"}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleSet(setPinned, entry.key);
-                                    }}
-                                    className={`rounded-full p-1 ${isPinned ? "text-[#00A884]" : "text-white/40 hover:text-white"}`}
-                                  >
-                                    <Pin className="h-3.5 w-3.5" />
-                                  </span>
-                                  <span
-                                    role="button"
-                                    aria-label={isMuted ? "Unmute chat" : "Mute chat"}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleSet(setMuted, entry.key);
-                                    }}
-                                    className={`rounded-full p-1 ${isMuted ? "text-[#F15C6D]" : "text-white/40 hover:text-white"}`}
-                                  >
-                                    <BellOff className="h-3.5 w-3.5" />
-                                  </span>
+                              {entry.unread > 0 && (
+                                <span className="mt-1 shrink-0 rounded-full bg-[#00A884] px-2 py-0.5 text-[11px] font-bold text-[#06251F]">
+                                  {entry.unread > 99 ? "99+" : entry.unread}
                                 </span>
-                              </span>
+                              )}
                             </button>
                           </li>
                         );
@@ -838,7 +784,7 @@ function CampusPage() {
                       }}
                     />
                   ) : (
-                    <div className="flex h-full min-h-[520px] items-center justify-center rounded-[28px] border border-dashed border-white/15 bg-white/[0.03] p-8 text-center">
+                    <div className="flex h-full min-h-[520px] items-center justify-center rounded-[24px] border border-dashed border-white/10 bg-[#111B21] p-8 text-center">
                       <div>
                         <MessagesSquare className="mx-auto h-10 w-10 text-[#00A884]" />
                         <p className="mt-4 text-lg font-semibold">Open a chat</p>

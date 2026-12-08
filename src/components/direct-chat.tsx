@@ -2,11 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
-import { ChatBubble, ChatComposer, ChatHeader, DayDivider, QuickReplies, dayLabel, formatMsgTime } from "@/components/chat-ui";
+import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
-
-const QUICK_REPLIES = ["Hello! When are you free?", "Let's plan a study session", "I'll bring past questions"];
 
 /** One to one chat between discoverable campus students. */
 export function DirectChat({
@@ -118,7 +116,7 @@ export function DirectChat({
   }
 
   return (
-    <div className="mt-3 flex flex-col overflow-hidden rounded-2xl border border-border bg-card/80">
+    <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]">
       <div className="flex items-center">
         <div className="min-w-0 flex-1">
           <ChatHeader name={peerLabel} subtitle={peerUsername ? `@${peerUsername}` : undefined} />
@@ -130,7 +128,7 @@ export function DirectChat({
 
       <div
         ref={scrollerRef}
-        className="chat-scroll h-[360px] space-y-1.5 overflow-y-auto px-3 py-3 sm:h-[420px]"
+        className="chat-scroll h-[520px] flex-1 space-y-1.5 overflow-y-auto px-3 py-3"
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
@@ -145,10 +143,6 @@ export function DirectChat({
           rendered
         )}
         <div ref={endRef} />
-      </div>
-
-      <div className="px-3 pb-1 pt-1">
-        <QuickReplies items={QUICK_REPLIES} onPick={(t) => setText(t)} />
       </div>
 
       <ChatComposer
