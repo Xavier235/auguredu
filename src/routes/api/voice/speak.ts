@@ -39,8 +39,9 @@ export const Route = createFileRoute("/api/voice/speak")({
         }
 
         // Direct Gemini TTS (GEMINI_API_KEY) — replaces the Lovable/OpenAI gateway.
-        // NOTE: voice output needs live verification of the TTS model name
-        // ("gemini-2.5-flash-preview-tts"); if it 404s, swap the model id.
+        // NOTE: gemini-2.5-flash-preview-tts is under the same 2.5 new-user
+        // restriction as the text models; current TTS model verified in docs.
+        // Still needs a live read-aloud to confirm for this key.
         const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
         if (!geminiKey) {
           return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/api/voice/speak")({
         }
         const voiceName = body.voice === "professor" ? "Kore" : "Aoede";
         const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
           {
             method: "POST",
             headers: {

@@ -41,7 +41,7 @@ export function loadPaystackScript(): Promise<boolean> {
 
   scriptPromise = new Promise((resolve) => {
     const s = document.createElement("script");
-    s.src = "https://js.paystack.co/v2/paystack.js";
+    s.src = "https://js.paystack.co/v1/paystack.js";
     s.async = true;
     s.onload = () => resolve(true);
     s.onerror = () => {

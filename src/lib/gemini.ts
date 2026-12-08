@@ -2,17 +2,19 @@
  * Direct Google Gemini server helper — replaces the Lovable AI gateway.
  *
  * Env: GEMINI_API_KEY (server-only; also accepts GOOGLE_API_KEY as fallback).
- * Models (direct API names — verify before relying on premium tiers):
- * - Fast: gemini-2.5-flash
- * - Deep / Professor: gemini-2.5-pro
+ * Models (direct API names, per Google AI docs — 2.5 deprecated):
+ * - Fast: gemini-3.5-flash-lite (docs replacement for gemini-2.5-flash; live
+ *   404 "no longer available to new users" confirms 2.5 is restricted)
+ * - Deep / Professor: gemini-3.8-flash (docs replacement for gemini-2.5-pro;
+ *   no gemini-3.5-pro exists)
  *
  * The old Lovable-router ids ("google/gemini-3.6-flash",
  * "google/gemini-3.1-pro-preview") are NOT valid on the direct API,
  * so we map them to stable direct names here.
  */
 
-export const GEMINI_FAST_MODEL = "gemini-2.5-flash";
-export const GEMINI_PRO_MODEL = "gemini-2.5-pro";
+export const GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
+export const GEMINI_PRO_MODEL = "gemini-3.8-flash";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -25,8 +27,8 @@ function apiKey(): string {
 function modelId(model: string): string {
   // Normalise any leftover router-style ids ("google/…") to direct names.
   const m = model.trim();
-  if (m === "google/gemini-3.6-flash" || m === "google/gemini-3-flash") return GEMINI_FAST_MODEL;
-  if (m === "google/gemini-3.1-pro-preview" || m === "google/gemini-3-pro") return GEMINI_PRO_MODEL;
+  if (m === "google/gemini-3.6-flash" || m === "google/gemini-3-flash" || m === "gemini-2.5-flash") return GEMINI_FAST_MODEL;
+  if (m === "google/gemini-3.1-pro-preview" || m === "google/gemini-3-pro" || m === "gemini-2.5-pro") return GEMINI_PRO_MODEL;
   if (m.startsWith("google/")) return m.replace("google/", "");
   return m;
 }
