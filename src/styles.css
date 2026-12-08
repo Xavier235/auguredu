@@ -134,8 +134,6 @@
       linear-gradient(oklch(0.72 0.10 240 / 0.07) 1px, transparent 1px),
       linear-gradient(90deg, oklch(0.72 0.10 240 / 0.07) 1px, transparent 1px);
     background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse 100% 90% at 50% 30%, black 45%, transparent 95%);
-    -webkit-mask-image: radial-gradient(ellipse 100% 90% at 50% 30%, black 45%, transparent 95%);
   }
   .bg-grid-fine {
     background-image:
