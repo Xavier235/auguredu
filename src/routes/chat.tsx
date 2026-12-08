@@ -41,6 +41,7 @@ import {
   Zap,
   Brain,
   ChevronDown,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -304,7 +305,7 @@ function ChatPage() {
 
   if (!user && !loading) {
     return (
-      <div className="bg-grid min-h-screen">
+      <div className="bg-grid-fine min-h-screen">
         <SiteHeader />
         <main className="mx-auto max-w-3xl px-4 py-16 text-center">
           <h1 className="font-display text-3xl font-semibold">Sign in to chat with Augur AI</h1>
@@ -322,7 +323,7 @@ function ChatPage() {
   }
 
   return (
-    <div className="bg-grid min-h-screen overflow-x-hidden">
+    <div className="bg-grid-fine min-h-screen overflow-x-hidden">
       <SiteHeader />
       <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
         <div className="mb-4 flex items-center justify-between gap-3">
@@ -483,7 +484,7 @@ function ChatPage() {
           </aside>
 
           {/* Chat pane */}
-          <section className="flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/30 sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
+          <section className="flex h-[calc(100dvh-13rem)] min-h-[380px] flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/80 sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
             <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {messages.length === 0 && !sending && (
                 <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onPick={(q) => setInput(q)} />
@@ -499,7 +500,7 @@ function ChatPage() {
             </div>
 
             {/* Composer */}
-            <div className="border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="border-t border-border/60 bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {pendingAttachment && (
                 <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
@@ -530,14 +531,14 @@ function ChatPage() {
               {isProfessor ? (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · mention a course code like CSC 201</p>
               ) : (
-                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center">
+                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center flex-nowrap">
                   {(Object.keys(CHAT_MODES) as ChatMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
                       className={`shrink-0 rounded-full px-3 py-1.5 min-h-[32px] text-[11px] ${
-                        mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                        mode === m ? "bg-primary text-primary-foreground" : "text-foreground/85 hover:bg-muted border border-border/60"
                       }`}
                     >
                       {CHAT_MODES[m]}
@@ -606,28 +607,92 @@ function ChatPage() {
   );
 }
 
+const STARTER_QUESTIONS: Record<string, string[]> = {
+  "study-buddy": [
+    "Explain CGPA calculation with an example",
+    "What's MTH 101 usually about?",
+    "Plan a 2-week revision for JAMB Physics",
+    "How do I calculate my WAEC aggregate?",
+    "Explain difference between variance and standard deviation",
+    "Make me a daily study timetable for exam week",
+  ],
+  "professor": [
+    "Explain photosynthesis in simple terms",
+    "What is the difference between TCP and UDP?",
+    "Summarise the causes of the Nigerian civil war",
+    "Explain supply and demand with a Nigerian example",
+    "How does a transformer work?",
+    "What is osmosis and why does it matter?",
+  ],
+  "jamb-tutor": [
+    "Give me 5 JAMB Chemistry MCQs on organic chem",
+    "Explain the periodic table trends",
+    "Quiz me on Mathematics probability",
+    "Give me 5 JAMB Physics questions on motion",
+    "Explain WAEC vs JAMB scoring",
+    "Drill me on English comprehension passages",
+  ],
+  "essay-coach": [
+    "Outline a 500-word essay on climate change in Nigeria",
+    "Review this paragraph for clarity",
+    "Give me a strong intro for my GST report",
+    "Help me write a conclusion for a history essay",
+    "Check my grammar in this paragraph",
+    "Give me topic ideas for a persuasive essay",
+  ],
+};
+
 function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: string) => void }) {
   const room = ROOMS.find((r) => r.id === activeRoom) ?? ROOMS[0];
-  const suggestions =
-    activeRoom === "jamb-tutor"
-      ? ["Give me 5 JAMB Chemistry MCQs on organic chem", "Explain the periodic table trends", "Quiz me on Mathematics probability"]
-      : activeRoom === "essay-coach"
-      ? ["Outline a 500-word essay on climate change in Nigeria", "Review this paragraph for clarity", "Give me a strong intro for my GST report"]
-      : ["Explain CGPA calculation with an example", "What's MTH 101 usually about?", "Plan a 2-week revision for JAMB Physics"];
+  const [query, setQuery] = useState("");
+  const activeSuggestions = STARTER_QUESTIONS[activeRoom] ?? STARTER_QUESTIONS["study-buddy"];
+  const q = query.trim().toLowerCase();
+  // When searching, look across ALL rooms' starter questions so anything is findable.
+  const pool = q
+    ? Object.values(STARTER_QUESTIONS).flat()
+    : activeSuggestions;
+  const suggestions = q
+    ? [...new Set(pool.filter((s) => s.toLowerCase().includes(q)))]
+    : activeSuggestions.slice(0, 3);
 
   return (
-    <div className="mx-auto max-w-lg py-10 text-center">
+    <div className="mx-auto max-w-lg py-6 text-center sm:py-10">
       <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
         <room.icon className="h-6 w-6" />
       </div>
       <h2 className="font-display text-lg font-semibold">{room.label}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{room.desc}</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <div className="mx-auto mt-5 flex max-w-sm items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1.5 focus-within:border-primary/60">
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search starter questions…"
+          aria-label="Search starter questions"
+          className="min-h-[36px] flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground">
+          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border bg-background/60 px-4 py-2 text-xs text-foreground/85 hover:border-primary/50 hover:text-foreground">
             {s}
           </button>
         ))}
+        {q && suggestions.length === 0 && (
+          <p className="w-full py-2 text-xs text-muted-foreground">
+            No starter questions match “{query}” — try another word or just ask below.
+          </p>
+        )}
       </div>
     </div>
   );
