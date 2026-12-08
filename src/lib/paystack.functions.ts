@@ -173,11 +173,16 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
     const amountKobo = Number(json.data.amount ?? 0);
     const expectedFullKobo = plan.priceNaira * 100;
     const expectedDiscountKobo = Math.round(plan.priceNaira * (1 - REFERRAL_DISCOUNT)) * 100;
+    // Paystack adds its processing fee on top (e.g. ₦8,000 -> ₦8,223.36), so
+    // accept paid >= expected and paid <= expected * 1.06 (6% fee margin).
+    const FEE_MARGIN = 1.06;
+    const isFullValid = amountKobo >= expectedFullKobo && amountKobo <= Math.round(expectedFullKobo * FEE_MARGIN);
+    const isDiscountValid = amountKobo >= expectedDiscountKobo && amountKobo <= Math.round(expectedDiscountKobo * FEE_MARGIN);
     const currency = String(json.data.currency ?? "NGN").toUpperCase();
     if (
       !Number.isFinite(amountKobo) ||
       currency !== "NGN" ||
-      (amountKobo !== expectedFullKobo && amountKobo !== expectedDiscountKobo)
+      (!isFullValid && !isDiscountValid)
     ) {
       return {
         mock: false as const,
