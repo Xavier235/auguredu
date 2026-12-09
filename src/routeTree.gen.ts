@@ -19,6 +19,7 @@ import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ExamRouteImport } from './routes/exam'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HomePreviewRouteImport } from './routes/home-preview'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as PredictorRouteImport } from './routes/predictor'
@@ -93,6 +94,11 @@ const ExamRoute = ExamRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomePreviewRoute = HomePreviewRouteImport.update({
+  id: '/home-preview',
+  path: '/home-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
+  '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
+  '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
@@ -307,6 +315,7 @@ export interface FileRoutesById {
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
+  '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/exam'
     | '/help'
+    | '/home-preview'
     | '/how-it-works'
     | '/insights'
     | '/predictor'
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/exam'
     | '/help'
+    | '/home-preview'
     | '/how-it-works'
     | '/insights'
     | '/predictor'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/exam'
     | '/help'
+    | '/home-preview'
     | '/how-it-works'
     | '/insights'
     | '/predictor'
@@ -458,6 +470,7 @@ export interface RootRouteChildren {
   CoursesRoute: typeof CoursesRoute
   ExamRoute: typeof ExamRoute
   HelpRoute: typeof HelpRoute
+  HomePreviewRoute: typeof HomePreviewRoute
   HowItWorksRoute: typeof HowItWorksRoute
   InsightsRoute: typeof InsightsRoute
   PredictorRoute: typeof PredictorRoute
@@ -553,6 +566,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/home-preview': {
+      id: '/home-preview'
+      path: '/home-preview'
+      fullPath: '/home-preview'
+      preLoaderRoute: typeof HomePreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -764,6 +784,7 @@ const rootRouteChildren: RootRouteChildren = {
   CoursesRoute: CoursesRoute,
   ExamRoute: ExamRoute,
   HelpRoute: HelpRoute,
+  HomePreviewRoute: HomePreviewRoute,
   HowItWorksRoute: HowItWorksRoute,
   InsightsRoute: InsightsRoute,
   PredictorRoute: PredictorRoute,
