@@ -197,6 +197,13 @@ function ExamPage() {
           score, readiness and explanations.
         </p>
 
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/cbt" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">JAMB CBT simulator</Link>
+          <Link to="/snap" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Snap-to-solve</Link>
+          <Link to="/scholarships" className="inline-flex min-h-[44px] items-center rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold">Scholarships</Link>
+          <Link to="/notes-market" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Notes Market</Link>
+        </div>
+
         {!questions && (
           <div className="mt-8 space-y-5 rounded-3xl border border-border bg-card p-6">
             <div>

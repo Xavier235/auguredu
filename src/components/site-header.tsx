@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid } from "lucide-react";
+import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid, Timer, Camera, GraduationCap, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -60,6 +60,10 @@ export function SiteHeader() {
   ];
   const toolsLinks = [
     { to: "/premium-tools", label: "Premium Toolbox" },
+    { to: "/cbt", label: "CBT Simulator" },
+    { to: "/snap", label: "Snap-to-solve" },
+    { to: "/scholarships", label: "Scholarships" },
+    { to: "/notes-market", label: "Notes Market" },
     { to: "/predictor", label: "Predictor" },
     { to: "/cgpa", label: "CGPA" },
     { to: "/projects", label: "Projects" },
@@ -79,6 +83,10 @@ export function SiteHeader() {
     { to: "/exam", label: "Exams", icon: FileText },
     { to: "/campus", label: "Campus", icon: Users },
     { to: "/chat", label: "Chat", icon: MessageCircle },
+    { to: "/cbt", label: "CBT Sim", icon: Timer },
+    { to: "/snap", label: "Snap-to-solve", icon: Camera },
+    { to: "/scholarships", label: "Scholarships", icon: GraduationCap },
+    { to: "/notes-market", label: "Notes Market", icon: Store },
     { to: "/premium-tools", label: "Premium Toolbox", icon: Sparkles },
   ];
   // Menu-only tools. Account items (Profile, Insights, Settings, Pricing, Help,
@@ -86,6 +94,10 @@ export function SiteHeader() {
   const allLinks = [
     { to: "/study-plan", label: "Study Plan" },
     { to: "/timetable", label: "Timetable" },
+    { to: "/cbt", label: "CBT Simulator" },
+    { to: "/snap", label: "Snap-to-solve" },
+    { to: "/scholarships", label: "Scholarships" },
+    { to: "/notes-market", label: "Notes Market" },
     { to: "/predictor", label: "Predictor" },
     { to: "/cgpa", label: "CGPA" },
     { to: "/projects", label: "Projects" },

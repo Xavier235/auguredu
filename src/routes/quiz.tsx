@@ -93,6 +93,12 @@ function QuizPage() {
           </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Quiz — JAMB, WAEC {"&"} NECO</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO questions across Arts, Commercial and Science subjects, in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link to="/cbt" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">Timed CBT simulator</Link>
+            <Link to="/snap" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Snap-to-solve</Link>
+            <Link to="/scholarships" className="inline-flex min-h-[44px] items-center rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold">Scholarships</Link>
+            <Link to="/notes-market" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Notes Market</Link>
+          </div>
         </div>
 
         {!set && (
