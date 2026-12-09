@@ -46,10 +46,11 @@ export function WelcomeBack() {
     setDisplayName(String(metaName || emailName || "Student").split(/\s+/)[0]);
     (async () => {
       try {
-        const [{ data: prof }, { data: study }] = await Promise.all([
+        const fetchProf = Promise.all([
           supabase.from("profiles").select("display_name, subscription_tier, username, avatar_url, school, level").eq("id", user.id).maybeSingle(),
           (supabase as any).from("study_profiles").select("school, department, level").eq("user_id", user.id).maybeSingle(),
         ]);
+        const [{ data: prof }, { data: study }] = await Promise.race([fetchProf, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 6000))]);
         const p: any = prof;
         const s: StudyFields | null = (study as any) ?? null;
         if (p?.display_name) setDisplayName(String(p.display_name).split(/\s+/)[0]);

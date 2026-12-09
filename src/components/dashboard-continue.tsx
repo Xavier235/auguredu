@@ -80,14 +80,16 @@ export function DashboardContinue() {
   useEffect(() => {
     if (!user) return;
     let alive = true;
+    const timeout = (ms: number) => new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms));
     (async () => {
       try {
-        const [{ data: preds }, { data: threads }, { data: prof }, { data: study }] = await Promise.all([
+        const fetchAll = Promise.all([
           supabase.from("predictions").select("label, top_course, top_course_chance, created_at").order("created_at", { ascending: false }).limit(1),
           (supabase as any).from("chat_threads").select("id, title, room, updated_at").order("updated_at", { ascending: false }).limit(1),
           supabase.from("profiles").select("school, level").eq("id", user.id).maybeSingle(),
           (supabase as any).from("study_profiles").select("department, level, school").eq("user_id", user.id).maybeSingle(),
         ]);
+        const [{ data: preds }, { data: threads }, { data: prof }, { data: study }] = await Promise.race([fetchAll, timeout(6000)]);
         if (!alive) return;
         setPred((preds as any)?.[0] ?? null);
         const th: any = (threads as any)?.[0] ?? null;
@@ -213,9 +215,12 @@ export function DashboardContinue() {
 
   if (loading) {
     return (
-      <section className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6">
-        <p className="text-sm font-semibold text-foreground">Continue</p>
-        <p className="mt-1 text-sm text-muted-foreground">Loading where you left off…</p>
+      <section className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6" aria-label="Continue loading">
+        <h2 className="text-2xl font-semibold text-foreground md:text-3xl">Continue — pick up where you left off</h2>
+        <div className="mt-4 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[0,1,2,3].map(i => <div key={i} className="animate-pulse rounded-3xl border border-border bg-card p-4 sm:p-5"><div className="h-10 w-10 rounded-2xl bg-muted" /><div className="mt-3 h-3 w-20 rounded bg-muted" /><div className="mt-2 h-4 w-28 rounded bg-muted" /></div>)}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Loading where you left off… your courses, chats and homework appear here.</p>
       </section>
     );
   }

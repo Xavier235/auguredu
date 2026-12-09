@@ -59,10 +59,12 @@ export function FirstLoginTutorial() {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    let t: any;
     try {
       if (!user) return;
-      if (!localStorage.getItem(KEY)) setShow(true);
+      if (!localStorage.getItem(KEY)) t = setTimeout(() => setShow(true), 600);
     } catch {}
+    return () => { if (t) clearTimeout(t); };
   }, [user?.id]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Component, type ReactNode } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -659,16 +660,60 @@ function DashboardHome() {
   );
 }
 
+class DashboardBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch() {}
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
+          <div className="rounded-3xl border border-border bg-card p-5 text-card-foreground">
+            <p className="text-base font-semibold text-foreground">Your dashboard hit a snag — showing a safe fallback.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your notes, chat and homework are still safe. Tap below to keep going.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link to="/courses" className="inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Course notes</Link>
+              <Link to="/chat" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground">Chat</Link>
+              <Link to="/study-plan" className="inline-flex min-h-[44px] items-center rounded-full bg-amber-500 px-5 py-2.5 text-sm font-bold text-white">Homework</Link>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function HomeSkeleton() {
+  return (
+    <>
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-8">
+        <div className="animate-pulse rounded-3xl border border-border bg-card p-5">
+          <div className="h-5 w-48 rounded bg-muted" />
+          <div className="mt-2 h-4 w-32 rounded bg-muted" />
+        </div>
+      </section>
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-6">
+        <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[0,1,2,3].map(i => <div key={i} className="animate-pulse rounded-3xl border border-border bg-card p-6"><div className="h-11 w-11 rounded-2xl bg-muted" /><div className="mt-3 h-4 w-24 rounded bg-muted" /><div className="mt-2 h-3 w-32 rounded bg-muted" /></div>)}
+        </div>
+      </section>
+    </>
+  );
+}
+
 function Home() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const isAuthed = !!user;
   return (
     <div className="relative min-h-dvh w-full max-w-full overflow-x-hidden bg-background text-foreground">
       <SiteHeader />
       <FeatureBanner />
-      <main className="w-full min-w-0 max-w-full overflow-x-hidden">{isAuthed ? <DashboardHome /> : <GuestHome />}</main>
+      <main className="w-full min-w-0 max-w-full overflow-x-hidden">
+        {loading ? <HomeSkeleton /> : isAuthed ? <DashboardBoundary><DashboardHome /></DashboardBoundary> : <GuestHome />}
+      </main>
       <SiteFooter />
-      {isAuthed ? <FirstLoginTutorial /> : null}
+      {!loading && isAuthed ? <FirstLoginTutorial /> : null}
     </div>
   );
 }

@@ -16,15 +16,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    let done = false;
+    const finish = (s: Session | null) => {
+      if (done) return;
+      done = true;
       setSession(s);
       setLoading(false);
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+      finish(s);
     });
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-    return () => subscription.unsubscribe();
+      finish(data.session);
+    }).catch(() => finish(null));
+    const t = setTimeout(() => finish(null), 5000);
+    return () => { clearTimeout(t); subscription.unsubscribe(); };
   }, []);
 
   return (
