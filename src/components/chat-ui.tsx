@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { resolveAvatarUrl, cacheBustAvatarUrl } from "@/lib/avatar";
-import { ArrowUp, Loader2, Crown, Paperclip, Camera, X, ImageOff, Copy, Check } from "lucide-react";
+import { ArrowUp, Loader2, Crown, Paperclip, Camera, X, ImageOff } from "lucide-react";
 import type { Role } from "@/lib/roles";
-import { copyText } from "@/lib/clipboard";
 function roleBadgeClass(role: Role): string {
   if (role === "Creator") return "border-amber-400/50 bg-amber-400/15 text-amber-300";
   if (role === "Lecturer") return "border-violet-400/40 bg-violet-400/10 text-violet-300";
@@ -268,11 +267,6 @@ export function ChatBubble({
               {body}
             </div>
           ) : null}
-          {hasBody ? (
-            <div className="mt-1.5 flex items-center justify-end">
-              <CopyButton text={body} mine={mine} />
-            </div>
-          ) : null}
           {lightbox && imageUrl ? (
             <div
               role="dialog"
@@ -306,34 +300,6 @@ export function ChatBubble({
         )}
       </div>
     </div>
-  );
-}
-
-function CopyButton({ text, mine }: { text: string; mine: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const handleCopy = async () => {
-    const ok = await copyText(text);
-    if (ok) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={handleCopy}
-      aria-label={copied ? "Copied" : "Copy message"}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-all ${
-        copied
-          ? "bg-emerald-500/20 text-emerald-300"
-          : mine
-            ? "bg-white/15 text-white/85 hover:bg-white/25"
-            : "bg-white/10 text-gray-300 hover:bg-white/15"
-      }`}
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      <span>{copied ? "Copied" : "Copy"}</span>
-    </button>
   );
 }
 
