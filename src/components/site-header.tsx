@@ -116,7 +116,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
           <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
-          <span className="logo-brand hidden text-[18.4px] min-[420px]:block">augur<i>edu</i></span>
+          <span className="logo-brand hidden text-[18.4px] min-[420px]:block">Augur<i>edu</i></span>
         </Link>
 
         {/* Desktop: only Study, Tools, Campus, Chat */}

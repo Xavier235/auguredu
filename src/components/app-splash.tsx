@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import "./app-splash.css";
+import { getSeasonalTheme } from "@/lib/seasonal";
 
 type Phase = "show" | "fade" | "done";
 type Variant = "initial" | "nav";
@@ -103,7 +104,7 @@ export function AppSplash() {
     <div
       data-testid="app-splash"
       aria-hidden="true"
-      className={`app-splash app-splash--${variant} ${isFading ? "app-splash--fade" : ""}`}
+      className={`app-splash app-splash--${variant} ${getSeasonalTheme() ? "app-splash--festive" : ""} ${isFading ? "app-splash--fade" : ""}`}
     >
       <div className="app-splash__stage">
         <div className="app-splash__beams" />

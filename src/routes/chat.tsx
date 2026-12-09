@@ -185,7 +185,7 @@ function ChatPage() {
     messagesToPdf({
       title,
       messages: usable.map((m) => ({ role: m.role, content: cleanAugurText(m.content) })),
-      fileName: `augur-${slugForFile(title)}.pdf`,
+      fileName: `Augur-${slugForFile(title)}.pdf`,
     });
     toast.success("PDF downloaded");
   }

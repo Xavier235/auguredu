@@ -467,7 +467,7 @@ a, button { touch-action: manipulation; }
   }
 }
 
-/* Logo: augur<i>edu</i> in Augur's current font + brand colors */
+/* Logo: Augur<i>edu</i> in Augur's current font + brand colors */
 .logo-brand {
   font-family: var(--font-display);
   font-weight:700; letter-spacing:-0.15px; line-height:1;

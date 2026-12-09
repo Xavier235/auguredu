@@ -89,6 +89,6 @@ export function slugForFile(s: string) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 60) || "augur-chat"
+      .slice(0, 60) || "Augur-chat"
   );
 }

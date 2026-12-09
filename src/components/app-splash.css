@@ -169,3 +169,11 @@
 .app-splash--nav .app-splash__icon-wrap {
   width: clamp(88px, 22vmin, 116px);
 }
+
+/* Festive splash — only while SeasonalCover theme is active (Dec 25 / Jan 1) */
+.app-splash--festive {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(248, 113, 113, 0.18), transparent 34%),
+    radial-gradient(circle at 50% 55%, rgba(251, 191, 36, 0.16), transparent 44%),
+    #07130d;
+}

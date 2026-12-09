@@ -20,6 +20,7 @@ import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 import { AppSplash } from "@/components/app-splash";
+import { SeasonalCover } from "@/components/seasonal-cover";
 import { FirstLoginTutorial } from "@/components/first-login-tutorial";
 
 
@@ -169,6 +170,7 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <AppSplash />
+          <SeasonalCover />
           <PaymentNotifier />
           <Outlet />
           <FirstLoginTutorial />
