@@ -163,14 +163,14 @@ export function NotificationCenter() {
                         {new Date(n.created_at).toLocaleDateString()}
                       </span>
                     </div>
-                    <div className="mt-1.5 text-sm font-medium leading-snug">{n.title}</div>
-                    {n.body && <div className="mt-1 text-xs text-muted-foreground">{n.body}</div>}
+                    <div className="mt-1.5 min-w-0 break-words text-sm font-medium leading-snug [overflow-wrap:anywhere]">{n.title}</div>
+                    {n.body && <div className="mt-1 min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{n.body}</div>}
                   </>
                 );
                 return (
                   <div
                     key={n.id}
-                    className={`group relative border-b border-border/60 px-4 py-3 last:border-0 ${
+                    className={`group relative min-w-0 max-w-full border-b border-border/60 px-4 py-3 pr-9 last:border-0 ${
                       n.read_at ? "opacity-70" : "bg-primary/5"
                     }`}
                   >

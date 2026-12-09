@@ -16,6 +16,7 @@ type Msg = {
   user_id: string;
   sender_name: string;
   body: string;
+  image_url?: string | null;
   created_at: string;
 };
 
@@ -116,6 +117,8 @@ export function GroupChat({
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [pendingImage, setPendingImage] = useState<{ file: File; preview: string; name: string } | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
@@ -243,6 +246,7 @@ export function GroupChat({
           body={m.body}
           time={formatMsgTime(m.created_at)}
           avatarUrl={memberAvatar(m.user_id)}
+          imageUrl={m.image_url ?? null}
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
@@ -267,23 +271,83 @@ export function GroupChat({
           user_id: uid,
           kind: "chat",
           title: groupName ? `New message in ${groupName}` : "New group message",
-          body: `${senderName}: ${body.slice(0, 100)}`,
+          body: body ? `${senderName}: ${body.slice(0, 100)}` : `${senderName}: [Photo]`,
           href: `/campus/chat/group-${groupId}`,
         })),
       );
     } catch {}
   }
 
+  function onImageSelect(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose a photo");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Photo too large (max 10 MB)");
+      return;
+    }
+    if (pendingImage) URL.revokeObjectURL(pendingImage.preview);
+    setPendingImage({ file, preview: URL.createObjectURL(file), name: file.name });
+  }
+
+  function clearPendingImage() {
+    if (pendingImage) URL.revokeObjectURL(pendingImage.preview);
+    setPendingImage(null);
+  }
+
+  async function uploadImage(file: File): Promise<string> {
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await supabase.storage
+      .from("campus-images")
+      .upload(path, file, { upsert: false, contentType: file.type || "image/jpeg" });
+    if (error) throw error;
+    const url = supabase.storage.from("campus-images").getPublicUrl(path).data.publicUrl;
+    if (!url) throw new Error("Could not get a link for your photo");
+    return url;
+  }
+
   async function send() {
+    if (sending || uploadingImage) return;
     const body = text.trim();
-    if (!body || sending) return;
+    if (!body && !pendingImage) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) {
+      toast.error("Not signed in — sign in again, then send");
+      return;
+    }
     setSending(true);
-    const { error } = await (supabase as any)
+    let imageUrl: string | null = null;
+    if (pendingImage) {
+      setUploadingImage(true);
+      try {
+        imageUrl = await uploadImage(pendingImage.file);
+      } catch (e: any) {
+        setUploadingImage(false);
+        setSending(false);
+        toast.error(e?.message ?? "Photo upload failed");
+        return;
+      }
+      setUploadingImage(false);
+    }
+    const row = { group_id: groupId, user_id: user.id, sender_name: senderName, body, image_url: imageUrl } as any;
+    let { error } = await (supabase as any)
       .from("study_group_messages")
-      .insert({ group_id: groupId, user_id: userId, sender_name: senderName, body });
+      .insert(row);
+    if (error && imageUrl && /image_url|schema cache/i.test(error.message ?? "")) {
+      const r2 = await (supabase as any)
+        .from("study_group_messages")
+        .insert({ group_id: groupId, user_id: user.id, sender_name: senderName, body: body || "[Photo]" });
+      if (!r2.error) {
+        error = null;
+        toast.warning("Photo sent without a link — run the campus-images SQL so photos stick");
+      }
+    }
     setSending(false);
     if (error) return toast.error(error.message);
     setText("");
+    clearPendingImage();
     scrollBottom();
     void notifyMembers(body);
     // Clear group notification badge for sender (new + legacy hrefs).
@@ -296,7 +360,7 @@ export function GroupChat({
   return (
     <>
     {profileUserId && <ProfileSheet userId={profileUserId} onClose={() => setProfileUserId(null)} />}
-    <div className={`flex h-full ${fullScreen ? "min-h-0" : "min-h-[520px]"} flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]`}>
+    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-white/10 bg-[#111B21] ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
       <div className="flex items-center">
         {fullScreen && (
           <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
@@ -334,7 +398,7 @@ export function GroupChat({
       <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />
       <div
         ref={scrollerRef}
-        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[520px]"} flex-1 space-y-1.5 overflow-y-auto px-3 py-3`}
+        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[min(520px,60dvh)]"} min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3 sm:px-3`}
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
@@ -355,8 +419,11 @@ export function GroupChat({
         value={text}
         onChange={setText}
         onSend={send}
-        sending={sending}
-        placeholder="Message your group"
+        sending={sending || uploadingImage}
+        placeholder="Type a message"
+        onImageSelect={onImageSelect}
+        imagePreview={pendingImage}
+        onClearImage={clearPendingImage}
       />
     </div>
     </>

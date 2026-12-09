@@ -80,6 +80,7 @@ type GroupMessage = {
   user_id: string;
   sender_name: string;
   body: string;
+  image_url?: string | null;
   created_at: string;
 };
 
@@ -89,6 +90,7 @@ type DirectMessage = {
   recipient_id: string;
   sender_name: string;
   body: string;
+  image_url?: string | null;
   created_at: string;
   read_at?: string | null;
 };
@@ -584,7 +586,7 @@ function CampusPage() {
         kind: "group",
         id: g.id,
         title: g.name,
-        snippet: last ? `${last.sender_name}: ${last.body}` : g.topic || "No messages yet",
+        snippet: last ? `${last.sender_name}: ${last.body || "[Photo]"}` : g.topic || "No messages yet",
         time: last?.created_at ?? null,
         unread: unreadGroups[g.id] ?? 0,
         subtitle: [g.school, g.department, g.meeting_time].filter(Boolean).join(" · ") || undefined,
@@ -603,7 +605,7 @@ function CampusPage() {
         title: p.user_id === user?.id ? "You" : personLabel(p),
         username: p.username,
         snippet: last
-          ? `${last.sender_id === user?.id ? "You" : last.sender_name || personLabel(p)}: ${last.body}`
+          ? `${last.sender_id === user?.id ? "You" : last.sender_name || personLabel(p)}: ${last.body || "[Photo]"}`
           : "Say hello — no messages yet",
         time: last?.created_at ?? null,
         unread: unreadDirect[p.user_id] ?? 0,
@@ -804,9 +806,9 @@ function CampusPage() {
   }
 
   return (
-    <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
+    <div className="augur-dark-zone min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-[#0B141A] text-white">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-3 pb-28 pt-4 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl min-w-0 max-w-full px-3 pb-28 pt-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 px-1 py-2">
           <div>
             <h1 className="font-display text-[34px] font-bold leading-none tracking-tight">Campus</h1>
@@ -822,7 +824,7 @@ function CampusPage() {
             value={chatQuery}
             onChange={(e) => setChatQuery(e.target.value)}
             placeholder="Search @username, name, group…"
-            className="w-full bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[#8696A0]"
+            className="min-w-0 w-full flex-1 bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[#8696A0]"
           />
           {chatQuery && (
             <button
@@ -851,7 +853,7 @@ function CampusPage() {
           </div>
         ) : (
           <>
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            <div className="mt-4 flex w-full max-w-full gap-2 overflow-x-auto pb-1">
               {chatFilters.map((f) => (
                 <button
                   key={f.id}

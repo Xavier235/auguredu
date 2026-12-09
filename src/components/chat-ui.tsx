@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { resolveAvatarUrl, cacheBustAvatarUrl } from "@/lib/avatar";
-import { ArrowUp, Loader2, Crown } from "lucide-react";
+import { ArrowUp, Loader2, Crown, Paperclip, Camera, X, ImageOff } from "lucide-react";
 import type { Role } from "@/lib/roles";
 function roleBadgeClass(role: Role): string {
   if (role === "Creator") return "border-amber-400/50 bg-amber-400/15 text-amber-300";
@@ -79,7 +79,7 @@ export function AvatarInitials({
     resolveAvatarUrl(avatarUrl).then((u) => { if (alive) setResolved(u); });
     return () => { alive = false; };
   }, [avatarUrl]);
-  const cls = size === "sm" ? "h-6 w-6 text-[9px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-8 w-8 text-[11px]";
+  const cls = size === "sm" ? "h-7 w-7 text-[10px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-9 w-9 text-[11px]";
   if (resolved && !broken) {
     return (
       <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
@@ -116,7 +116,7 @@ export function ChatHeader({
   onProfileClick?: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
+    <div className="flex min-w-0 max-w-full items-center gap-2.5 overflow-hidden border-b border-border px-3 py-2.5">
       {onProfileClick ? (
         <button
           type="button"
@@ -165,6 +165,7 @@ export function ChatBubble({
   body,
   time,
   avatarUrl,
+  imageUrl,
   groupedBefore = false,
   groupedAfter = false,
   showTime = true,
@@ -175,17 +176,21 @@ export function ChatBubble({
   body: string;
   time: string;
   avatarUrl?: string | null;
+  imageUrl?: string | null;
   groupedBefore?: boolean;
   groupedAfter?: boolean;
   showTime?: boolean;
   onProfileClick?: () => void;
 }) {
   const showAvatar = !mine && !groupedBefore;
+  const [lightbox, setLightbox] = useState(false);
+  const [imgBroken, setImgBroken] = useState(false);
+  const hasBody = (body ?? "").trim().length > 0;
   const radius = mine
     ? `rounded-[20px] ${groupedBefore ? "rounded-tr-[6px]" : ""} ${groupedAfter ? "rounded-br-[6px]" : ""}`
     : `rounded-[20px] ${groupedBefore ? "rounded-tl-[6px]" : ""} ${groupedAfter ? "rounded-bl-[6px]" : ""}`;
   return (
-    <div className={`flex items-end gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`flex w-full min-w-0 max-w-full items-end gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
       {showAvatar ? (
         onProfileClick ? (
           <button
@@ -202,7 +207,7 @@ export function ChatBubble({
       ) : (
         !mine && <span className="w-6 shrink-0" />
       )}
-      <div className="flex max-w-[78%] flex-col">
+      <div className="flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%]">
         <div
           className={`px-3.5 py-2 text-sm leading-relaxed ${radius} ${
             mine
@@ -224,7 +229,59 @@ export function ChatBubble({
               <div className="mb-0.5 text-[11px] font-semibold text-gray-300">{name}</div>
             )
           )}
-          <div className="whitespace-pre-wrap break-words">{body}</div>
+          {imageUrl ? (
+            imgBroken ? (
+              <div className="flex max-w-[240px] items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs opacity-80">
+                <ImageOff className="h-4 w-4 shrink-0" /> Image unavailable
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLightbox(true)}
+                aria-label="View photo full size"
+                className="mb-1.5 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <img
+                  src={imageUrl}
+                  alt="Shared photo"
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setImgBroken(true)}
+                  className="h-auto max-h-[320px] w-full max-w-full rounded-xl object-cover"
+                />
+              </button>
+            )
+          ) : null}
+          {hasBody ? (
+            <div className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{body}</div>
+          ) : !imageUrl ? (
+            <div className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{body}</div>
+          ) : null}
+          {lightbox && imageUrl ? (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Photo"
+              onClick={() => setLightbox(false)}
+              className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4"
+            >
+              <button
+                type="button"
+                aria-label="Close photo"
+                onClick={() => setLightbox(false)}
+                className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <img
+                src={imageUrl}
+                alt="Shared photo full size"
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[90vh] max-w-full rounded-xl object-contain"
+                onError={() => setImgBroken(true)}
+              />
+            </div>
+          ) : null}
         </div>
         {showTime && (
           <span className={`mt-1 px-1 text-[10px] text-muted-foreground ${mine ? "text-right" : ""}`}>
@@ -256,7 +313,7 @@ export function QuickReplies({
   onPick: (text: string) => void;
 }) {
   return (
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1">
+    <div className="-mx-1 flex w-full max-w-full gap-1.5 overflow-x-auto px-1 py-1">
       {items.map((item) => (
         <button
           key={item}
@@ -277,14 +334,23 @@ export function ChatComposer({
   onSend,
   sending,
   placeholder,
+  onImageSelect,
+  imagePreview,
+  onClearImage,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
   sending: boolean;
   placeholder: string;
+  /** Optional: image button (paperclip/camera) next to the text input. */
+  onImageSelect?: (file: File) => void;
+  /** Pending photo preview shown above the input row. */
+  imagePreview?: { url: string; name: string } | null;
+  onClearImage?: () => void;
 }) {
   const taRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const el = taRef.current;
@@ -293,10 +359,66 @@ export function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [value]);
 
+  const canSend = value.trim().length > 0 || !!imagePreview;
+
   return (
-    <div className="sticky bottom-0 z-10 border-t border-white/10 bg-[#0B141A]/95 px-3 py-2.5 backdrop-blur-md">
-      <div className="flex items-center gap-2">
-        <div className="flex min-h-[44px] flex-1 items-center rounded-full bg-[#202C33] px-4">
+    <div className="sticky bottom-0 z-10 w-full min-w-0 max-w-full border-t border-white/10 bg-[#0B141A]/95 px-2 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-3">
+      {imagePreview ? (
+        <div className="mb-2 flex items-center gap-2 rounded-2xl bg-[#202C33] p-2">
+          <img
+            src={imagePreview.url}
+            alt={imagePreview.name}
+            className="h-14 w-14 shrink-0 rounded-xl object-cover"
+          />
+          <span className="min-w-0 flex-1 truncate text-xs text-gray-300">
+            {imagePreview.name}
+          </span>
+          <button
+            type="button"
+            onClick={onClearImage}
+            aria-label="Remove photo"
+            className="shrink-0 rounded-full p-1.5 text-gray-300 hover:bg-white/10"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+      <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 sm:gap-2">
+        {onImageSelect ? (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              aria-label="Choose a photo"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) onImageSelect(f);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={sending}
+              aria-label="Send a photo"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+            >
+              <Paperclip className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={sending}
+              aria-label="Take or choose a photo"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
+            >
+              <Camera className="h-5 w-5" />
+            </button>
+          </>
+        ) : null}
+        <div className="flex min-h-[44px] min-w-0 flex-1 items-center rounded-full bg-[#202C33] px-3 sm:px-4">
           <textarea
             ref={taRef}
             value={value}
@@ -309,12 +431,12 @@ export function ChatComposer({
             }}
             placeholder={placeholder}
             rows={1}
-            className="max-h-[120px] w-full resize-none bg-transparent py-2.5 text-base leading-relaxed text-gray-100 outline-none placeholder:text-gray-400"
+            className="max-h-[120px] min-w-0 w-full resize-none bg-transparent py-2.5 text-base leading-relaxed text-gray-100 outline-none placeholder:text-gray-400"
           />
         </div>
         <button
           onClick={onSend}
-          disabled={sending || !value.trim()}
+          disabled={sending || !canSend}
           aria-label="Send message"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00A884] text-[#06251F] shadow-lg shadow-[#00A884]/25 transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
         >

@@ -119,7 +119,7 @@ export function ProfileSheet({
       role="dialog"
       aria-modal="true"
       aria-label={`Profile for ${name}`}
-      className="fixed inset-0 z-[70] flex items-end justify-center p-3 sm:items-center"
+      className="fixed inset-0 z-[70] flex max-w-full items-end justify-center overflow-x-hidden p-2 sm:items-center sm:p-3"
     >
       <button
         type="button"
@@ -127,7 +127,7 @@ export function ProfileSheet({
         onClick={onClose}
         className="absolute inset-0 bg-black/55 backdrop-blur-sm"
       />
-      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl">
+      <div className="relative w-full max-w-[calc(100vw-1rem)] overflow-x-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl sm:max-w-md">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <p className="text-sm font-semibold">Student profile</p>
           <button
@@ -140,7 +140,7 @@ export function ProfileSheet({
           </button>
         </div>
 
-        <div className="max-h-[72dvh] overflow-y-auto p-5">
+        <div className="max-h-[75dvh] min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5">
           {loading ? (
             <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading profile
@@ -162,7 +162,7 @@ export function ProfileSheet({
                     {initials || "?"}
                   </span>
                 )}
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-full flex-1">
                   <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold">
                     <span className="max-w-[14rem] truncate">{name}{isSelf ? " (You)" : ""}</span>
                   </h2>
@@ -195,10 +195,10 @@ export function ProfileSheet({
                 <dl className="mt-5 space-y-3">
                   {portalFacts.map((f) => (
                     <div key={f.label} className="flex items-start justify-between gap-4 border-b border-border/60 pb-2 last:border-0">
-                      <dt className="shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <dt className="min-w-0 max-w-[45%] shrink-0 break-words text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {f.label}
                       </dt>
-                      <dd className="text-right text-sm font-medium text-foreground">{f.value}</dd>
+                      <dd className="min-w-0 max-w-[55%] break-words text-right text-sm font-medium text-foreground [overflow-wrap:anywhere]">{f.value}</dd>
                     </div>
                   ))}
                 </dl>

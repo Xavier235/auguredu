@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { Link } from "@tanstack/react-router";
 
-type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
+type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string };
 
 /** One to one chat between discoverable campus students. */
 export function DirectChat({
@@ -39,6 +39,8 @@ export function DirectChat({
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pendingImage, setPendingImage] = useState<{ file: File; preview: string; name: string } | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -47,7 +49,7 @@ export function DirectChat({
     await supabase.from("direct_messages").update({ read_at: new Date().toISOString() } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null);
     const { data, error } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, body, created_at")
+      .select("id, sender_id, recipient_id, body, image_url, created_at")
       .or(
         `and(sender_id.eq.${userId},recipient_id.eq.${peerId}),and(sender_id.eq.${peerId},recipient_id.eq.${userId})`,
       )
@@ -107,6 +109,7 @@ export function DirectChat({
           body={m.body}
           time={formatMsgTime(m.created_at)}
           avatarUrl={m.sender_id === userId ? undefined : peerAvatarUrl}
+          imageUrl={m.image_url ?? null}
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
@@ -115,20 +118,93 @@ export function DirectChat({
       );
     });
     return out;
-  }, [messages, userId, peerLabel]);
+  }, [messages, userId, peerLabel, peerAvatarUrl]);
+
+  function onImageSelect(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose a photo");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Photo too large (max 10 MB)");
+      return;
+    }
+    if (pendingImage) URL.revokeObjectURL(pendingImage.preview);
+    setPendingImage({ file, preview: URL.createObjectURL(file), name: file.name });
+  }
+
+  function clearPendingImage() {
+    if (pendingImage) URL.revokeObjectURL(pendingImage.preview);
+    setPendingImage(null);
+  }
+
+  /** Upload to the public campus-images bucket and return its public URL. */
+  async function uploadImage(file: File): Promise<string> {
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await supabase.storage
+      .from("campus-images")
+      .upload(path, file, { upsert: false, contentType: file.type || "image/jpeg" });
+    if (error) throw error;
+    const url = supabase.storage.from("campus-images").getPublicUrl(path).data.publicUrl;
+    if (!url) throw new Error("Could not get a link for your photo");
+    return url;
+  }
 
   async function send() {
+    if (sending || uploadingImage) return;
     const body = text.trim();
-    if (!body || sending) return;
+    if (!body && !pendingImage) return;
+    // Defensive: must be signed in in Supabase, otherwise RLS rejects the row.
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) {
+      toast.error("Not signed in — sign in again, then send");
+      return;
+    }
+    const senderId = user.id;
     setSending(true);
-    const { data, error } = await supabase
-      .from("direct_messages")
-      .insert({ sender_id: userId, recipient_id: peerId, body: body.slice(0, 2000), sender_name: senderName })
-      .select("id, sender_id, recipient_id, body, created_at")
+    let imageUrl: string | null = null;
+    if (pendingImage) {
+      setUploadingImage(true);
+      try {
+        imageUrl = await uploadImage(pendingImage.file);
+      } catch (e: any) {
+        setUploadingImage(false);
+        setSending(false);
+        toast.error(e?.message ?? "Photo upload failed");
+        return;
+      }
+      setUploadingImage(false);
+    }
+    const row = {
+      sender_id: senderId,
+      recipient_id: peerId,
+      body: body.slice(0, 2000),
+      image_url: imageUrl,
+      sender_name: senderName,
+    } as any;
+    let { data, error } = await supabase.from("direct_messages").insert(row)
+      .select("id, sender_id, recipient_id, body, image_url, created_at")
       .single();
+    // Live DB may not have image_url yet (migration not run): send the text
+    // so the message is never lost, and tell the user to run the SQL.
+    if (error && imageUrl && /image_url|schema cache/i.test(error.message ?? "")) {
+      const fallback = { ...row, image_url: undefined, body: body ? body.slice(0, 2000) : "[Photo]" };
+      const r2 = await supabase
+        .from("direct_messages")
+        .insert(fallback)
+        .select("id, sender_id, recipient_id, body, image_url, created_at")
+        .single();
+      if (!r2.error) {
+        data = r2.data as any;
+        error = null;
+        toast.warning("Photo sent without a link — run the campus-images SQL so photos stick");
+      }
+    }
     setSending(false);
     if (error) return toast.error(error.message);
     setText("");
+    clearPendingImage();
     setMessages((prev) => [...prev, data as Msg]);
     scrollBottom();
     // Notify the recipient with a deep-link back to this chat.
@@ -139,7 +215,7 @@ export function DirectChat({
           user_id: peerId,
           kind: "chat",
           title: `New message from ${senderName}`,
-          body: body.slice(0, 120),
+          body: body ? body.slice(0, 120) : "[Photo]",
           href: `/campus/chat/dm-${userId}`,
         });
       } catch {}
@@ -151,7 +227,7 @@ export function DirectChat({
   return (
     <>
     {profileOpen && <ProfileSheet userId={peerId} onClose={() => setProfileOpen(false)} />}
-    <div className={`flex h-full ${fullScreen ? "min-h-0" : "min-h-[520px]"} flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]`}>
+    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-white/10 bg-[#111B21] ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
       <div className="flex items-center">
         {fullScreen && (
           <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
@@ -176,7 +252,7 @@ export function DirectChat({
 
       <div
         ref={scrollerRef}
-        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[520px]"} flex-1 space-y-1.5 overflow-y-auto px-3 py-3`}
+        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[min(520px,60dvh)]"} min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3 sm:px-3`}
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
@@ -197,8 +273,11 @@ export function DirectChat({
         value={text}
         onChange={setText}
         onSend={send}
-        sending={sending}
+        sending={sending || uploadingImage}
         placeholder="Type a message"
+        onImageSelect={onImageSelect}
+        imagePreview={pendingImage}
+        onClearImage={clearPendingImage}
       />
     </div>
     </>

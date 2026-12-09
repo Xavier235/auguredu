@@ -195,9 +195,9 @@ function CampusThreadPage() {
   }
 
   return (
-    <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
+    <div className="augur-dark-zone min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-[#0B141A] text-white">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-2 pb-8 pt-2 sm:px-4">
+      <main className="mx-auto w-full max-w-6xl min-w-0 max-w-full px-2 pb-8 pt-2 sm:px-4">
         <div className="flex items-center gap-2 px-1 py-2">
           <Link
             to="/campus"
@@ -226,7 +226,7 @@ function CampusThreadPage() {
             <p className="mt-2 text-sm text-white/55">This group was deleted or no longer exists.</p>
           </div>
         ) : parsed.kind === "dm" ? (
-          <div className="h-[calc(100dvh-150px)] min-h-[420px] w-full">
+          <div className="h-[calc(100dvh-170px)] min-h-[min(420px,50dvh)] w-full min-w-0 max-w-full">
             <DirectChat
               key={parsed.id}
               userId={user.id}
@@ -255,7 +255,7 @@ function CampusThreadPage() {
             </button>
           </div>
         ) : (
-          <div className="h-[calc(100dvh-150px)] min-h-[420px] w-full">
+          <div className="h-[calc(100dvh-170px)] min-h-[min(420px,50dvh)] w-full min-w-0 max-w-full">
             <GroupChat
               key={parsed.id}
               groupId={parsed.id}
