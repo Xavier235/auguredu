@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
     }),
     links: canonical("/"),
   }),
-  component: HomePreview,
+  component: Home,
 });
 
 const chip = "inline-flex h-11 w-11 items-center justify-center rounded-2xl";
