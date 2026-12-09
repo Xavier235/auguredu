@@ -83,8 +83,10 @@ export function NotificationCenter() {
     function onClick(e: MouseEvent) {
       if (panelRef.current && !panelRef.current.contains(e.target as Node)) setOpen(false);
     }
+    function onKey(e: KeyboardEvent) { if (e.key === "Escape") setOpen(false); }
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
   async function markAllRead() {
@@ -114,7 +116,7 @@ export function NotificationCenter() {
     <div className="relative" ref={panelRef}>
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label={unread ? `${unread} unread notifications` : "Notifications"}
+        data-testid="notification-bell" aria-label={unread ? `${unread} unread notifications` : "Notifications"}
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/50 transition-colors hover:bg-accent/20"
       >
         <Bell className="h-4 w-4" />
@@ -126,7 +128,7 @@ export function NotificationCenter() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-card/95 shadow-2xl backdrop-blur">
+        <div data-testid="notification-panel" role="dialog" aria-label="Notifications" className="fixed right-4 top-[65px] z-[110] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="text-sm font-semibold">Notifications</div>
             <button

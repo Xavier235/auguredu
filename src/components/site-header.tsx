@@ -113,10 +113,10 @@ export function SiteHeader() {
     <>
     <header className="header-glow-line sticky top-0 z-[100] w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
       <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
-      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
           <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
-          <span className="logo-brand text-[18.4px]">augur<i>edu</i></span>
+          <span className="logo-brand hidden text-[18.4px] min-[420px]:block">augur<i>edu</i></span>
         </Link>
 
         {/* Desktop: only Study, Tools, Campus, Chat */}
@@ -137,7 +137,7 @@ export function SiteHeader() {
                   <ChevronDown className="h-3.5 w-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-44">
+              <DropdownMenuContent align="start" className="z-[120] min-w-44">
                 <DropdownMenuLabel>{section.label}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {section.links.map((link, i) => (
@@ -185,20 +185,20 @@ export function SiteHeader() {
             </div>
           </form>
 
-          <Button type="button" variant="outline" size="icon" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="h-11 w-11 shrink-0 rounded-full">
+          <Button type="button" variant="outline" size="icon" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="h-10 w-10 shrink-0 rounded-full sm:h-11 sm:w-11">
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
 
           {user ? (
             <>
-              <span className="hidden md:inline-flex"><NotificationCenter /></span>
+              <NotificationCenter />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Your account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-primary-foreground text-sm nav-pop">
+                  <button type="button" aria-label="Your account" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent sm:h-11 sm:w-11 font-semibold text-primary-foreground text-sm nav-pop">
                     {initial}
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuContent align="end" className="z-[120] min-w-52">
                   <DropdownMenuLabel>
                     <span className="block max-w-44 truncate">{user.email}</span>
                     <span className="mt-1 flex flex-wrap gap-1">
@@ -225,7 +225,7 @@ export function SiteHeader() {
 
           <button type="button" data-testid="hamburger-menu" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} style={{ touchAction: "manipulation" }} className="inline-flex h-11 min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-foreground shadow-sm xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-nav">
             {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-            <span className="text-xs font-semibold">{open ? "Close" : "Menu"}</span>
+            <span className="hidden text-xs font-semibold min-[380px]:inline">{open ? "Close" : "Menu"}</span>
           </button>
         </div>
       </div>
@@ -285,7 +285,6 @@ export function SiteHeader() {
                       <LogOut className="mr-1.5 h-3.5 w-3.5" /> Sign out
                     </button>
                   </div>
-                  <span className="md:hidden"><NotificationCenter /></span>
                 </div>
               ) : (
                 <Link to="/auth" onClick={() => setOpen(false)} className="pill-glossy pill-glossy-sm block min-h-[44px] px-5 py-2 text-center text-sm font-medium">Sign in</Link>

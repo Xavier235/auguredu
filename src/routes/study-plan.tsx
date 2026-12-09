@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { LibraryReadingLog } from "@/components/library-reading-log";
+import { useServerFn } from "@tanstack/react-start";
+import { getLeaderboard, getMyXp, awardStudyDayXp, XP_PER_STUDIED_DAY } from "@/lib/chat.functions";
 import {
   buildStudyPlan,
   classify,
@@ -33,6 +35,32 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+
+
+export const XP_MILESTONES = [
+  { xp: 0, label: "Beginner" },
+  { xp: 50, label: "Rising" },
+  { xp: 100, label: "Scholar" },
+  { xp: 200, label: "Achiever" },
+  { xp: 500, label: "Topper" },
+  { xp: 1000, label: "Legend" },
+];
+
+function weekDates(): string[] {
+  const now = new Date();
+  const day = (now.getDay() + 6) % 7; // Mon=0
+  const monday = new Date(now); monday.setDate(now.getDate() - day);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+}
+function loadList(key: string): string[] {
+  try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function loadNum(key: string): number {
+  try { return Number(localStorage.getItem(key) || 0) || 0; } catch { return 0; }
+}
 
 export const Route = createFileRoute("/study-plan")({
   head: () => ({
@@ -223,11 +251,91 @@ function StudyPlanPage() {
     totalDaysCompleted: 0,
   });
   const [reward, setReward] = useState<Reward | null>(null);
+  const awardStudy = useServerFn(awardStudyDayXp);
+  const fetchLeaderboard = useServerFn(getLeaderboard);
+  const fetchMyXp = useServerFn(getMyXp);
+  const [studiedDays, setStudiedDays] = useState<string[]>([]);
+  const [studiedMeta, setStudiedMeta] = useState<Record<string, string>>({});
+  const [xpTotal, setXpTotal] = useState(0);
+  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [myName, setMyName] = useState("You");
+  const [pending, setPending] = useState<{ date: string; focus: string } | null>(null);
+  const [confirmChecked, setConfirmChecked] = useState(false);
   const [justLogged, setJustLogged] = useState(false);
 
   useEffect(() => {
     setStreak(loadStreak());
   }, []);
+
+  const uid = user?.id ?? "guest";
+  useEffect(() => {
+    const days = loadList(`auguredu_studied_days_${uid}`);
+    setStudiedDays(days);
+    try { setStudiedMeta(JSON.parse(localStorage.getItem(`auguredu_studied_meta_${uid}`) || "{}")); } catch {}
+    const savedXp = loadNum(`auguredu_xp_${uid}`);
+    setXpTotal(savedXp || days.length * XP_PER_STUDIED_DAY);
+    if (user?.id) {
+      supabase.from("profiles").select("display_name, username").eq("id", user.id).maybeSingle().then(({ data }: any) => {
+        if (data?.display_name) setMyName(data.display_name);
+        else if (data?.username) setMyName(`@${data.username}`);
+      });
+      fetchMyXp().then((r: any) => {
+        if (r?.xp) setXpTotal((prev) => Math.max(prev, r.xp));
+      }).catch(() => {});
+      fetchLeaderboard().then((r: any) => setLeaderboard(Array.isArray(r) ? r : [])).catch(() => {});
+    }
+  }, [uid]);
+
+  useEffect(() => { try { localStorage.setItem(`auguredu_studied_days_${uid}`, JSON.stringify(studiedDays)); } catch {} }, [studiedDays, uid]);
+  useEffect(() => { try { localStorage.setItem(`auguredu_studied_meta_${uid}`, JSON.stringify(studiedMeta)); } catch {} }, [studiedMeta, uid]);
+  useEffect(() => { try { localStorage.setItem(`auguredu_xp_${uid}`, String(xpTotal)); } catch {} }, [xpTotal, uid]);
+
+  const dates = weekDates();
+  const xpMilestone = [...XP_MILESTONES].reverse().find((m) => xpTotal >= m.xp) ?? XP_MILESTONES[0];
+  const nextXpMilestone = XP_MILESTONES.find((m) => m.xp > xpTotal);
+  const xpProgress = nextXpMilestone ? Math.min(100, ((xpTotal - xpMilestone.xp) / (nextXpMilestone.xp - xpMilestone.xp)) * 100) : 100;
+
+  function requestMark(dateStr: string, focusLabel: string) {
+    if (studiedDays.includes(dateStr)) {
+      setStudiedDays((d) => d.filter((x) => x !== dateStr));
+      setXpTotal((x) => Math.max(0, x - XP_PER_STUDIED_DAY));
+      toast.info(`${dateStr} unmarked`);
+      return;
+    }
+    setPending({ date: dateStr, focus: focusLabel });
+    setConfirmChecked(false);
+  }
+
+  async function toggleStudied(dateStr: string, focusLabel: string) {
+    const already = studiedDays.includes(dateStr);
+    if (already) {
+      setStudiedDays((d) => d.filter((x) => x !== dateStr));
+      setXpTotal((x) => Math.max(0, x - XP_PER_STUDIED_DAY));
+      toast.info(`${dateStr} unmarked`);
+      return;
+    }
+    const nextDays = [...studiedDays, dateStr];
+    setStudiedDays(nextDays);
+    setStudiedMeta((m) => ({ ...m, [dateStr]: focusLabel }));
+    const nextXp = xpTotal + XP_PER_STUDIED_DAY;
+    setXpTotal(nextXp);
+    toast.success(`+${XP_PER_STUDIED_DAY} XP — ${dateStr} marked as studied`);
+    if (user?.id) {
+      try { const res: any = await awardStudy({ data: { date: dateStr } }); if (res?.total) setXpTotal((prev) => Math.max(prev, res.total)); } catch {}
+      try { const lb: any = await fetchLeaderboard(); if (Array.isArray(lb)) setLeaderboard(lb); } catch {}
+    }
+    setPending(null);
+    if (dateStr === new Date().toISOString().slice(0, 10)) logToday();
+  }
+
+  const leaderboardRows = (() => {
+    const map = new Map<string, any>();
+    for (const r of leaderboard) map.set(r.user_id, { name: r.display_name || r.username || "Student", xp: r.xp ?? 0, days: null as number | null, streak: null as number | null, isYou: false });
+    const myId = user?.id ?? "me";
+    const existing = map.get(myId);
+    map.set(myId, { name: myName, xp: Math.max(xpTotal, existing?.xp ?? 0), days: studiedDays.length, streak: streak.current, isYou: true });
+    return [...map.values()].sort((a, b) => b.xp - a.xp);
+  })();
 
   const plan = useMemo(
     () =>
@@ -413,6 +521,42 @@ function StudyPlanPage() {
           </div>
         </section>
 
+        
+        <section className="glass mb-8 rounded-3xl p-6" aria-label="XP Leaderboard">
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Trophy className="h-5 w-5 text-primary" /> XP Leaderboard</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Mark a day as studied on your plan to earn +10 XP. Your rank updates here instantly.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <MiniStat label="Your XP" value={xpTotal} icon={Trophy} />
+            <MiniStat label="Days studied" value={studiedDays.length} icon={CheckCircle2} />
+            <MiniStat label="Milestone" value={xpMilestone.label} icon={Sparkles} />
+          </div>
+          <div className="mt-4">
+            <div className="flex justify-between text-xs text-muted-foreground"><span>XP milestone: {xpMilestone.label} ({xpMilestone.xp} XP)</span><span>{nextXpMilestone ? `Next: ${nextXpMilestone.label} (${nextXpMilestone.xp} XP)` : "Max reached"}</span></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all" style={{ width: `${xpProgress}%` }} /></div>
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead><tr className="text-xs uppercase tracking-widest text-muted-foreground"><th className="py-2 pr-3">Rank</th><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">XP</th><th className="py-2 pr-3">Days studied</th><th className="py-2 pr-3">Streak</th><th className="py-2">Confirmed</th></tr></thead>
+              <tbody>
+                {leaderboardRows.length === 0 ? <tr><td colSpan={6} className="py-3 text-muted-foreground">No XP yet — mark today as studied to appear here.</td></tr> : leaderboardRows.map((r, i) => (
+                  <tr key={i} className={`border-t border-border/60 ${r.isYou ? "bg-primary/10 font-semibold" : ""}`}><td className="py-2 pr-3">{i + 1}</td><td className="py-2 pr-3 min-w-0"><span className="block truncate">{r.name}{r.isYou ? " (You)" : ""}</span></td><td className="py-2 pr-3">{r.xp}</td><td className="py-2 pr-3">{r.days ?? "—"}</td><td className="py-2 pr-3">{r.streak ?? "—"}</td><td className="py-2">{r.isYou && r.days ? "✓ Confirmed" : "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <h3 className="mt-6 text-sm font-semibold">Studied days</h3>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[420px] text-left text-sm">
+              <thead><tr className="text-xs uppercase tracking-widest text-muted-foreground"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Focus</th><th className="py-2">Studied</th></tr></thead>
+              <tbody>
+                {studiedDays.length === 0 ? <tr><td colSpan={3} className="py-3 text-muted-foreground">Nothing marked yet.</td></tr> : [...studiedDays].sort().reverse().map((d) => (
+                  <tr key={d} className="border-t border-border/60"><td className="py-2 pr-3">{d}</td><td className="py-2 pr-3 min-w-0"><span className="block truncate">{studiedMeta[d] ?? "Study session"}</span></td><td className="py-2">✓ Confirmed +{XP_PER_STUDIED_DAY} XP</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <LibraryReadingLog />
 
         {/* Inputs + plan */}
@@ -493,20 +637,29 @@ function StudyPlanPage() {
                 Your week, mapped out
               </h2>
               <div className="mt-4 space-y-2">
-                {plan.dailyBreakdown.map((d) => (
+                {plan.dailyBreakdown.map((d, i) => {
+                  const dateStr = dates[i] ?? "";
+                  const studied = studiedDays.includes(dateStr);
+                  return (
                   <div
                     key={d.day}
-                    className="grid grid-cols-4 sm:grid-cols-12 items-center gap-3 rounded-xl border border-border/60 bg-surface/40 px-4 py-3"
+                    className={`grid grid-cols-4 sm:grid-cols-12 items-center gap-3 rounded-xl border px-4 py-3 ${studied ? "border-primary/60 bg-primary/10" : "border-border/60 bg-surface/40"}`}
                   >
-                    <div className="col-span-2 font-display font-semibold">{d.day}</div>
+                    <div className="col-span-2 font-display font-semibold">{d.day}<span className="block text-[11px] font-normal text-muted-foreground">{dateStr}</span></div>
                     <div className="col-span-2 font-display text-lg text-gradient">
                       {d.hours}h
                     </div>
                     <div className="col-span-8 text-sm text-muted-foreground">
                       {d.focus}
                     </div>
+                    <div className="col-span-4 sm:col-span-12">
+                      <button type="button" onClick={() => requestMark(dateStr, d.focus)} aria-pressed={studied} className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${studied ? "bg-primary text-primary-foreground" : "border border-border bg-background/60 hover:border-primary/50"}`}>
+                        {studied ? `✓ Studied (+${XP_PER_STUDIED_DAY} XP)` : `Mark as studied (+${XP_PER_STUDIED_DAY} XP)`}
+                      </button>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -539,6 +692,24 @@ function StudyPlanPage() {
             <CrashPlan />
           </div>
         </section>
+
+        {pending && (
+          <div className="fixed inset-0 z-[130] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-label="Confirm studied" onClick={() => setPending(null)}>
+            <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="font-display text-lg font-semibold">Confirm you studied</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{pending.date} · {pending.focus}</p>
+              <p className="mt-2 text-sm">Did you actually read/study this? XP is only added after you confirm.</p>
+              <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-border px-3 py-2 text-sm">
+                <input type="checkbox" checked={confirmChecked} onChange={(e) => setConfirmChecked(e.target.checked)} className="h-5 w-5 accent-primary" />
+                <span>I studied this</span>
+              </label>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => setPending(null)} className="min-h-[44px] flex-1 rounded-xl border border-border px-4 text-sm font-semibold">Cancel</button>
+                <button type="button" disabled={!confirmChecked} onClick={() => toggleStudied(pending.date, pending.focus)} className="min-h-[44px] flex-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-40">Confirm +{XP_PER_STUDIED_DAY} XP</button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       <SiteFooter />

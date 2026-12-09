@@ -901,7 +901,7 @@ export const getLeaderboard = createServerFn({ method: "GET" })
     const ids = (xp as any[]).map((r) => r.user_id);
     const { data: profiles } = await context.supabase
       .from("profiles")
-      .select("id, display_name, avatar_url")
+      .select("id, display_name, avatar_url, username")
       .in("id", ids);
     const map = new Map<string, any>();
     for (const p of (profiles as any[]) ?? []) map.set(p.id, p);
@@ -909,9 +909,38 @@ export const getLeaderboard = createServerFn({ method: "GET" })
       user_id: r.user_id,
       xp: r.xp,
       level: r.level,
-      display_name: map.get(r.user_id)?.display_name ?? "Student",
+      display_name: map.get(r.user_id)?.display_name ?? (map.get(r.user_id)?.username ? `@${map.get(r.user_id).username}` : "Student"),
+      username: map.get(r.user_id)?.username ?? null,
       avatar_url: map.get(r.user_id)?.avatar_url ?? null,
     }));
+  });
+
+
+export const XP_PER_STUDIED_DAY = 10;
+
+export const awardStudyDayXp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const points = 10;
+    const { error: evErr } = await (supabase as any).from("xp_events").insert({
+      user_id: userId,
+      kind: "study_plan_day",
+      points,
+      meta: { date: data.date },
+    });
+    if (evErr) {
+      if (evErr.code === "23505") return { awarded: 0, reason: "already rewarded" };
+      throw new Error(evErr.message);
+    }
+    const { data: xpRow, error: xpErr } = await (supabase as any).rpc("add_user_xp", {
+      _points: points,
+      _level_divisor: 50,
+    });
+    if (xpErr) throw new Error(xpErr.message);
+    const row = Array.isArray(xpRow) ? xpRow[0] : xpRow;
+    return { awarded: points, total: row?.xp ?? 0, level: row?.level ?? 1 };
   });
 
 export const getPdfSignedUrl = createServerFn({ method: "POST" })
