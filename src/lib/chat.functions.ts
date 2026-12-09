@@ -977,7 +977,7 @@ export const askLecturer = createServerFn({ method: "POST" })
       .select("role, content")
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
-      .limit(budget.historyLimit);
+      .limit(TIER_BUDGET.premium.historyLimit);
 
     const history: ChatMsg[] = ((past as any[]) ?? [])
       .reverse()

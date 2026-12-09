@@ -85,7 +85,7 @@ export function MicButton({
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
         recording
           ? "border-rose-500/60 bg-rose-500/15 text-rose-300 animate-pulse"
-          : "border-border bg-background/70 hover:bg-muted"
+          : "border-border bg-muted text-foreground hover:bg-muted/80"
       }`}
     >
       {busy ? (

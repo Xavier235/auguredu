@@ -821,7 +821,7 @@ function ChatPage() {
                   e.preventDefault();
                   submit();
                 }}
-                className="glass-strong flex items-center gap-1 rounded-full px-2 py-1.5"
+                className="bg-card border border-border text-card-foreground flex items-center gap-1 rounded-full px-2 py-1.5 shadow-sm"
               >
                 <input
                   ref={fileInputRef}
@@ -861,7 +861,7 @@ function ChatPage() {
                       submit();
                     }
                   }}
-                  className="max-h-[120px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm outline-none placeholder:text-muted-foreground/70"
+                  className="max-h-[120px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 />
                 <MicButton
                   disabled={sending}
@@ -893,18 +893,19 @@ function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: st
       ? ["JAMB Physics: motion past-question pattern, with a worked example", "WAEC Economics: how theory marks are allocated, step by step", "Run a NECO objective drill on Biology, one question at a time"]
       : ["Explain CGPA calculation with an example", "What's MTH 101 usually about?", "Plan a 2-week revision for my semester courses"];
 
+  const isProfessorPersona = persona === "professor";
   return (
-    <div className="glass hud-corner mx-auto max-w-md rounded-3xl px-6 py-10 text-center">
-      <p className="futuristic-label text-primary">{room.label}</p>
-      <div className="glow-primary float-soft mx-auto mb-4 mt-4 grid h-14 w-14 place-items-center rounded-2xl bg-primary/15 text-primary">
+    <div className="bg-card border border-border text-card-foreground mx-auto max-w-md rounded-3xl px-6 py-10 text-center shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{room.label}</p>
+      <div className={`mx-auto mb-4 mt-4 grid h-14 w-14 place-items-center rounded-2xl ${isProfessorPersona ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-primary/12 text-primary"}`}>
         <room.icon className="h-7 w-7" />
       </div>
       <h2 className="font-display text-xl font-semibold">{room.label}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{room.desc}</p>
-      <span className="space-rule space-rule-center mt-5" aria-hidden="true" />
+      <span className="mx-auto mt-5 block h-px w-12 bg-border" aria-hidden="true" />
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border/70 bg-card/50 px-4 py-2 text-xs text-muted-foreground backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 hover:text-foreground">
+          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border bg-muted px-4 py-2 text-xs text-foreground transition-colors hover:bg-primary/10 hover:text-foreground">
             {s}
           </button>
         ))}
