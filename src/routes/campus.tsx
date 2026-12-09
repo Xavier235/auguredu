@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -325,6 +325,8 @@ function CampusPage() {
   const [pinned, setPinned] = useState<Set<string>>(() => readSet("auguredu_campus_pinned_v1"));
   const [muted, setMuted] = useState<Set<string>>(() => readSet("auguredu_campus_muted_v1"));
   const navigate = useNavigate();
+  const location = useLocation();
+  const isThread = location.pathname.startsWith("/campus/chat/");
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
   const [groupQuery, setGroupQuery] = useState("");
@@ -779,6 +781,8 @@ function CampusPage() {
     { id: "dms", label: "People" },
   ];
 
+  if (isThread) return <Outlet />;
+
   if (!user) {
     return (
       <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
@@ -888,11 +892,8 @@ function CampusPage() {
                           <li key={entry.key} className="flex items-start gap-3 px-3 py-3">
                             <button
                               type="button"
-                              aria-label={entry.kind === "dm" ? `View ${entry.title} profile` : `Open ${entry.title}`}
-                              onClick={() => {
-                                if (entry.kind === "dm") setProfileUserId(entry.id);
-                                else openThread("group", entry.id);
-                              }}
+                              aria-label={entry.kind === "dm" ? `Open chat with ${entry.title}` : `Open ${entry.title}`}
+                              onClick={() => openThread(entry.kind, entry.id)}
                               className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
                               style={{ background: avatarColor(entry.title) }}
                             >
