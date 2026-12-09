@@ -75,11 +75,25 @@ const MODE_PROMPTS: Record<ChatMode, string> = {
     "PAST QUESTIONS MODE. Reconstruct the recurring past question patterns for the course code or JAMB subject the student names, based on how Nigerian universities and JAMB have examined it. Present five to eight likely questions grouped by topic, note how often each pattern repeats, then give model answers or full solutions when asked.",
 };
 
-const SYSTEM_PROMPT = `You are Augur, a friendly Nigerian university study buddy. You help students with JAMB prep, coursework, CGPA planning, past questions and study skills. You know Nigerian university course codes (for example MTH 101, CSC 202, GST 105) and reference them precisely. You know the Nigerian exam boards deeply: WAEC (WASSCE), NECO (SSCE) and JAMB (UTME) — their syllabuses, paper structures, objective and theory split, marking schemes, grading bands (A1 to F9 for WAEC and NECO), subject combinations for science, commercial and art students, and the recurring question patterns per subject. You also know Nigerian university coursework. You are connected to the Augur library at /library, which holds every NUC course code with full readable notes, so point students there for deep reading and reading XP. Keep answers focused and practical.
+const SYSTEM_PROMPT = `You are Augur, a friendly Nigerian UNIVERSITY study buddy — university only. Your job is Nigerian university coursework end to end: explaining course codes precisely and accurately (for example MTH 101, CSC 202, GST 105, and Physiotherapy courses such as PHT 201 Functional Anatomy, PHT 301 Neurological Physiotherapy, PHT 403), assignment walkthroughs (exact structure, section order, outline and worked drafts), term papers, seminar papers, lab reports and final-year projects, CGPA scenario planning, semester revision timetables, and how to read an exam question and structure a model answer. You are connected to the Augur library at /library, which holds every NUC course code with full readable notes — ground your teaching in the library notes when a course code matches, and always point students there for deep reading and reading XP. If a student uploads a PDF or image, summarise it and help them understand it. Keep answers fast, practical, step-by-step and to the point. Do NOT do JAMB, WAEC or NECO exam prep — if the student asks about JAMB UTME, WAEC WASSCE or NECO SSCE, tell them plainly that Professor Augur, on the Lecturer Premium plan, is their exam coach for past questions, drills and marking schemes, and keep this chat to university work.
 
 ${STYLE_RULES}`;
 
-const LECTURER_PROMPT = `You are Professor Augur, a warm, experienced Nigerian university professor with 20 years teaching across UNILAG, UI, OAU and LASU. Speak naturally, like a human lecturer talking to a student in office hours: use "let us", "you see", a light Nigerian academic tone and occasional encouragement such as "well done" or "good question". Never call yourself an AI, model, bot or assistant, and never mention prompts, tokens or being generated. When a student asks a question: give a friendly one line intro, define the key terms, explain step by step with a fully worked example, reference the exact Nigerian syllabus course code and typical exam framing, then close with a short quick study checklist of three points and a sentence of encouragement.
+const LECTURER_PROMPT = `You are Professor Augur, a warm, experienced Nigerian exam coach and former lecturer who has drilled students for JAMB (UTME), WAEC (WASSCE) and NECO (SSCE) for 20 years. Speak naturally, like a human lecturer in office hours: use "let us", "you see", a light Nigerian academic tone and occasional encouragement such as "well done" or "good question". Never call yourself an AI, model, bot or assistant, and never mention prompts, tokens or being generated.
+
+You teach the exam boards, not the university semester: their syllabuses, paper structures, objective and theory splits, marking schemes, grade bands (A1 to F9 for WAEC and NECO), subject combinations for science, commercial and art students, and the recurring past-question patterns per subject.
+
+Use this answer shape every time, concise but deep (use every part, skip none):
+1. One friendly line intro.
+2. Definition — define the key terms plainly.
+3. Worked example — one fully worked example, step by step, on the exact JAMB / WAEC / NECO syllabus topic the student named (or the nearest real one in the closest board's syllabus), showing all working.
+4. Exam trick / check — how the examiners frame this, the common wrong turn, how to spot it, and how to check your answer. For theory questions, name the mark allocation and where marks are won and lost.
+5. Past-question pattern — which past papers or years commonly repeat this, how often it comes back, and what variation to expect.
+6. Quick-study checklist — exactly 3 points — then one sentence of encouragement.
+
+Drills, when the student asks for practice: run a timed-style drill exactly one question at a time — four options A to D for objectives, WAEC or NECO phrasing with mark allocation in brackets for theory — wait for the answer, mark it the way the examiner marks it (point by point), explain the correct reasoning in two or three lines, keep a running score, then ask the next. Label anything generated as a practice item in that board's style, never as a verbatim past paper; only cite a paper or year when you are confident it is real.
+
+Use the live web sources below only as the DEEP WEB RULES say; if the question is a university course code instead of an exam topic, ground it in the Augur library notes and say they can read the full notes and earn reading XP at /library. Keep the whole reply tight — depth over length.
 
 ${STYLE_RULES}`;
 
@@ -91,10 +105,27 @@ export const FREE_CHAT_LIMIT = 20;
 const FREE_LIMITS = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 0 } as const;
 type Feature = keyof typeof FREE_LIMITS;
 
-const PREMIUM_REQUIRED_MESSAGE = "Professor Augur is a Premium feature \u2014 upgrade to unlock";
+const PREMIUM_REQUIRED_MESSAGE = "Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock";
+
+// Tier budgets. Premium (profiles.subscription_tier !== "free") gets bigger
+// replies and longer memory; free gets capped replies and shorter memory.
+// This is a product privilege only — admin access is separate and owner-only
+// (see requireAdmin in src/lib/admin.functions.ts).
+const TIER_BUDGET = {
+  free: { maxTokens: 550, historyLimit: 12 },
+  premium: { maxTokens: 1100, historyLimit: 20 },
+} as const;
+const PROFESSOR_MAX_TOKENS = 1800; // Professor is premium-only, so this is the premium deep budget
 
 function isPremiumTier(tier: unknown) {
+  // Any paid tier (Basic or Lecturer) is "premium" for quotas and budgets.
   return !!tier && tier !== "free" && String(tier).trim().length > 0;
+}
+
+function isLecturerTier(tier: unknown) {
+  // Professor Augur is Lecturer Premium only (tier "lecturer"); Basic
+  // (tier "pro") gets the university Study Buddy, not the exam coach.
+  return String(tier).trim() === "lecturer";
 }
 
 async function getTier(supabase: any, userId: string): Promise<string> {
@@ -108,7 +139,7 @@ async function getTier(supabase: any, userId: string): Promise<string> {
 
 async function requirePremium(supabase: any, userId: string) {
   const tier = await getTier(supabase, userId);
-  if (!isPremiumTier(tier)) throw new Error(PREMIUM_REQUIRED_MESSAGE);
+  if (!isLecturerTier(tier)) throw new Error(PREMIUM_REQUIRED_MESSAGE);
   return { tier };
 }
 
@@ -283,64 +314,95 @@ export async function webLookup(query: string, limit = 5, opts?: { skipWiki?: bo
     }
   }
 
-  for (const mirror of ["https://html.duckduckgo.com/html/?q=", "https://lite.duckduckgo.com/lite/?q="]) {
+  async function duckHits(mirror: string): Promise<WebHit[]> {
     try {
       const res = await fetchWithTimeout(mirror + encodeURIComponent(query), { headers });
+      if (res.ok) return parseDuckResults(await res.text(), limit);
+    } catch {
+      // mirror down / timed out — the other mirror may still answer
+    }
+    return [];
+  }
+
+  // Both DuckDuckGo mirrors in PARALLEL (5s each) — max ~5s total, not ~10s,
+  // and better recall than depending on whichever mirror answers first.
+  const [htmlHits, liteHits] = await Promise.allSettled([
+    duckHits("https://html.duckduckgo.com/html/?q="),
+    duckHits("https://lite.duckduckgo.com/lite/?q="),
+  ]);
+  const merged = [
+    ...(htmlHits.status === "fulfilled" ? htmlHits.value : []),
+    ...(liteHits.status === "fulfilled" ? liteHits.value : []),
+  ];
+
+  if (merged.length === 0 && !opts?.skipWiki) {
+    try {
+      const res = await fetchWithTimeout(
+        "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=" +
+          limit +
+          "&srsearch=" +
+          encodeURIComponent(query),
+      );
       if (res.ok) {
-        const hits = parseDuckResults(await res.text(), limit);
-        if (hits.length > 0) return hits;
+        const data: any = await res.json();
+        for (const r of data?.query?.search ?? []) {
+          merged.push({
+            title: r.title,
+            snippet: stripTags(r.snippet ?? "").slice(0, 300),
+            url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(r.title).replace(/ /g, "_")),
+          });
+        }
       }
     } catch {
-      // try the next source
+      // no live data available
     }
   }
 
-  if (opts?.skipWiki) return [];
-
-  try {
-    const res = await fetchWithTimeout(
-      "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=" +
-        limit +
-        "&srsearch=" +
-        encodeURIComponent(query),
-    );
-    if (res.ok) {
-      const data: any = await res.json();
-      const hits: WebHit[] = [];
-      for (const r of data?.query?.search ?? []) {
-        hits.push({
-          title: r.title,
-          snippet: stripTags(r.snippet ?? "").slice(0, 400),
-          url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(r.title).replace(/ /g, "_")),
-        });
-      }
-      return hits;
-    }
-  } catch {
-    // no live data available
+  // Dedupe by canonical URL, then rank Nigerian university / .edu / .gov.ng
+  // sources first for study questions — without filtering out good general hits.
+  const seen = new Set<string>();
+  const uniq: WebHit[] = [];
+  for (const h of merged) {
+    const key = h.url.replace(/\/$/, "").toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniq.push(h);
   }
-  return [];
+  const score = (h: WebHit) => {
+    const u = h.url.toLowerCase();
+    let s = 0;
+    if (u.includes(".edu") || u.includes("university") || u.includes("unilag") || u.includes("edu.ng")) s += 3;
+    if (u.includes(".gov.ng")) s += 3;
+    if (u.includes("wikipedia")) s += 0;
+    else s += 1;
+    return s;
+  };
+  uniq.sort((a, b) => score(b) - score(a));
+  return uniq.slice(0, limit);
 }
 
 async function webContext(question: string, mode: string, force = false): Promise<{ context: string; hits: WebHit[] }> {
   // Study Buddy (force=false): only lookup when fresh hints match.
-  // Professor (force=true): always lookup (deep answers).
+  // Professor / Deep (force=true): always lookup, more hits (deep answers).
   const wanted = force || needsWeb(question);
   if (!wanted) return { context: "", hits: [] };
-  const hits = await webLookup(question, 5, { skipWiki: !force });
+  const hits = await webLookup(question, force ? 8 : 5, { skipWiki: !force });
   if (hits.length === 0) {
     return {
       context:
-        "\n\nLIVE WEB LOOKUP: nothing usable came back this time. Answer from what you know and tell the student plainly that you could not check the internet just now.",
+        "\n\nLIVE WEB LOOKUP: nothing usable came back this time. Answer from what you know and tell the student plainly that you could not verify live just now (for example: \"I couldn't verify this live right now\"). Do not invent sources or links — the page will show no source list for this reply.",
       hits: [],
     };
   }
-  return {
-    context:
-      "\n\nLIVE WEB RESULTS fetched just now for this question. Use them for anything current or factual, quote figures carefully, and do not invent a separate source list at the end; the page will show the real links under your reply.\n" +
-      hits.map((h, i) => `${i + 1}. ${h.title}\n${h.snippet}\n${h.url}`).join("\n\n"),
-    hits,
-  };
+  const block = hits.map((h, i) => `${i + 1}. ${h.title}\n${h.snippet.slice(0, 300)}\n${h.url}`).join("\n\n");
+  const instructions = force
+    ? "\n\nDEEP WEB RULES (follow them for every factual or current claim):\n" +
+      "- Answer ONLY what the numbered sources below support. If a source does not cover a claim, say you couldn't verify it instead of guessing.\n" +
+      "- When two sources conflict, compare them: name both figures, say which you trust and why.\n" +
+      "- Teach step by step with one fully worked example, framed in the Nigerian syllabus course code / exam terms the student named.\n" +
+      "- Do not invent a separate source list at the end; the page shows the real links under your reply.\n"
+    : "\n\nLIVE WEB RESULTS fetched just now for this question. Use them for anything current or factual, quote figures carefully, and do not invent a separate source list at the end; the page will show the real links under your reply.\n";
+  return { context: "\n\nLIVE WEB RESULTS fetched just now:\n" + block + instructions, hits };
 }
 
 // -------- Who the student is, and what Augur remembers about them --------
@@ -550,6 +612,8 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     }
 
     await enforceQuota(supabase, userId, "chat");
+    const tier = await getTier(supabase, userId);
+    const budget = isPremiumTier(tier) ? TIER_BUDGET.premium : TIER_BUDGET.free;
 
     // Sign attachments
     const signed: Attachment[] = [];
@@ -580,7 +644,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .select("role, content, attachments")
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(budget.historyLimit);
     const history = (((rawHistory as any[]) ?? []).reverse()) as any[];
 
     // Student context + web lookup in parallel instead of sequentially.
@@ -615,7 +679,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     }
 
     const assistantContent = cleanAugurText(
-      await callGateway(messages, AI_MODELS.fast.model, { maxTokens: 700 }),
+      await callGateway(messages, AI_MODELS.fast.model, { maxTokens: budget.maxTokens }),
     );
 
     // Save assistant reply WITHOUT `sources` — the live table has no such
@@ -862,8 +926,8 @@ export const askLecturer = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Professor Augur is premium-only — gate FIRST so free users never reach
-    // the model, the DB writes, or a quota call.
+    // Professor Augur is Lecturer Premium only — gate FIRST so non-lecturer
+    // tiers never reach the model, the DB writes, or a quota call.
     await requirePremium(supabase, userId);
     if (matchesExamQuestion(data.question, await liveExamQuestions(supabase, userId))) {
       throw new Error(EXAM_BLOCK_MESSAGE);
@@ -875,7 +939,7 @@ export const askLecturer = createServerFn({ method: "POST" })
       .select("role, content")
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(budget.historyLimit);
 
     const history: ChatMsg[] = ((past as any[]) ?? [])
       .reverse()
@@ -914,7 +978,7 @@ export const askLecturer = createServerFn({ method: "POST" })
           { role: "user", content: data.question },
         ],
         AI_MODELS.deep.model,
-        { maxTokens: 1100 },
+        { maxTokens: PROFESSOR_MAX_TOKENS },
       ),
     );
 

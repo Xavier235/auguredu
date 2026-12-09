@@ -78,8 +78,8 @@ type Message = {
 };
 
 const ROOMS = [
-  { id: "study-buddy", label: "Study Buddy", desc: "Fast help for everyday questions", icon: Sparkles },
-  { id: "professor", label: "Professor Augur", desc: "Deep syllabus answers", icon: GraduationCap },
+  { id: "study-buddy", label: "Study Buddy", desc: "University coursework, assignments and CGPA", icon: Sparkles },
+  { id: "professor", label: "Professor Augur", desc: "JAMB \u00b7 WAEC \u00b7 NECO exam coach", icon: GraduationCap },
 ];
 
 // Legacy rooms saved before the two-persona update fall back to Study Buddy.
@@ -118,6 +118,8 @@ function ChatPage() {
   const [banner, setBanner] = useState<string | null>(null);
 
   const isPremium = !!tier && tier !== "free";
+  // Professor Augur requires the Lecturer tier specifically, not just any paid plan.
+  const isLecturer = tier === "lecturer";
   const chatUsed = usage?.used ?? 0;
   const chatLimit = usage?.limit ?? FREE_CHAT_LIMIT;
   const chatLeft = Math.max(0, chatLimit - chatUsed);
@@ -195,9 +197,9 @@ function ChatPage() {
   }, [messages, sending]);
 
   async function newThread(room = "study-buddy") {
-    if (room === "professor" && !isPremium) {
-      setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
-      toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+    if (room === "professor" && !isLecturer) {
+      setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
+      toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
       navigate({ to: "/pricing" });
       return;
     }
@@ -212,9 +214,9 @@ function ChatPage() {
   }
 
   function openProfessor() {
-    if (!isPremium) {
-      setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
-      toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+    if (!isLecturer) {
+      setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
+      toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
       navigate({ to: "/pricing" });
       return;
     }
@@ -243,8 +245,9 @@ function ChatPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !user) return;
-    if (file.size > 20 * 1024 * 1024) {
-      toast.error("File too large (max 20MB)");
+    const uploadCapMb = isPremium ? 20 : 5;
+    if (file.size > uploadCapMb * 1024 * 1024) {
+      toast.error(`File too large (max ${uploadCapMb}MB${isPremium ? "" : " on Free — upgrade for 20MB"})`);
       return;
     }
     setUploading(true);
@@ -268,9 +271,9 @@ function ChatPage() {
     if (!threadId) {
       // No active thread: start the persona the user is in. Study Buddy is
       // always allowed; Professor needs premium (also gated on the server).
-      if (isProfessor && !isPremium) {
-        setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
-        toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+      if (isProfessor && !isLecturer) {
+        setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
+        toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
         navigate({ to: "/pricing" });
         return;
       }
@@ -472,7 +475,7 @@ function ChatPage() {
               >
                 <GraduationCap className="h-3.5 w-3.5 shrink-0" />
                 Professor
-                {!isPremium ? (
+                {!isLecturer ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
                     <Lock className="h-3 w-3" /> Premium
                   </span>
@@ -519,7 +522,7 @@ function ChatPage() {
                 </div>
                 <div className="grid gap-1.5">
                   {ROOMS.map((r) => {
-                    const locked = r.id === "professor" && !isPremium;
+                    const locked = r.id === "professor" && !isLecturer;
                     return (
                       <button
                         key={r.id}
@@ -631,7 +634,7 @@ function ChatPage() {
                 </div>
               )}
               {isProfessor ? (
-                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · mention a course code like CSC 201</p>
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur \u00b7 JAMB \u00b7 WAEC \u00b7 NECO exam coach</p>
               ) : (
                 <div className="mb-2 flex items-center justify-center gap-2">
                   <ReplyStylePicker value={replyStyle} onChange={setReplyStyle} />
@@ -729,8 +732,8 @@ function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: st
   const room = ROOMS.find((r) => r.id === persona) ?? ROOMS[0];
   const suggestions =
     persona === "professor"
-      ? ["Explain MTH 201 using my syllabus, with a worked example", "What does CSC 201 usually cover? Walk me through it", "How does JAMB mark theory questions? Show the steps"]
-      : ["Explain CGPA calculation with an example", "What's MTH 101 usually about?", "Plan a 2-week revision for JAMB Physics"];
+      ? ["JAMB Physics: motion past-question pattern, with a worked example", "WAEC Economics: how theory marks are allocated, step by step", "Run a NECO objective drill on Biology, one question at a time"]
+      : ["Explain CGPA calculation with an example", "What's MTH 101 usually about?", "Plan a 2-week revision for my semester courses"];
 
   return (
     <div className="glass hud-corner mx-auto max-w-md rounded-3xl px-6 py-10 text-center">
