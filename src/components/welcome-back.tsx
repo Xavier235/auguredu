@@ -41,21 +41,21 @@ export function WelcomeBack() {
 
   return (
     <section aria-label="Welcome back" className="mx-auto max-w-7xl px-6 pt-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-lg font-bold text-foreground">{greeting}, <span className="text-primary">{displayName}</span></p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+      <div className="rounded-2xl border border-border bg-card px-4 py-3">
+        <p className="font-display text-lg font-bold leading-tight text-foreground whitespace-normal break-words">{greeting}, <span className="text-primary">{displayName}</span></p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" /> {dateStr}</span>
             <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" /> {timeStr} · Lagos</span>
           </p>
-        </div>
-        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${isPremium ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300" : "border-border bg-muted text-muted-foreground"}`}>
-          <Crown className="h-3.5 w-3.5" /> {isPremium ? tierLabel(tier) : "Free"}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <Link to="/predictor" title="Run prediction" aria-label="Run prediction" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-primary hover:bg-accent"><TrendingUp className="h-4 w-4" /></Link>
-          <Link to="/profile" title="View history" aria-label="View history" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><History className="h-4 w-4" /></Link>
-          <Link to="/pricing" title="Pricing" aria-label="Pricing" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><GraduationCap className="h-4 w-4" /></Link>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${isPremium ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300" : "border-border bg-muted text-muted-foreground"}`}>
+            <Crown className="h-3.5 w-3.5" /> {isPremium ? tierLabel(tier) : "Free"}
+          </span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <Link to="/predictor" title="Run prediction" aria-label="Run prediction" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-primary hover:bg-accent"><TrendingUp className="h-4 w-4" /></Link>
+            <Link to="/profile" title="View history" aria-label="View history" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><History className="h-4 w-4" /></Link>
+            <Link to="/pricing" title="Pricing" aria-label="Pricing" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><GraduationCap className="h-4 w-4" /></Link>
+          </div>
         </div>
       </div>
     </section>
