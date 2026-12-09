@@ -128,7 +128,7 @@ function PricingPage() {
               <input
                 value={referral}
                 onChange={(e) => setReferral(e.target.value)}
-                placeholder="e.g. FOUNTAIN TEENS"
+                placeholder="Enter code"
                 className="h-10 flex-1 rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-ring"
               />
               <button className="h-10 rounded-xl bg-secondary px-4 text-sm font-medium transition-all hover:bg-secondary/80 active:scale-95">

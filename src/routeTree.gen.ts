@@ -23,6 +23,7 @@ import { Route as HomePreviewRouteImport } from './routes/home-preview'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as PredictorRouteImport } from './routes/predictor'
+import { Route as PremiumToolsRouteImport } from './routes/premium-tools'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -115,6 +116,11 @@ const InsightsRoute = InsightsRouteImport.update({
 const PredictorRoute = PredictorRouteImport.update({
   id: '/predictor',
   path: '/predictor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PremiumToolsRoute = PremiumToolsRouteImport.update({
+  id: '/premium-tools',
+  path: '/premium-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PricingRoute = PricingRouteImport.update({
@@ -248,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
+  '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
+  '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
   '/predictor': typeof PredictorRoute
+  '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
@@ -368,6 +377,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/insights'
     | '/predictor'
+    | '/premium-tools'
     | '/pricing'
     | '/privacy'
     | '/profile'
@@ -407,6 +417,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/insights'
     | '/predictor'
+    | '/premium-tools'
     | '/pricing'
     | '/privacy'
     | '/profile'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/how-it-works'
     | '/insights'
     | '/predictor'
+    | '/premium-tools'
     | '/pricing'
     | '/privacy'
     | '/profile'
@@ -486,6 +498,7 @@ export interface RootRouteChildren {
   HowItWorksRoute: typeof HowItWorksRoute
   InsightsRoute: typeof InsightsRoute
   PredictorRoute: typeof PredictorRoute
+  PremiumToolsRoute: typeof PremiumToolsRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
@@ -606,6 +619,13 @@ declare module '@tanstack/react-router' {
       path: '/predictor'
       fullPath: '/predictor'
       preLoaderRoute: typeof PredictorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/premium-tools': {
+      id: '/premium-tools'
+      path: '/premium-tools'
+      fullPath: '/premium-tools'
+      preLoaderRoute: typeof PremiumToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pricing': {
@@ -818,6 +838,7 @@ const rootRouteChildren: RootRouteChildren = {
   HowItWorksRoute: HowItWorksRoute,
   InsightsRoute: InsightsRoute,
   PredictorRoute: PredictorRoute,
+  PremiumToolsRoute: PremiumToolsRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
