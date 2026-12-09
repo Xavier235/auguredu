@@ -208,7 +208,7 @@ export function ChatBubble({
       ) : (
         !mine && <span className="w-6 shrink-0" />
       )}
-      <div className="flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%]">
+      <div className="flex min-w-0 max-w-[85%] flex-col sm:max-w-[72%] min-w-0">
         <div
           className={`px-3.5 py-2 text-sm leading-relaxed ${radius} ${
             mine

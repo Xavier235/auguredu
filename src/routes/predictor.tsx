@@ -197,7 +197,7 @@ function PredictorPage() {
     <div className="relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
       <SiteHeader />
 
-      <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20">
         <PageHero
           eyebrow="Nigerian universities — JAMB course predictor"
           title={<>What can I study at <span className="text-gradient">{uni.shortName}</span>?</>}
@@ -298,7 +298,7 @@ function PredictorPage() {
             <label className="text-sm font-medium text-muted-foreground">
               SSCE / JAMB subject combination
             </label>
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
               {SUBJECT_COMBOS.map((t) => (
                 <button
                   key={t.id}
@@ -381,7 +381,7 @@ function PredictorPage() {
             </button>
             <button
               onClick={reset}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 sm:px-6 py-3.5 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
@@ -479,14 +479,14 @@ function ResultPanel({
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={onDownload}
-            className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-6 py-3 text-sm font-medium text-foreground transition-all hover:bg-primary/20 hover:glow-primary"
+            className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 sm:px-6 py-3 text-sm font-medium text-foreground transition-all hover:bg-primary/20 hover:glow-primary"
           >
             <Download className="h-4 w-4" />
             Download PDF report
           </button>
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
+            className="inline-flex items-center gap-2 rounded-full border border-border px-4 sm:px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
           >
             Print / save as PDF
           </button>
@@ -499,7 +499,7 @@ function ResultPanel({
                 else { await navigator.clipboard.writeText(`${text} — ${url}`); alert("Prediction copied to clipboard."); }
               } catch { /* dismissed */ }
             }}
-            className="inline-flex items-center gap-2 rounded-full border border-border px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
+            className="inline-flex items-center gap-2 rounded-full border border-border px-4 sm:px-6 py-3 text-sm font-medium text-foreground hover:bg-white/5"
           >
             Share result
           </button>
@@ -507,7 +507,7 @@ function ResultPanel({
             <button
               onClick={onSave}
               disabled={saveState === "saving" || saveState === "saved"}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-all hover:glow-primary disabled:opacity-70"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-medium text-primary-foreground transition-all hover:glow-primary disabled:opacity-70"
             >
               {saveState === "saved" ? (
                 <>
@@ -530,7 +530,7 @@ function ResultPanel({
           ) : (
             <Link
               to="/auth"
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-all hover:glow-primary"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-medium text-primary-foreground transition-all hover:glow-primary"
             >
               <Save className="h-4 w-4" />
               Sign in to save

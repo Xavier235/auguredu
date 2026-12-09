@@ -72,7 +72,7 @@ function SettingsPage() {
   return (
     <div className="bg-grid min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 pt-12 pb-20">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6 pt-12 pb-20">
         <Link
           to="/profile"
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

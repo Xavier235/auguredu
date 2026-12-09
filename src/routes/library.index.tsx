@@ -37,7 +37,7 @@ function LibraryRedirect() {
         <p className="mt-2 text-sm text-muted-foreground">
           Library and Course Notes are now one page — taking you there.
         </p>
-        <Link to="/courses" className="mt-6 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground">
+        <Link to="/courses" className="mt-6 rounded-full bg-primary px-4 sm:px-6 py-2.5 text-sm font-semibold text-primary-foreground">
           Go to Course Notes
         </Link>
       </main>

@@ -795,7 +795,7 @@ function CampusPage() {
             <p className="mt-3 text-sm text-white/60">
               Sign in to text discoverable students, join study groups and keep planning where to read.
             </p>
-            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#00A884] px-6 py-3 text-sm font-bold text-[#06251F]">
+            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#00A884] px-4 sm:px-6 py-3 text-sm font-bold text-[#06251F]">
               <LogIn className="h-4 w-4" /> Sign in
             </Link>
           </div>
@@ -1183,7 +1183,7 @@ function CampusPage() {
                     </Link>
                   )}
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[{ label: "Matches", value: matches.length }, { label: "Groups joined", value: joinedGroups.length }, { label: "Open seats", value: openSeats }].map((s) => (
                     <div key={s.label} className="rounded-2xl border border-white/10 bg-[#0B141A] px-3 py-3 text-center">
                       <div className="font-display text-xl font-bold text-[#00A884]">{s.value}</div>

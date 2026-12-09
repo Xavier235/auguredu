@@ -115,7 +115,7 @@ export function NotificationCenter() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background/50 transition-colors hover:bg-accent/20"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/50 transition-colors hover:bg-accent/20"
       >
         <Bell className="h-4 w-4" />
         {unread > 0 && (

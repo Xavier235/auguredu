@@ -98,7 +98,7 @@ export function SpaceHero() {
         />
       </div>
 
-      <div className="relative z-[3] mx-auto flex min-h-[calc(100svh_-_76px)] w-full max-w-5xl flex-col items-center justify-center px-6 pb-28 pt-24 text-center md:pt-28">
+      <div className="relative z-[3] mx-auto flex min-h-[calc(100svh_-_76px)] w-full max-w-5xl flex-col items-center justify-center px-4 sm:px-6 pb-28 pt-24 text-center md:pt-28">
         <div className={`ent-mask ${entered ? "is-in" : ""}`}>
           <span className="ent-line space-eyebrow">PREDICT · ELEVATE</span>
         </div>

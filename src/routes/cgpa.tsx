@@ -139,7 +139,7 @@ function CgpaPage() {
     <div className="bg-grid min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto max-w-7xl px-6 pb-20 pt-12">
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 pb-20 pt-12">
         <PageHero
           align="left"
           eyebrow="For students already in university"
@@ -392,8 +392,8 @@ function CgpaPage() {
             )}
 
             {/* Header row */}
-            <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
-              <div className="col-span-3">Course</div>
+            <div className="grid grid-cols-4 sm:grid-cols-12 gap-2 px-2 text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+              <div className="col-span-4 sm:col-span-3">Course</div>
               <div className="col-span-2 text-center">Units</div>
               <div className="col-span-2 text-center">CA / 30</div>
               <div className="col-span-2 text-center">Exam / 70</div>
@@ -408,12 +408,12 @@ function CgpaPage() {
                 return (
                   <div
                     key={i}
-                    className="grid grid-cols-12 items-center gap-2 rounded-xl border border-border/60 bg-surface/40 p-2"
+                    className="grid grid-cols-4 sm:grid-cols-12 items-center gap-2 rounded-xl border border-border/60 bg-surface/40 p-2"
                   >
                     <input
                       value={c.code}
                       onChange={(e) => updateCourse(i, { code: e.target.value })}
-                      className="col-span-3 rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-surface"
+                      className="col-span-4 sm:col-span-3 rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-surface"
                     />
                     <input
                       type="number"

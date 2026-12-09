@@ -55,7 +55,7 @@ function HomeworkBand() {
         </div>
         <Link
           to="/study-plan"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-amber-500 px-6 py-3 text-sm font-bold text-white hover:bg-amber-600"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-amber-500 px-4 sm:px-6 py-3 text-sm font-bold text-white hover:bg-amber-600"
         >
           Open homework board
           <ArrowRight className="h-4 w-4" />
@@ -335,7 +335,7 @@ function GuestHome() {
             </div>
             <Link
               to="/auth"
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
             >
               Sign up & set up profile <ArrowRight className="h-4 w-4" />
             </Link>
@@ -643,7 +643,7 @@ function DashboardHome() {
 
       {/* Stats strip — signed-in accessible */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-20">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-3xl border border-border bg-card px-6 py-4 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-3xl border border-border bg-card px-4 sm:px-6 py-4 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <GraduationCap className="h-4 w-4 text-primary" /> 94% accuracy
           </span>

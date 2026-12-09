@@ -53,7 +53,7 @@ function QuizPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
           <div className="mb-4 inline-flex flex-wrap justify-center items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground"><Brain className="h-3 w-3 text-primary" /> Free practice · no sign-in needed</div>
           <div className={`mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${online ? "border border-border bg-card text-muted-foreground" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}>

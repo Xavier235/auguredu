@@ -4,7 +4,7 @@ export function SiteFooter() {
   return (
     <footer className="relative mt-32 overflow-hidden border-t border-border bg-background/60 backdrop-blur">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_80%_at_50%_0%,rgba(34,211,238,0.12),transparent_70%)]" />
-      <div className="relative mx-auto max-w-7xl px-6 py-10 text-sm text-white/50">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-10 text-sm text-white/50">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-center gap-3">
             <span className="logo-brand text-[15px]">augur<i>edu</i></span>

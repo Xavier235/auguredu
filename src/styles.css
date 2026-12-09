@@ -573,3 +573,25 @@ a, button { touch-action: manipulation; }
 @keyframes floaty{ 0%,100%{translate:0 0} 50%{translate:0 -12px} }
 @media (prefers-reduced-motion:reduce){ .fc-adm,.fc-cgpa{animation:none} }
 @media (max-width:579px), (max-height:620px){ .float-card{display:none} }
+
+
+/* ===== Full-device responsive pass (320-1440+) ===== */
+#root { width: 100%; max-width: 100%; overflow-x: hidden; }
+img, video, iframe, canvas, picture { max-width: 100%; }
+img, video { height: auto; }
+svg { flex-shrink: 0; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+h1, h2, h3, h4, h5, h6 { overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+pre, code { max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+table { max-width: 100%; }
+td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
+@media (max-width: 640px) {
+  table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+.wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+.h-clamp { font-size: clamp(1.15rem, 4.5vw, 1.75rem); line-height: 1.15; overflow-wrap: anywhere; word-break: break-word; }
+.h-clamp-hero { font-size: clamp(1.9rem, 7.5vw, 3.6rem); line-height: 1.05; overflow-wrap: anywhere; word-break: break-word; text-wrap: balance; }
+.tap-44 { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+@media (pointer: coarse) {
+  button, a, [role="button"] { min-height: 44px; }
+}

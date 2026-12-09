@@ -55,7 +55,7 @@ function WeaknessPage() {
           </div>
         ) : (
           <div className="mt-8 space-y-5">
-            <div className="glass grid grid-cols-3 gap-3 rounded-3xl p-6 text-center">
+            <div className="glass grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-3xl p-6 text-center">
               <div><div className="text-2xl font-bold">{r.attempts}</div><div className="text-xs text-muted-foreground">Tests</div></div>
               <div><div className="text-2xl font-bold">{r.answered}</div><div className="text-xs text-muted-foreground">Questions</div></div>
               <div><div className="text-2xl font-bold">{r.pct}%</div><div className="text-xs text-muted-foreground">Accuracy</div></div>

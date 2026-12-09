@@ -332,7 +332,7 @@ function ExamPage() {
             <button
               onClick={start}
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               {loading ? "Building your test" : "Start test"}
@@ -460,7 +460,7 @@ function ExamPage() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">Answered</p>
-              <div className="mt-4 grid grid-cols-5 gap-2">
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-2 sm:grid-cols-5 gap-2">
                 {questions.map((_, i) => (
                   <button
                     key={i}

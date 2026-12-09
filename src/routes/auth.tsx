@@ -108,7 +108,7 @@ function AuthPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background bg-radial-aurora flex items-center justify-center px-6 py-20">
+    <main className="min-h-screen bg-background bg-radial-aurora flex items-center justify-center px-4 sm:px-6 py-20">
       <div className="w-full max-w-md">
         <Link to="/" className="mb-8 flex items-center justify-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent glow-primary">

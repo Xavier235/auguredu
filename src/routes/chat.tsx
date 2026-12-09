@@ -443,7 +443,7 @@ function ChatPage() {
             <p className="mt-4 text-muted-foreground">Free, private, and made for Nigerian students.</p>
             <Link
               to="/auth"
-              className="mt-6 inline-flex rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              className="mt-6 inline-flex rounded-full bg-primary px-4 sm:px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Sign in
             </Link>
@@ -537,7 +537,7 @@ function ChatPage() {
             </div>
             <button
               onClick={exportPdf}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border hover:bg-accent/10" aria-label="Export PDF"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border hover:bg-accent/10" aria-label="Export PDF"
             >
               <FileDown className="h-4 w-4" />
             </button>
@@ -563,7 +563,7 @@ function ChatPage() {
           >
             <div className="flex items-center justify-between lg:hidden">
               <div className="text-sm font-semibold">Your chats</div>
-              <button onClick={() => setSidebarOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted">
+              <button onClick={() => setSidebarOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-muted">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -853,7 +853,7 @@ function ChatPage() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
                   aria-label="Attach"
                 >
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
@@ -862,7 +862,7 @@ function ChatPage() {
                   type="button"
                   onClick={() => cameraRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
                   aria-label="Snap a photo of a problem to solve"
                   title="Snap to solve — photo of a problem or whiteboard"
                 >
@@ -889,7 +889,7 @@ function ChatPage() {
                 <button
                   type="submit"
                   disabled={sending || (!input.trim() && !pendingAttachment)}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   aria-label="Send"
                 >
                   <Send className="h-4 w-4" />
@@ -914,7 +914,7 @@ function EmptyHint({ activeRoom, onPick, onOpenPanel }: { activeRoom: string; on
 
   const isProfessorPersona = persona === "professor";
   return (
-    <div className="bg-card border border-border text-card-foreground mx-auto max-w-md rounded-3xl px-6 py-10 text-center shadow-sm">
+    <div className="bg-card border border-border text-card-foreground mx-auto max-w-md rounded-3xl px-4 sm:px-6 py-10 text-center shadow-sm">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{room.label}</p>
       <div className={`mx-auto mb-4 mt-4 grid h-14 w-14 place-items-center rounded-2xl ${isProfessorPersona ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-primary/12 text-primary"}`}>
         <room.icon className="h-7 w-7" />

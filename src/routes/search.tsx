@@ -302,7 +302,7 @@ function SearchPage() {
   return (
     <div className="bg-grid min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-6 py-16">
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 py-16">
         <PageHero
           align="left"
           eyebrow="Explore Augur"

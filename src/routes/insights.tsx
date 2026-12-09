@@ -52,7 +52,7 @@ function InsightsPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-16 pb-20">
         <h1 className="font-display text-4xl font-semibold">My <span className="text-gradient">insights</span></h1>
         <p className="mt-3 text-muted-foreground">{user ? `${user.email} · analytics across your saved predictions` : "Sign in to sync analytics — showing device history meanwhile."}</p>
         {loading ? <div className="glass mt-10 animate-pulse rounded-3xl p-10 text-center text-muted-foreground">Loading…</div> : count === 0 ? (
@@ -60,7 +60,7 @@ function InsightsPage() {
             <GraduationCap className="mx-auto h-8 w-8 text-primary" />
             <h2 className="mt-3 font-display text-2xl font-semibold">No predictions yet</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Run a prediction and your stats will appear here.</p>
-            <Link to="/predictor" className="btn-futur mt-6 inline-flex rounded-full px-6 py-3 text-sm font-semibold text-white">Run predictor</Link>
+            <Link to="/predictor" className="btn-futur mt-6 inline-flex rounded-full px-4 sm:px-6 py-3 text-sm font-semibold text-white">Run predictor</Link>
           </div>
         ) : (
           <>

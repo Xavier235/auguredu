@@ -87,7 +87,7 @@ function ReaderPage() {
         <SiteHeader />
         <main className="mx-auto max-w-2xl px-4 py-16 text-center">
           <h1 className="font-display text-2xl font-semibold">Sign in to read & earn XP</h1>
-          <Link to="/auth" className="mt-6 inline-flex rounded-full bg-primary px-6 py-2.5 text-sm text-primary-foreground">
+          <Link to="/auth" className="mt-6 inline-flex rounded-full bg-primary px-4 sm:px-6 py-2.5 text-sm text-primary-foreground">
             Sign in
           </Link>
         </main>

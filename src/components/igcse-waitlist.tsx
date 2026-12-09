@@ -21,7 +21,7 @@ export function IgcseWaitlist() {
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-6 pb-16">
+    <section className="mx-auto max-w-4xl px-4 sm:px-6 pb-16">
       <div
         role="button"
         tabIndex={0}

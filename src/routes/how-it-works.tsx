@@ -24,7 +24,7 @@ function HowPage() {
     <div className="bg-grid min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto max-w-4xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-16 pb-20">
         <PageHero
           eyebrow="The method"
           title={<>Honest math. <br /><span className="text-gradient">No black box.</span></>}

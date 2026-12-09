@@ -165,7 +165,7 @@ export function SiteHeader() {
           onClick={toggle}
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="h-9 w-9 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur hover:border-cyan-300/30 hover:text-cyan-200"
+          className="h-11 w-11 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur hover:border-cyan-300/30 hover:text-cyan-200"
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -216,7 +216,7 @@ export function SiteHeader() {
               </Button>
             </div>
           ) : (
-            <Link to="/auth" className="pill-glossy pill-glossy-sm px-6 py-2 text-sm font-semibold">
+            <Link to="/auth" className="pill-glossy pill-glossy-sm px-4 sm:px-6 py-2 text-sm font-semibold">
               Sign in
             </Link>
           )}
@@ -228,7 +228,7 @@ export function SiteHeader() {
           variant="outline"
           size="icon"
           onClick={() => setOpen((v) => !v)}
-          className="h-9 w-9 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur xl:hidden"
+          className="h-11 w-11 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur xl:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
         >

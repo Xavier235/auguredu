@@ -342,7 +342,7 @@ function UpgradePage() {
             <button
               type="submit"
               disabled={uploading || !file || !senderName.trim()}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
             >
               {uploading ? "Submitting…" : "Submit for review"}
               {!uploading && <ArrowRight className="h-4 w-4" />}

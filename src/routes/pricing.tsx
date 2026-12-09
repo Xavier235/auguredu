@@ -184,7 +184,7 @@ function PricingPage() {
               </p>
             </div>
 
-            <div className="mt-6 grid grid-cols-3 gap-2 text-center text-[11px] text-muted-foreground">
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-[11px] text-muted-foreground">
               <div className="rounded-xl bg-secondary/60 px-2 py-3">Card</div>
               <div className="rounded-xl bg-secondary/60 px-2 py-3">Bank Transfer</div>
               <div className="rounded-xl bg-secondary/60 px-2 py-3">USSD</div>

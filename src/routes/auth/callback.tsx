@@ -55,7 +55,7 @@ function AuthCallbackPage() {
   }, [navigate]);
 
   return (
-    <main className="min-h-screen bg-background bg-radial-aurora flex items-center justify-center px-6 py-20">
+    <main className="min-h-screen bg-background bg-radial-aurora flex items-center justify-center px-4 sm:px-6 py-20">
       <div className="w-full max-w-md text-center">
         <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent glow-primary">
           <Sparkles className="h-5 w-5 text-primary-foreground" />

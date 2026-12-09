@@ -15,7 +15,7 @@ function Page() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6 pt-16 pb-20">
         <h1 className="font-display text-4xl font-semibold">Terms of use</h1>
         <div className="glass mt-8 rounded-3xl p-8 space-y-4 text-sm leading-relaxed text-muted-foreground">
 

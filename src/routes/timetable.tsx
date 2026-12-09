@@ -45,7 +45,7 @@ function TimetablePage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3 w-3 text-primary" /> Weekly planner · saved on your device</div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Study <span className="text-gradient">timetable</span></h1>
@@ -86,8 +86,8 @@ function TimetablePage() {
         <div className="glass mt-8 rounded-3xl p-6 text-center">
           <p className="text-sm text-muted-foreground">Study smarter: run the Predictor to see your target, then drill weak topics in the Quiz.</p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <Link to="/quiz" className="btn-futur rounded-full px-6 py-2.5 text-sm font-semibold text-white">Open quiz bank</Link>
-            <Link to="/courses" className="rounded-full border border-border px-6 py-2.5 text-sm">Find course notes</Link>
+            <Link to="/quiz" className="btn-futur rounded-full px-4 sm:px-6 py-2.5 text-sm font-semibold text-white">Open quiz bank</Link>
+            <Link to="/courses" className="rounded-full border border-border px-4 sm:px-6 py-2.5 text-sm">Find course notes</Link>
           </div>
         </div>
       </main>

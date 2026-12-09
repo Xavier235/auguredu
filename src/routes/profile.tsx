@@ -281,7 +281,7 @@ function ProfilePage() {
     <div className="bg-grid min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto max-w-6xl px-6 pt-12 pb-20">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-12 pb-20">
         <div className="mb-8"><TrackSetup /></div>
         {/* Profile header card */}
         <div className="glass relative overflow-hidden rounded-3xl p-6 md:p-8">
@@ -665,7 +665,7 @@ function ProfilePage() {
                     </button>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-3 gap-3">
+                  <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Stat label="JAMB" value={`${it.jamb_score}`} />
                     <Stat label="Aggregate" value={`${Number(it.aggregate_score).toFixed(1)}`} />
                     <Stat label="Top chance" value={`${it.top_course_chance ?? 0}%`} accent />
@@ -710,7 +710,7 @@ function EmptyPredictions() {
       </p>
       <Link
         to="/predictor"
-        className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:glow-primary"
+        className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-medium text-primary-foreground hover:glow-primary"
       >
         <Sparkles className="h-4 w-4" /> Run a prediction
       </Link>
@@ -944,7 +944,7 @@ function DetailModal({
           {item.label || item.top_course || "Prediction"}
         </h2>
 
-        <div className="mt-6 grid grid-cols-3 gap-3">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Stat label="JAMB" value={`${item.jamb_score}`} />
           <Stat label="Aggregate" value={`${Number(item.aggregate_score).toFixed(1)}`} />
           <Stat label="Top chance" value={`${item.top_course_chance ?? 0}%`} accent />

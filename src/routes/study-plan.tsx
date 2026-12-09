@@ -272,7 +272,7 @@ function StudyPlanPage() {
     <div className="bg-grid min-h-screen">
       <SiteHeader />
 
-      <main className="mx-auto max-w-7xl px-6 pb-20 pt-12">
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 pb-20 pt-12">
         <PageHero
           align="left"
           eyebrow="For students already in university"
@@ -338,7 +338,7 @@ function StudyPlanPage() {
                 </div>
               </div>
 
-              <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                 <MiniStat label="Longest" value={streak.longest} icon={Trophy} />
                 <MiniStat label="Total days" value={streak.totalDaysCompleted} icon={CheckCircle2} />
                 <MiniStat
@@ -353,7 +353,7 @@ function StudyPlanPage() {
               <button
                 onClick={logToday}
                 disabled={alreadyToday}
-                className={`w-full rounded-2xl px-6 py-5 text-sm font-semibold transition-all ${
+                className={`w-full rounded-2xl px-4 sm:px-6 py-5 text-sm font-semibold transition-all ${
                   alreadyToday
                     ? "cursor-not-allowed bg-surface text-muted-foreground"
                     : "bg-primary text-primary-foreground hover:glow-primary"
@@ -496,7 +496,7 @@ function StudyPlanPage() {
                 {plan.dailyBreakdown.map((d) => (
                   <div
                     key={d.day}
-                    className="grid grid-cols-12 items-center gap-3 rounded-xl border border-border/60 bg-surface/40 px-4 py-3"
+                    className="grid grid-cols-4 sm:grid-cols-12 items-center gap-3 rounded-xl border border-border/60 bg-surface/40 px-4 py-3"
                   >
                     <div className="col-span-2 font-display font-semibold">{d.day}</div>
                     <div className="col-span-2 font-display text-lg text-gradient">

@@ -152,7 +152,7 @@ function CoursesPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-6 pt-16 pb-20">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Globe className="h-3 w-3 text-primary" /> Course notes &amp; Library · NUC courses · public notes only</div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Find course codes & <span className="text-primary">lecture notes</span></h1>
@@ -210,7 +210,7 @@ function CoursesPage() {
             {combinedLocal.length === 0 ? (
               <div className="glass mt-4 rounded-3xl p-6 text-center">
                 <p className="text-sm text-muted-foreground">No courses match {q ? <span className="font-semibold text-foreground">“{q}”</span> : "those filters"} yet. Try a code like “CSC 101” or “PHT 403”, or clear everything to see the full list.</p>
-                <button onClick={clearAll} className="btn-futur mt-4 inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white"><RefreshCw className="h-4 w-4" /> Show all courses</button>
+                <button onClick={clearAll} className="btn-futur mt-4 inline-flex items-center gap-2 rounded-full px-4 sm:px-6 py-2.5 text-sm font-semibold text-white"><RefreshCw className="h-4 w-4" /> Show all courses</button>
               </div>
             ) : (
               <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -254,7 +254,7 @@ function CoursesPage() {
                   ))}
                 </div>
                 {libraryItems.length > libLimit && (
-                  <button onClick={() => setLibLimit((v) => v + 60)} className="mt-4 rounded-full border border-border px-6 py-2.5 text-sm font-semibold hover:bg-muted">Show more ({libraryItems.length - libLimit} more)</button>
+                  <button onClick={() => setLibLimit((v) => v + 60)} className="mt-4 rounded-full border border-border px-4 sm:px-6 py-2.5 text-sm font-semibold hover:bg-muted">Show more ({libraryItems.length - libLimit} more)</button>
                 )}
               </>
             )}
@@ -284,7 +284,7 @@ function CoursesPage() {
           {notice && <p className="text-xs leading-relaxed text-muted-foreground">{notice}</p>}
           <div className="glass rounded-3xl p-6 text-center">
             <p className="text-sm text-muted-foreground">Notes are public OER links — always confirm the outline with your lecturer. Want a study plan for these courses?</p>
-            <Link to="/study-plan" className="btn-futur mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-semibold text-white">Build my study plan</Link>
+            <Link to="/study-plan" className="btn-futur mt-4 inline-flex rounded-full px-4 sm:px-6 py-2.5 text-sm font-semibold text-white">Build my study plan</Link>
           </div>
         </div>
       </main>
