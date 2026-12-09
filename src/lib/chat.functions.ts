@@ -85,8 +85,53 @@ ${STYLE_RULES}`;
 
 
 // Per-feature free-tier daily caps. Paid users bypass via profiles.subscription_tier.
-const FREE_LIMITS = { chat: 30, flashcards: 5, lecturer: 5 } as const;
+// Source of truth for premium is profiles.subscription_tier (see getMyProfileBadges).
+// Professor Augur is premium-only: no free lecturer allowance.
+export const FREE_CHAT_LIMIT = 20;
+const FREE_LIMITS = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 0 } as const;
 type Feature = keyof typeof FREE_LIMITS;
+
+const PREMIUM_REQUIRED_MESSAGE = "Professor Augur is a Premium feature \u2014 upgrade to unlock";
+
+function isPremiumTier(tier: unknown) {
+  return !!tier && tier !== "free" && String(tier).trim().length > 0;
+}
+
+async function getTier(supabase: any, userId: string): Promise<string> {
+  const { data } = await supabase
+    .from("profiles")
+    .select("subscription_tier")
+    .eq("id", userId)
+    .maybeSingle();
+  return String((data as any)?.subscription_tier ?? "free");
+}
+
+async function requirePremium(supabase: any, userId: string) {
+  const tier = await getTier(supabase, userId);
+  if (!isPremiumTier(tier)) throw new Error(PREMIUM_REQUIRED_MESSAGE);
+  return { tier };
+}
+
+function todayStartUTC(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
+}
+
+async function countChatMessagesToday(supabase: any, userId: string): Promise<number> {
+  try {
+    const { data } = await (supabase as any)
+      .from("chat_messages_v2")
+      .select("created_at")
+      .eq("user_id", userId)
+      .eq("role", "user")
+      .gte("created_at", todayStartUTC())
+      .order("created_at", { ascending: false })
+      .limit(100);
+    return ((data as any[]) ?? []).length;
+  } catch {
+    return 0;
+  }
+}
 
 async function enforceQuota(supabase: any, userId: string, feature: Feature) {
   const { data: prof } = await supabase
@@ -94,24 +139,53 @@ async function enforceQuota(supabase: any, userId: string, feature: Feature) {
     .select("subscription_tier")
     .eq("id", userId)
     .maybeSingle();
-  if ((prof as any)?.subscription_tier && (prof as any).subscription_tier !== "free") {
+  if (isPremiumTier((prof as any)?.subscription_tier)) {
     return { allowed: true as const, count: 0, limit: -1 };
   }
-  // Quota counting runs through the server-only routine — clients cannot call it.
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await (supabaseAdmin as any).rpc("consume_server_quota", {
-    _user_id: userId,
-    _feature: feature,
-    _limit: FREE_LIMITS[feature],
-  });
-  if (error) throw new Error(error.message);
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.allowed) {
-    throw new Error(
-      `Daily ${feature} limit reached (${row?.day_limit ?? FREE_LIMITS[feature]}/day on the free plan). Resets at midnight UTC — or upgrade for unlimited.`,
-    );
+  const limit = FREE_LIMITS[feature] as number;
+  if (limit <= 0) {
+    // No free allowance for this feature (Professor is premium-only).
+    throw new Error(PREMIUM_REQUIRED_MESSAGE);
   }
-  return { allowed: true as const, count: row.new_count as number, limit: row.day_limit as number };
+  // Quota counting runs through the server-only routine — clients cannot call it.
+  // Resilient: if the RPC is missing or its hardcoded limit no longer matches
+  // FREE_LIMITS (e.g. "Unknown quota feature or wrong limit"), fall back to
+  // counting chat_messages_v2 today instead of breaking the AI module.
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any).rpc("consume_server_quota", {
+      _user_id: userId,
+      _feature: feature,
+      _limit: limit,
+    });
+    if (error) throw new Error(error.message);
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) throw new Error("quota RPC returned no row");
+    if (!row.allowed) {
+      throw new Error(
+        `Daily ${feature} limit reached (${row.day_limit ?? limit}/day on the free plan). Resets at midnight UTC \u2014 upgrade for unlimited.`,
+      );
+    }
+    return { allowed: true as const, count: row.new_count as number, limit: row.day_limit as number };
+  } catch (rpcErr: any) {
+    const msg = String(rpcErr?.message ?? "");
+    // If the RPC already said the daily limit is reached, keep that message.
+    if (/limit reached/i.test(msg)) throw rpcErr;
+    // eslint-disable-next-line no-console
+    console.error("[quota] consume_server_quota failed, falling back to message count:", msg);
+    if (feature !== "chat") {
+      // Flashcards have no message history to count; allow best-effort so
+      // generation still works when the RPC is misconfigured.
+      return { allowed: true as const, count: 0, limit };
+    }
+    const used = await countChatMessagesToday(supabase, userId);
+    if (used >= limit) {
+      throw new Error(
+        `Daily chat limit reached (${limit}/day on the free plan). Resets at midnight UTC \u2014 upgrade for unlimited.`,
+      );
+    }
+    return { allowed: true as const, count: used, limit };
+  }
 }
 
 type Attachment = {
@@ -125,9 +199,9 @@ type ChatMsg = {
   content: string | Array<Record<string, unknown>>;
 };
 
-async function callGateway(messages: ChatMsg[], model: string = MODEL): Promise<string> {
+async function callGateway(messages: ChatMsg[], model: string = MODEL, opts?: { maxTokens?: number }): Promise<string> {
   // Direct Gemini (GEMINI_API_KEY).
-  return callGemini(messages, model);
+  return callGemini(messages, model, opts);
 }
 
 async function signAttachment(
@@ -192,13 +266,26 @@ function parseDuckResults(html: string, limit: number): WebHit[] {
   return hits;
 }
 
-/** Free, keyless web lookup: DuckDuckGo (two mirrors) with a Wikipedia fallback. */
-export async function webLookup(query: string, limit = 5): Promise<WebHit[]> {
+/** Free, keyless web lookup: DuckDuckGo (two mirrors) with a Wikipedia fallback.
+ * Fast path (Study Buddy) skips Wikipedia to keep replies snappy. All fetches
+ * time out after 5s so a slow mirror never blocks the chat.
+ */
+export async function webLookup(query: string, limit = 5, opts?: { skipWiki?: boolean }): Promise<WebHit[]> {
   const headers = { "User-Agent": "Mozilla/5.0 (compatible; AugurEdu/1.0)" };
+
+  async function fetchWithTimeout(url: string, init?: RequestInit, ms = 5000): Promise<Response> {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(id);
+    }
+  }
 
   for (const mirror of ["https://html.duckduckgo.com/html/?q=", "https://lite.duckduckgo.com/lite/?q="]) {
     try {
-      const res = await fetch(mirror + encodeURIComponent(query), { headers });
+      const res = await fetchWithTimeout(mirror + encodeURIComponent(query), { headers });
       if (res.ok) {
         const hits = parseDuckResults(await res.text(), limit);
         if (hits.length > 0) return hits;
@@ -208,8 +295,10 @@ export async function webLookup(query: string, limit = 5): Promise<WebHit[]> {
     }
   }
 
+  if (opts?.skipWiki) return [];
+
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
       "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=" +
         limit +
         "&srsearch=" +
@@ -234,9 +323,11 @@ export async function webLookup(query: string, limit = 5): Promise<WebHit[]> {
 }
 
 async function webContext(question: string, mode: string, force = false): Promise<{ context: string; hits: WebHit[] }> {
-  const wanted = force || needsWeb(question) || mode === "waec" || mode === "neco" || mode === "pastq";
+  // Study Buddy (force=false): only lookup when fresh hints match.
+  // Professor (force=true): always lookup (deep answers).
+  const wanted = force || needsWeb(question);
   if (!wanted) return { context: "", hits: [] };
-  const hits = await webLookup(question, 5);
+  const hits = await webLookup(question, 5, { skipWiki: !force });
   if (hits.length === 0) {
     return {
       context:
@@ -381,8 +472,14 @@ export const createThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ room: z.string().default("study-buddy"), title: z.string().default("New chat") }).parse(d))
   .handler(async ({ data, context }) => {
+    // Only two personas exist now. Legacy rooms (jamb-tutor, essay-coach, etc.)
+    // fall back to Study Buddy so old links/threads never crash the chat.
+    const room = data.room === "professor" ? "professor" : "study-buddy";
+    if (room === "professor") {
+      await requirePremium(context.supabase, context.userId);
+    }
     const { data: row, error } = await (context.supabase as any).from("chat_threads")
-      .insert({ user_id: context.userId, room: data.room, title: data.title })
+      .insert({ user_id: context.userId, room, title: data.title })
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -402,19 +499,23 @@ export const listMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ threadId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
+    // NOTE: chat_messages_v2 has NO `sources` column in the live schema cache
+    // (PostgREST: "Could not find the 'sources' column"). Never select/insert it.
+    // Web sources are returned transiently from send/ask and kept in frontend
+    // state only; listMessages always returns sources: null for legacy UI compat.
     const { data: rows, error } = await (context.supabase as any).from("chat_messages_v2")
-      .select("*")
+      .select("id, role, content, attachments, created_at")
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return rows as unknown as Array<{
-      id: string;
-      role: "user" | "assistant" | "system";
-      content: string;
-      attachments: Attachment[];
-      sources: WebHit[] | null;
-      created_at: string;
-    }>;
+    return ((rows as any[]) ?? []).map((r) => ({
+      id: r.id,
+      role: r.role as "user" | "assistant" | "system",
+      content: r.content ?? "",
+      attachments: (r.attachments as Attachment[]) ?? [],
+      sources: null as WebHit[] | null,
+      created_at: r.created_at,
+    }));
   });
 
 // -------- Send chat message --------
@@ -467,26 +568,37 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     });
     if (userErr) throw new Error(userErr.message);
 
-    // Load the whole conversation so nothing in this thread is forgotten
-    const { data: history } = await (supabase as any)
+    // Study Buddy always uses the fast model. Legacy mode/model values from
+    // old clients are ignored so there is no Fast/Deep mixing and no resurrected
+    // drill/blueprint modes in Study Buddy.
+    const mode: ChatMode = "study-buddy";
+
+    // Last 20 messages only (newest 20, flipped back to chronological), each
+    // sliced to 2000 chars — this + no memory block is the main speed win.
+    const { data: rawHistory } = await (supabase as any)
       .from("chat_messages_v2")
       .select("role, content, attachments")
       .eq("thread_id", data.threadId)
-      .order("created_at", { ascending: true })
-      .limit(200);
+      .order("created_at", { ascending: false })
+      .limit(20);
+    const history = (((rawHistory as any[]) ?? []).reverse()) as any[];
 
-    const who = await studentContext(supabase, userId);
+    // Student context + web lookup in parallel instead of sequentially.
+    const [who, web] = await Promise.all([
+      studentContext(supabase, userId),
+      webContext(data.content, mode, false),
+    ]);
+    const live = web.context;
+    const webHits = web.hits;
 
-    const isDeep = data.model === "deep";
-    const { context: live, hits: webHits } = await webContext(data.content, data.mode, isDeep);
-
-    const systemContent = [SYSTEM_PROMPT, todayLine(), MODE_PROMPTS[data.mode], isDeep ? DEEP_MODE_PROMPT : null, REPLY_STYLES[data.style].prompt, who, libraryHint(data.content), live]
+    const systemContent = [SYSTEM_PROMPT, todayLine(), MODE_PROMPTS[mode], REPLY_STYLES[data.style].prompt, who, libraryHint(data.content), live]
       .filter(Boolean)
       .join("\n\n");
     const messages: ChatMsg[] = [{ role: "system", content: systemContent }];
 
-    for (const h of (history as any[]) ?? []) {
-      const parts: Array<Record<string, unknown>> = [{ type: "text", text: h.content }];
+    for (const h of history) {
+      const text = String(h.content ?? "").slice(0, 2000);
+      const parts: Array<Record<string, unknown>> = [{ type: "text", text }];
       if (Array.isArray(h.attachments)) {
         for (const att of h.attachments as Attachment[]) {
           if (att.mimeType?.startsWith("image/")) {
@@ -499,19 +611,22 @@ export const sendChatMessage = createServerFn({ method: "POST" })
           }
         }
       }
-      messages.push({ role: h.role, content: parts.length > 1 ? parts : h.content });
+      messages.push({ role: h.role, content: parts.length > 1 ? parts : text });
     }
 
-    const assistantContent = cleanAugurText(await callGateway(messages, AI_MODELS[data.model].model));
+    const assistantContent = cleanAugurText(
+      await callGateway(messages, AI_MODELS.fast.model, { maxTokens: 700 }),
+    );
 
-    // Save assistant reply
+    // Save assistant reply WITHOUT `sources` — the live table has no such
+    // column (PostgREST schema-cache error: "Could not find the 'sources'
+    // column of 'chat_messages_v2'"). Web hits travel only in the return value.
     const { error: aErr } = await (supabase as any).from("chat_messages_v2").insert({
       thread_id: data.threadId,
       user_id: userId,
       role: "assistant",
       content: assistantContent,
       attachments: [],
-      sources: webHits,
     });
     if (aErr) throw new Error(aErr.message);
 
@@ -527,9 +642,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     }
     await (supabase as any).from("chat_threads").update(patch).eq("id", data.threadId);
 
-    await updateMemory(supabase, userId, data.content, assistantContent);
+    // Memory update is best-effort and must not block the reply.
+    void updateMemory(supabase, userId, data.content, assistantContent).catch(() => {});
 
-    return { ok: true, reply: assistantContent };
+    return { ok: true, reply: assistantContent, sources: webHits };
   });
 
 // -------- Flashcards from PDF/image --------
@@ -709,7 +825,7 @@ export const getPdfSignedUrl = createServerFn({ method: "POST" })
     return { url, title: (doc as any).title, mimeType: (doc as any).mime_type, pageCount: (doc as any).page_count };
   });
 
-// -------- Ask the Professor (premium tier, quota'd for free) --------
+// -------- Ask the Professor (premium-only) --------
 
 /**
  * Grounds a Professor answer in the actual Augur course material for any course
@@ -746,31 +862,36 @@ export const askLecturer = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // Professor Augur is premium-only — gate FIRST so free users never reach
+    // the model, the DB writes, or a quota call.
+    await requirePremium(supabase, userId);
     if (matchesExamQuestion(data.question, await liveExamQuestions(supabase, userId))) {
       throw new Error(EXAM_BLOCK_MESSAGE);
     }
-    await enforceQuota(supabase, userId, "lecturer");
 
-    // Every prior turn in this thread, so the Professor remembers the conversation.
+    // Last 20 turns only, 2000 chars each (was 200 x 4000 — very slow + heavy).
     const { data: past } = await (supabase as any)
       .from("chat_messages_v2")
       .select("role, content")
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(20);
 
     const history: ChatMsg[] = ((past as any[]) ?? [])
       .reverse()
       .filter((m) => m.role === "user" || m.role === "assistant")
       .map((m) => ({
         role: m.role as "user" | "assistant",
-        content: String(m.content ?? "").replace(/^\[Professor\]\s*/, "").slice(0, 4000),
+        content: String(m.content ?? "").replace(/^\[Professor\]\s*/, "").slice(0, 2000),
       }));
 
-    const who = await studentContext(supabase, userId);
-
-    const isDeepLecturer = data.model !== "fast";
-    const { context: live, hits: webHits } = await webContext(data.question, "study-buddy", isDeepLecturer);
+    // Student context + forced web lookup (Professor only) in parallel.
+    const [who, web] = await Promise.all([
+      studentContext(supabase, userId),
+      webContext(data.question, "study-buddy", true),
+    ]);
+    const live = web.context;
+    const webHits = web.hits;
 
     await (supabase as any).from("chat_messages_v2").insert({
       thread_id: data.threadId,
@@ -780,6 +901,8 @@ export const askLecturer = createServerFn({ method: "POST" })
       attachments: [],
     });
 
+    // Professor always uses the deep/pro model — the request's model field is
+    // ignored so "fast Professor" can never happen (and vice versa below).
     const reply = cleanAugurText(
       await callGateway(
         [
@@ -790,22 +913,35 @@ export const askLecturer = createServerFn({ method: "POST" })
           ...history,
           { role: "user", content: data.question },
         ],
-        AI_MODELS[data.model].model,
+        AI_MODELS.deep.model,
+        { maxTokens: 1100 },
       ),
     );
 
+    // No `sources` column in the live table — never insert it.
     await (supabase as any).from("chat_messages_v2").insert({
       thread_id: data.threadId,
       user_id: userId,
       role: "assistant",
       content: reply,
       attachments: [],
-      sources: webHits,
     });
 
-    await updateMemory(supabase, userId, data.question, reply);
+    // Touch thread & auto-title if still default (keeps Professor in Recent).
+    const { data: thread } = await (supabase as any)
+      .from("chat_threads")
+      .select("title")
+      .eq("id", data.threadId)
+      .single();
+    const patch: any = { updated_at: new Date().toISOString() };
+    if ((thread as any)?.title === "New chat") {
+      patch.title = data.question.slice(0, 60);
+    }
+    await (supabase as any).from("chat_threads").update(patch).eq("id", data.threadId);
 
-    return { ok: true, reply };
+    void updateMemory(supabase, userId, data.question, reply).catch(() => {});
+
+    return { ok: true, reply, sources: webHits };
   });
 
 /** What Augur currently remembers about the signed in student. */
@@ -834,11 +970,22 @@ export const clearMyMemory = createServerFn({ method: "POST" })
 export const getMyUsage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("my_usage_today");
-    if (error) throw new Error(error.message);
-    const map: Record<string, number> = { chat: 0, flashcards: 0, lecturer: 0 };
-    for (const row of ((data as any[]) ?? [])) map[row.feature] = row.count;
-    return { limits: { chat: 30, flashcards: 5, lecturer: 5 }, used: map };
+    const { supabase, userId } = context;
+    const limits = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 0 };
+    // Prefer the RPC; on any error fall back to counting today's user messages
+    // so the usage banner never breaks the chat module.
+    try {
+      const { data, error } = await supabase.rpc("my_usage_today");
+      if (error) throw error;
+      const map: Record<string, number> = { chat: 0, flashcards: 0, lecturer: 0 };
+      for (const row of ((data as any[]) ?? [])) {
+        if (row.feature in map) map[row.feature] = row.count as number;
+      }
+      return { limits, used: map };
+    } catch (e: any) {
+      const used = await countChatMessagesToday(supabase, userId);
+      return { limits, used: { chat: used, flashcards: 0, lecturer: 0 } };
+    }
   });
 
 export const getMyProfileBadges = createServerFn({ method: "GET" })

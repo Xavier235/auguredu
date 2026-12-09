@@ -112,6 +112,7 @@ function extractText(data: any): string {
 export async function callGemini(
   messages: ChatMsg[],
   model: string = GEMINI_FAST_MODEL,
+  opts?: { maxTokens?: number },
 ): Promise<string> {
   const key = apiKey();
   const id = modelId(model);
@@ -132,9 +133,11 @@ export async function callGemini(
     contents.push({ role, parts });
   }
 
+  const generationConfig: Record<string, unknown> = { temperature: 0.7 };
+  if (opts?.maxTokens && opts.maxTokens > 0) generationConfig.maxOutputTokens = opts.maxTokens;
   const body: Record<string, unknown> = {
     contents,
-    generationConfig: { temperature: 0.7 },
+    generationConfig,
   };
   if (systemTexts.length > 0) {
     body.systemInstruction = { parts: [{ text: systemTexts.join("\n\n") }] };

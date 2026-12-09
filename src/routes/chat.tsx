@@ -14,10 +14,9 @@ import {
   listMessages,
   sendChatMessage,
   generateFlashcardsFromAttachment,
-  CHAT_MODES,
-  AI_MODELS,
-  type ChatMode,
-  type AIModelKey,
+  getMyUsage,
+  getMyProfileBadges,
+  FREE_CHAT_LIMIT,
 } from "@/lib/chat.functions";
 import { cleanAugurText } from "@/lib/text-clean";
 import { MicButton, SpeakButton } from "@/components/voice";
@@ -33,13 +32,10 @@ import {
   GraduationCap,
   ImageIcon,
   Lock,
-  BookOpen,
   Menu,
   BrainCircuit,
   X,
   Globe,
-  Zap,
-  Brain,
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -82,11 +78,14 @@ type Message = {
 };
 
 const ROOMS = [
-  { id: "study-buddy", label: "Study Buddy", desc: "General AI help", icon: Sparkles },
+  { id: "study-buddy", label: "Study Buddy", desc: "Fast help for everyday questions", icon: Sparkles },
   { id: "professor", label: "Professor Augur", desc: "Deep syllabus answers", icon: GraduationCap },
-  { id: "jamb-tutor", label: "JAMB Tutor", desc: "UTME prep drills", icon: BookOpen },
-  { id: "essay-coach", label: "Essay Coach", desc: "Writing feedback", icon: FileText },
 ];
+
+// Legacy rooms saved before the two-persona update fall back to Study Buddy.
+function personaForRoom(room: string | undefined | null): string {
+  return room === "professor" ? "professor" : "study-buddy";
+}
 
 function ChatPage() {
   const { user, loading } = useAuth();
@@ -101,29 +100,43 @@ function ChatPage() {
   const genCards = useServerFn(generateFlashcardsFromAttachment);
   const ask = useServerFn(askLecturer);
 
+  const getUsageFn = useServerFn(getMyUsage);
+  const getBadgesFn = useServerFn(getMyProfileBadges);
+
   const [threads, setThreads] = useState<Thread[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [mode, setMode] = useState<ChatMode>("study-buddy");
   const [replyStyle, setReplyStyle] = useReplyStyle();
   const [uploading, setUploading] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<
     { path: string; name: string; mimeType: string } | null
   >(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [aiModel, setAiModel] = useState<AIModelKey>(() => {
-    try {
-      const saved = localStorage.getItem("augur-ai-model");
-      return saved === "deep" ? "deep" : "fast";
-    } catch {
-      return "fast";
-    }
-  });
-  function pickModel(m: AIModelKey) {
-    setAiModel(m);
-    try { localStorage.setItem("augur-ai-model", m); } catch {}
+  const [tier, setTier] = useState<string>("free");
+  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+
+  const isPremium = !!tier && tier !== "free";
+  const chatUsed = usage?.used ?? 0;
+  const chatLimit = usage?.limit ?? FREE_CHAT_LIMIT;
+  const chatLeft = Math.max(0, chatLimit - chatUsed);
+
+  function refreshUsage() {
+    getUsageFn({})
+      .then((r: any) => setUsage({ used: r?.used?.chat ?? 0, limit: r?.limits?.chat ?? FREE_CHAT_LIMIT }))
+      .catch(() => {});
   }
+
+  // Source of truth for premium is profiles.subscription_tier (via badges).
+  useEffect(() => {
+    if (!user) return;
+    getBadgesFn({})
+      .then((r: any) => setTier(r?.subscription_tier ?? "free"))
+      .catch(() => setTier("free"));
+    refreshUsage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -132,7 +145,8 @@ function ChatPage() {
     [threads, activeIdParam],
   );
 
-  const isProfessor = activeThread?.room === "professor";
+  const activePersona = personaForRoom(activeThread?.room);
+  const isProfessor = activePersona === "professor";
 
   function exportPdf() {
     const usable = messages.filter((m) => m.role !== "system" && m.content.trim());
@@ -181,10 +195,42 @@ function ChatPage() {
   }, [messages, sending]);
 
   async function newThread(room = "study-buddy") {
-    const t = await create({ data: { room, title: "New chat" } });
-    setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
-    navigate({ to: "/chat", search: { t: t.id } });
-    setSidebarOpen(false);
+    if (room === "professor" && !isPremium) {
+      setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
+      toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+      navigate({ to: "/pricing" });
+      return;
+    }
+    try {
+      const t = await create({ data: { room: personaForRoom(room), title: "New chat" } });
+      setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
+      navigate({ to: "/chat", search: { t: t.id } });
+      setSidebarOpen(false);
+    } catch (e: any) {
+      toast.error(e.message ?? "Couldn't start a chat");
+    }
+  }
+
+  function openProfessor() {
+    if (!isPremium) {
+      setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
+      toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+      navigate({ to: "/pricing" });
+      return;
+    }
+    void newThread("professor");
+  }
+
+  // Web sources travel transiently in the send/ask return value (the live
+  // table has no `sources` column). Attach them to the last assistant bubble
+  // so the "From the web" links still render for this reply.
+  function mergeSources(fresh: Message[], srcs: any): Message[] {
+    if (!Array.isArray(srcs) || srcs.length === 0) return fresh;
+    const idx = [...fresh].map((m) => m.role).lastIndexOf("assistant");
+    if (idx < 0) return fresh;
+    const next = [...fresh];
+    next[idx] = { ...next[idx], sources: srcs };
+    return next;
   }
 
   async function deleteT(id: string) {
@@ -217,12 +263,27 @@ function ChatPage() {
   async function submit() {
     if (!input.trim() && !pendingAttachment) return;
     if (sending) return;
+    setBanner(null);
     let threadId = activeIdParam;
     if (!threadId) {
-      const t = await create({ data: { room: "study-buddy", title: "New chat" } });
-      setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
-      threadId = t.id;
-      navigate({ to: "/chat", search: { t: threadId } });
+      // No active thread: start the persona the user is in. Study Buddy is
+      // always allowed; Professor needs premium (also gated on the server).
+      if (isProfessor && !isPremium) {
+        setBanner("Professor Augur is a Premium feature \u2014 upgrade to unlock.");
+        toast.error("Professor Augur is a Premium feature \u2014 upgrade to unlock");
+        navigate({ to: "/pricing" });
+        return;
+      }
+      const persona = isProfessor ? "professor" : "study-buddy";
+      try {
+        const t = await create({ data: { room: persona, title: "New chat" } });
+        setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
+        threadId = t.id;
+        navigate({ to: "/chat", search: { t: threadId } });
+      } catch (e: any) {
+        toast.error(e.message ?? "Couldn't start a chat");
+        return;
+      }
     }
 
     setSending(true);
@@ -245,17 +306,27 @@ function ChatPage() {
 
     try {
       if (isProfessor) {
-        await ask({ data: { threadId, question: contentToSend, model: aiModel } });
+        // Professor Augur: deep/pro model server-side; reads text only.
+        if (attToSend.length > 0) {
+          toast.error("Professor Augur reads text \u2014 attach files in Study Buddy");
+        }
+        const res = await ask({ data: { threadId, question: contentToSend, model: "deep" } });
+        // Reload messages fresh (gets real IDs + signed URLs)
+        const fresh = await loadMsgs({ data: { threadId } });
+        setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
       } else {
-        await send({
-          data: { threadId, content: contentToSend, attachments: attToSend, mode, style: replyStyle, model: aiModel },
+        // Study Buddy: fast model server-side; mode/model are locked literals.
+        const res = await send({
+          data: { threadId, content: contentToSend, attachments: attToSend, mode: "study-buddy", style: replyStyle, model: "fast" },
         });
+        const fresh = await loadMsgs({ data: { threadId } });
+        setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
       }
-      // Reload messages fresh (gets real IDs + signed URLs)
-      const fresh = await loadMsgs({ data: { threadId } });
-      setMessages(fresh);
+      refreshUsage();
     } catch (e: any) {
-      toast.error(e.message ?? "Failed to send");
+      const msg = String(e.message ?? "Failed to send");
+      if (/Premium feature|limit reached/i.test(msg)) setBanner(msg);
+      toast.error(msg);
       setMessages((cur) => cur.filter((m) => m.id !== optimistic.id));
     } finally {
       setSending(false);
@@ -363,31 +434,50 @@ function ChatPage() {
             </div>
           </div>
           <div className="relative z-20 flex items-center gap-2">
-            {/* Fast/Deep model picker — always visible inline, no dropdown to hide under chat */}
+            {/* Persona tabs — Study Buddy (fast) | Professor Augur (deep, Premium).
+                Picking a tab starts a chat in that persona; there is no model picker. */}
             <div
-              role="radiogroup"
-              aria-label="Choose AI model"
+              role="tablist"
+              aria-label="Choose persona"
               className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/50 p-1 backdrop-blur-sm"
             >
-              {(Object.keys(AI_MODELS) as AIModelKey[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={aiModel === k}
-                  aria-label={`${AI_MODELS[k].label} model`}
-                  title={k === "deep" ? "Deep uses Gemini Pro + web search — slower, more detailed." : AI_MODELS[k].hint}
-                  onClick={() => pickModel(k)}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
-                    aiModel === k
-                      ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
-                      : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                  }`}
-                >
-                  {k === "deep" ? <Brain className="h-3.5 w-3.5 shrink-0" /> : <Zap className="h-3.5 w-3.5 shrink-0" />}
-                  {AI_MODELS[k].label}
-                </button>
-              ))}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isProfessor}
+                onClick={() => {
+                  if (isProfessor) void newThread("study-buddy");
+                }}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
+                  !isProfessor
+                    ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                Study Buddy
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isProfessor}
+                onClick={() => {
+                  if (!isProfessor) openProfessor();
+                }}
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
+                  isProfessor
+                    ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
+                    : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
+                }`}
+              >
+                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                Professor
+                {!isPremium ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                    <Lock className="h-3 w-3" /> Premium
+                  </span>
+                ) : null}
+              </button>
             </div>
             <button
               onClick={exportPdf}
@@ -428,16 +518,26 @@ function ChatPage() {
                   Start a new chat
                 </div>
                 <div className="grid gap-1.5">
-                  {ROOMS.map((r) => (
-                    <button
-                      key={r.id}
-                      onClick={() => newThread(r.id)}
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/30 hover:bg-primary/5"
-                    >
-                      <r.icon className="h-4 w-4 shrink-0 text-primary" />
-                      <span className="font-medium">{r.label}</span>
-                    </button>
-                  ))}
+                  {ROOMS.map((r) => {
+                    const locked = r.id === "professor" && !isPremium;
+                    return (
+                      <button
+                        key={r.id}
+                        onClick={() => (r.id === "professor" ? openProfessor() : newThread(r.id))}
+                        className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/30 hover:bg-primary/5"
+                      >
+                        <r.icon className="h-4 w-4 shrink-0 text-primary" />
+                        <span className="font-medium">{r.label}</span>
+                        {locked ? (
+                          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                            <Lock className="h-3 w-3" /> Premium
+                          </span>
+                        ) : (
+                          <span className="ml-auto hidden text-[10px] text-muted-foreground sm:block">{r.desc}</span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -533,21 +633,36 @@ function ChatPage() {
               {isProfessor ? (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · mention a course code like CSC 201</p>
               ) : (
-                <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-1 sm:justify-center">
-                  {(Object.keys(CHAT_MODES) as ChatMode[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMode(m)}
-                      className={`shrink-0 rounded-full px-3 py-1.5 min-h-[32px] text-[11px] transition-colors ${
-                        mode === m ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]" : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                      }`}
-                    >
-                      {CHAT_MODES[m]}
-                    </button>
-                  ))}
-                  <span className="mx-1 h-3 w-px bg-border" />
+                <div className="mb-2 flex items-center justify-center gap-2">
                   <ReplyStylePicker value={replyStyle} onChange={setReplyStyle} />
+                </div>
+              )}
+              {!isPremium && (
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">
+                  {chatLeft > 0 ? (
+                    <>
+                      {chatLeft} of {chatLimit} free messages left today ·{" "}
+                      <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
+                        Upgrade for unlimited
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      Free messages used up —{" "}
+                      <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
+                        upgrade for unlimited
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
+              {banner && (
+                <div className="mb-2 flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-200">
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span>{banner}</span>
+                  <Link to="/pricing" className="font-semibold underline underline-offset-2">
+                    Upgrade
+                  </Link>
                 </div>
               )}
 
@@ -610,12 +725,11 @@ function ChatPage() {
 }
 
 function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: string) => void }) {
-  const room = ROOMS.find((r) => r.id === activeRoom) ?? ROOMS[0];
+  const persona = personaForRoom(activeRoom);
+  const room = ROOMS.find((r) => r.id === persona) ?? ROOMS[0];
   const suggestions =
-    activeRoom === "jamb-tutor"
-      ? ["Give me 5 JAMB Chemistry MCQs on organic chem", "Explain the periodic table trends", "Quiz me on Mathematics probability"]
-      : activeRoom === "essay-coach"
-      ? ["Outline a 500-word essay on climate change in Nigeria", "Review this paragraph for clarity", "Give me a strong intro for my GST report"]
+    persona === "professor"
+      ? ["Explain MTH 201 using my syllabus, with a worked example", "What does CSC 201 usually cover? Walk me through it", "How does JAMB mark theory questions? Show the steps"]
       : ["Explain CGPA calculation with an example", "What's MTH 101 usually about?", "Plan a 2-week revision for JAMB Physics"];
 
   return (
