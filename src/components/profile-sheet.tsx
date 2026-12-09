@@ -1,0 +1,211 @@
+import { useEffect, useState } from "react";
+import { Loader2, MessageCircle, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+
+type ProfileRow = {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+};
+
+type StudyRow = Record<string, any>;
+
+/** Read-only profile sheet for a Campus student, opened from chats and lists. */
+export function ProfileSheet({
+  userId,
+  onClose,
+}: {
+  userId: string | null;
+  onClose: () => void;
+}) {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
+  const [study, setStudy] = useState<StudyRow | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    setLoading(true);
+    setProfile(null);
+    setStudy(null);
+    (async () => {
+      try {
+        const [{ data: publicRow }, { data: studyRow }] = await Promise.all([
+          (supabase as any)
+            .from("profiles")
+            .select("id, display_name, username, avatar_url")
+            .eq("id", userId)
+            .maybeSingle(),
+          (supabase as any)
+            .from("study_profiles")
+            .select("*")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
+        if (!alive) return;
+        setProfile((publicRow as ProfileRow) ?? null);
+        setStudy((studyRow as StudyRow) ?? null);
+      } catch {
+        if (alive) {
+          setProfile(null);
+          setStudy(null);
+        }
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  if (!userId) return null;
+
+  const isSelf = user?.id === userId;
+  const name =
+    profile?.display_name ||
+    study?.display_name ||
+    (profile?.username ? `@${profile.username}` : "Campus student");
+  const username = profile?.username || study?.username || null;
+  const avatarUrl = profile?.avatar_url || null;
+  const hasAnything = Boolean(
+    profile || study?.school || study?.department || study?.level || study?.about || study?.goal || study?.courses,
+  );
+
+  const portalFacts: { label: string; value?: string | null }[] = [
+    { label: "School", value: study?.school },
+    { label: "Department", value: study?.department },
+    { label: "Level", value: study?.level ? `${study.level} level` : null },
+    { label: "Campus area", value: study?.campus_area },
+    { label: "Hostel", value: study?.hostel },
+    { label: "Study style", value: study?.study_style },
+    { label: "Goal", value: study?.goal },
+    { label: "Courses", value: study?.courses },
+    { label: "Track", value: study?.track },
+    { label: "Stream", value: study?.stream },
+  ].filter((f) => f.value);
+
+  const initials = (name || "?")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w: string) => w[0]?.toUpperCase() ?? "")
+    .join("");
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Profile for ${name}`}
+      className="fixed inset-0 z-[70] flex items-end justify-center p-3 sm:items-center"
+    >
+      <button
+        type="button"
+        aria-label="Close profile"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/55 backdrop-blur-sm"
+      />
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <p className="text-sm font-semibold">Student profile</p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close profile"
+            className="rounded-full p-1.5 hover:bg-accent"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="max-h-[72dvh] overflow-y-auto p-5">
+          {loading ? (
+            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading profile
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-4">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={name}
+                    className="h-16 w-16 shrink-0 rounded-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary">
+                    {initials || "?"}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-xl font-bold">
+                    {name}
+                    {isSelf ? " (You)" : ""}
+                  </h2>
+                  {username ? (
+                    <p className="text-sm font-semibold text-primary">@{username}</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No username set</p>
+                  )}
+                  {study?.about && (
+                    <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{study.about}</p>
+                  )}
+                </div>
+              </div>
+
+              {!hasAnything ? (
+                <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                  <p className="font-semibold text-foreground">
+                    {isSelf ? "You haven't set up your student profile yet." : "This student hasn't set up a profile yet."}
+                  </p>
+                  <p className="mt-1">
+                    {isSelf
+                      ? "Add your school, department and bio in Settings so classmates can see who you are."
+                      : "You can still message them — once they set up their profile, their school and department will show here."}
+                  </p>
+                </div>
+              ) : (
+                <dl className="mt-5 space-y-3">
+                  {portalFacts.map((f) => (
+                    <div key={f.label} className="flex items-start justify-between gap-4 border-b border-border/60 pb-2 last:border-0">
+                      <dt className="shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {f.label}
+                      </dt>
+                      <dd className="text-right text-sm font-medium text-foreground">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {!isSelf && (
+                <Link
+                  to="/campus/chat/$thread"
+                  params={{ thread: `dm-${userId}` }}
+                  onClick={onClose}
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:opacity-90"
+                >
+                  <MessageCircle className="h-4 w-4" /> Message
+                </Link>
+              )}
+
+              {isSelf && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-muted px-4 py-3 text-sm font-bold text-foreground hover:bg-accent"
+                >
+                  Close
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

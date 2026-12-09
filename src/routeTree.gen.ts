@@ -45,6 +45,7 @@ import { Route as ApiCronPushRouteImport } from './routes/api/cron/push'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 import { Route as ApiVoiceSpeakRouteImport } from './routes/api/voice/speak'
 import { Route as ApiVoiceTranscribeRouteImport } from './routes/api/voice/transcribe'
+import { Route as CampusChatThreadRouteImport } from './routes/campus.chat.$thread'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -226,13 +227,18 @@ const ApiVoiceTranscribeRoute = ApiVoiceTranscribeRouteImport.update({
   path: '/api/voice/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampusChatThreadRoute = CampusChatThreadRouteImport.update({
+  id: '/chat/$thread',
+  path: '/chat/$thread',
+  getParentRoute: () => CampusRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
-  '/campus': typeof CampusRoute
+  '/campus': typeof CampusRouteWithChildren
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -264,13 +270,14 @@ export interface FileRoutesByFullPath {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/campus/chat/$thread': typeof CampusChatThreadRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
-  '/campus': typeof CampusRoute
+  '/campus': typeof CampusRouteWithChildren
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/campus/chat/$thread': typeof CampusChatThreadRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -309,7 +317,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
-  '/campus': typeof CampusRoute
+  '/campus': typeof CampusRouteWithChildren
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -341,6 +349,7 @@ export interface FileRoutesById {
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
   '/api/voice/transcribe': typeof ApiVoiceTranscribeRoute
+  '/campus/chat/$thread': typeof CampusChatThreadRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -381,6 +390,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
+    | '/campus/chat/$thread'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
+    | '/campus/chat/$thread'
   id:
     | '__root__'
     | '/'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/api/paystack/webhook'
     | '/api/voice/speak'
     | '/api/voice/transcribe'
+    | '/campus/chat/$thread'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -464,7 +476,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
-  CampusRoute: typeof CampusRoute
+  CampusRoute: typeof CampusRouteWithChildren
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
   CoursesRoute: typeof CoursesRoute
@@ -750,6 +762,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campus/chat/$thread': {
+      id: '/campus/chat/$thread'
+      path: '/chat/$thread'
+      fullPath: '/campus/chat/$thread'
+      preLoaderRoute: typeof CampusChatThreadRouteImport
+      parentRoute: typeof CampusRoute
+    }
   }
 }
 
@@ -773,12 +792,23 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface CampusRouteChildren {
+  CampusChatThreadRoute: typeof CampusChatThreadRoute
+}
+
+const CampusRouteChildren: CampusRouteChildren = {
+  CampusChatThreadRoute: CampusChatThreadRoute,
+}
+
+const CampusRouteWithChildren =
+  CampusRoute._addFileChildren(CampusRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
-  CampusRoute: CampusRoute,
+  CampusRoute: CampusRouteWithChildren,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
   CoursesRoute: CoursesRoute,

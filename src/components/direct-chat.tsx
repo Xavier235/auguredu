@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
+import { ProfileSheet } from "@/components/profile-sheet";
+import { ArrowLeft } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
 
@@ -13,19 +16,24 @@ export function DirectChat({
   peerLabel,
   peerUsername,
   senderName,
+  fullScreen,
   onClose,
+  onBack,
 }: {
   userId: string;
   peerId: string;
   peerLabel: string;
   peerUsername?: string;
   senderName: string;
+  fullScreen?: boolean;
   onClose: () => void;
+  onBack?: () => void;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -96,6 +104,7 @@ export function DirectChat({
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
+          onProfileClick={m.sender_id === userId ? undefined : () => setProfileOpen(true)}
         />,
       );
     });
@@ -125,28 +134,41 @@ export function DirectChat({
           kind: "chat",
           title: `New message from ${senderName}`,
           body: body.slice(0, 120),
-          href: `/campus#chat-dm-${userId}`,
+          href: `/campus/chat/dm-${userId}`,
         });
       } catch {}
     }
-    // Clear notification badge for our own view.
-    try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).eq("href", `/campus#chat-dm-${peerId}`).is("read_at", null); } catch {}
+    // Clear notification badge for our own view (new + legacy hrefs).
+    try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).in("href", [`/campus/chat/dm-${peerId}`, `/campus#chat-dm-${peerId}`]).is("read_at", null); } catch {}
   }
 
   return (
-    <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]">
+    <>
+    {profileOpen && <ProfileSheet userId={peerId} onClose={() => setProfileOpen(false)} />}
+    <div className={`flex h-full ${fullScreen ? "min-h-0" : "min-h-[520px]"} flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]`}>
       <div className="flex items-center">
+        {fullScreen && (
+          <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        )}
         <div className="min-w-0 flex-1">
-          <ChatHeader name={peerId === userId ? "You" : peerLabel} subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined} />
+          <ChatHeader
+            name={peerId === userId ? "You" : peerLabel}
+            subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined}
+            onProfileClick={() => setProfileOpen(true)}
+          />
         </div>
-        <button onClick={onClose} aria-label="Close chat" className="mr-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
-          <X className="h-4 w-4" />
-        </button>
+        {!fullScreen && (
+          <button onClick={onClose} aria-label="Close chat" className="mr-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <div
         ref={scrollerRef}
-        className="chat-scroll h-[520px] flex-1 space-y-1.5 overflow-y-auto px-3 py-3"
+        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[520px]"} flex-1 space-y-1.5 overflow-y-auto px-3 py-3`}
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
@@ -171,5 +193,6 @@ export function DirectChat({
         placeholder="Type a message"
       />
     </div>
+    </>
   );
 }

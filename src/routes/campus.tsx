@@ -1,9 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { GroupChat } from "@/components/group-chat";
-import { DirectChat } from "@/components/direct-chat";
+import { ProfileSheet } from "@/components/profile-sheet";
 import {
   EMPTY_PROFILE,
   fetchStudyProfile,
@@ -322,8 +321,8 @@ function CampusPage() {
   const [favourites, setFavourites] = useState<Set<string>>(() => readSet("auguredu_campus_favourites_v1"));
   const [pinned, setPinned] = useState<Set<string>>(() => readSet("auguredu_campus_pinned_v1"));
   const [muted, setMuted] = useState<Set<string>>(() => readSet("auguredu_campus_muted_v1"));
-  const [selectedKind, setSelectedKind] = useState<"group" | "dm" | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
   const [groupQuery, setGroupQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState<"all" | "joined" | "open">("all");
@@ -475,27 +474,23 @@ function CampusPage() {
     return () => window.removeEventListener("focus", onStorage);
   }, [user?.id]);
 
-  // Deep-link: notifications carry /campus#chat-dm-<peerId> and
-  // /campus#chat-group-<groupId>. Open the exact thread on mount + hashchange.
+  // Deep-link compat: legacy /campus#chat-dm-<peerId> and
+  // /campus#chat-group-<groupId> now open the full-screen thread page.
   useEffect(() => {
     function applyHash() {
       const h = window.location.hash || "";
       const dm = h.match(/#chat-dm-([a-f0-9-]+)/i);
       const grp = h.match(/#chat-group-([a-f0-9-]+)/i);
       if (dm) {
-        setSelectedKind("dm");
-        setSelectedId(dm[1]);
-        setTab("chats");
+        navigate({ to: "/campus/chat/$thread", params: { thread: `dm-${dm[1]}` }, replace: true });
       } else if (grp) {
-        setSelectedKind("group");
-        setSelectedId(grp[1]);
-        setTab("chats");
+        navigate({ to: "/campus/chat/$thread", params: { thread: `group-${grp[1]}` }, replace: true });
       }
     }
     applyHash();
     window.addEventListener("hashchange", applyHash);
     return () => window.removeEventListener("hashchange", applyHash);
-  }, []);
+  }, [navigate]);
 
   // Realtime: new DMs / group messages / notifications refresh the list live.
   useEffect(() => {
@@ -674,22 +669,14 @@ function CampusPage() {
     });
   }, [people, profileHits, chatQuery, user?.id]);
 
-  const activeGroup = selectedKind === "group" ? joinedGroups.find((g) => g.id === selectedId) ?? null : null;
-  const activePerson = selectedKind === "dm" ? (people.find((p) => p.user_id === selectedId) ?? (selectedId ? ({ ...(EMPTY_PROFILE as any), user_id: selectedId, display_name: null, username: null, avatar_url: null } as Person) : null)) : null;
-
-  useEffect(() => {
-    if (activeGroup && activeGroup.id !== selectedId) {
-      setSelectedKind("group");
-      setSelectedId(activeGroup.id);
-    }
-  }, [activeGroup, selectedId]);
-
   const totalUnread = chatEntries.reduce((sum, e) => sum + e.unread, 0);
 
+  function openThread(kind: "dm" | "group", id: string) {
+    navigate({ to: "/campus/chat/$thread", params: { thread: `${kind}-${id}` } });
+  }
+
   function openEntry(entry: ChatEntry) {
-    setSelectedKind(entry.kind);
-    setSelectedId(entry.id);
-    setTab("chats");
+    openThread(entry.kind, entry.id);
   }
 
   function toggleSet(setter: React.Dispatch<React.SetStateAction<Set<string>>>, value: string) {
@@ -741,9 +728,7 @@ function CampusPage() {
     }
     toast.success(joined ? "You left the group." : "You joined the group.");
     if (!joined) {
-      setSelectedKind("group");
-      setSelectedId(id);
-      setTab("chats");
+      openThread("group", id);
     }
     load();
   }
@@ -856,7 +841,7 @@ function CampusPage() {
             </div>
 
             {tab === "chats" && (
-              <section className="relative mt-4 grid gap-4 lg:grid-cols-[minmax(330px,440px)_minmax(0,1fr)]">
+              <section className="relative mt-4">
                 <div className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0B141A]">
                   {filteredChatEntries.length === 0 ? (
                     <div className="p-8 text-center">
@@ -874,16 +859,23 @@ function CampusPage() {
                   ) : (
                     <ul className="divide-y divide-white/[0.06]">
                       {filteredChatEntries.map((entry) => {
-                        const selected = selectedId === entry.id && selectedKind === entry.kind;
                         return (
                           <li key={entry.key}>
                             <button
                               type="button"
                               onClick={() => openEntry(entry)}
-                              className={`flex w-full items-start gap-3 px-3 py-3 text-left transition-colors ${selected ? "bg-[#202C33]" : "hover:bg-[#111B21]"}`}
+                              className="flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-[#111B21]"
                             >
                               <span
-                                className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${selected ? "ring-2 ring-[#00A884] ring-offset-2 ring-offset-[#0B141A]" : ""}`}
+                                role="button"
+                                aria-label={entry.kind === "dm" ? `View ${entry.title} profile` : `Open ${entry.title}`}
+                                onClick={(e) => {
+                                  if (entry.kind === "dm") {
+                                    e.stopPropagation();
+                                    setProfileUserId(entry.id);
+                                  }
+                                }}
+                                className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                                 style={{ background: avatarColor(entry.title) }}
                               >
                                 {initials(entry.title)}
@@ -911,40 +903,6 @@ function CampusPage() {
                   )}
                 </div>
 
-                <div className="min-h-[520px]">
-                  {activeGroup && user ? (
-                    <GroupChat
-                      key={activeGroup.id}
-                      groupId={activeGroup.id}
-                      groupName={activeGroup.name}
-                      userId={user.id}
-                      senderName={senderName}
-                    />
-                  ) : activePerson && user ? (
-                    <DirectChat
-                      key={activePerson.user_id}
-                      userId={user.id}
-                      peerId={activePerson.user_id}
-                      peerLabel={personLabel(activePerson)}
-                      peerUsername={activePerson.username ?? undefined}
-                      senderName={senderName}
-                      onClose={() => {
-                        setSelectedKind(null);
-                        setSelectedId(null);
-                      }}
-                    />
-                  ) : (
-                    <div className="flex h-full min-h-[520px] items-center justify-center rounded-[24px] border border-dashed border-white/10 bg-[#111B21] p-8 text-center">
-                      <div>
-                        <MessagesSquare className="mx-auto h-10 w-10 text-[#00A884]" />
-                        <p className="mt-4 text-lg font-semibold">Open a chat</p>
-                        <p className="mt-2 max-w-sm text-sm text-white/55">
-                          Pick a group or a person from the list. You can text any discoverable campus student, even without completing your own study profile.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </section>
             )}
 
@@ -993,11 +951,7 @@ function CampusPage() {
                             </Link>
                             <button
                               type="button"
-                              onClick={() => {
-                                setSelectedKind("dm");
-                                setSelectedId(person.user_id);
-                                setTab("chats");
-                              }}
+                              onClick={() => openThread("dm", person.user_id)}
                               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
                             >
                               <MessageCircle className="h-3.5 w-3.5" /> Text yourself
@@ -1006,12 +960,13 @@ function CampusPage() {
                         ) : (
                           <div className="flex shrink-0 flex-col items-end gap-1.5">
                             <div className="flex gap-1.5">
-                              <Link
-                                to="/profile"
+                              <button
+                                type="button"
+                                onClick={() => setProfileUserId(person.user_id)}
                                 className="inline-flex items-center gap-1.5 rounded-full bg-[#202C33] px-3 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
                               >
                                 <Sparkles className="h-3.5 w-3.5" /> View profile
-                              </Link>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setAddToGroupId(addToGroupId === person.user_id ? null : person.user_id)}
@@ -1021,11 +976,7 @@ function CampusPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedKind("dm");
-                                  setSelectedId(person.user_id);
-                                  setTab("chats");
-                                }}
+                                onClick={() => openThread("dm", person.user_id)}
                                 className="inline-flex items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" /> Message
@@ -1132,11 +1083,7 @@ function CampusPage() {
                                 <Users className="h-3 w-3" /> Add people
                               </button>
                               <button
-                                onClick={() => {
-                                  setSelectedKind("group");
-                                  setSelectedId(g.id);
-                                  setTab("chats");
-                                }}
+                                onClick={() => openThread("group", g.id)}
                                 className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
                               >
                               <MessagesSquare className="h-3 w-3" /> Open chat
@@ -1224,11 +1171,7 @@ function CampusPage() {
                           {p.about && <p className="mt-2 line-clamp-2 text-xs text-white/55">{p.about}</p>}
                           <div className="mt-auto pt-2">
                             <button
-                              onClick={() => {
-                                setSelectedKind("dm");
-                                setSelectedId(p.user_id);
-                                setTab("chats");
-                              }}
+                              onClick={() => openThread("dm", p.user_id)}
                               className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
                             >
                               <MessageCircle className="h-3 w-3" /> Message
@@ -1290,6 +1233,7 @@ function CampusPage() {
         </nav>
       </main>
       <SiteFooter />
+      {profileUserId && <ProfileSheet userId={profileUserId} onClose={() => setProfileUserId(null)} />}
     </div>
   );
 }

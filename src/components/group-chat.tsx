@@ -3,6 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
+import { ProfileSheet } from "@/components/profile-sheet";
+import { ArrowLeft } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { AvatarInitials } from "@/components/chat-ui";
 
 type Msg = {
   id: string;
@@ -83,28 +87,88 @@ function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; user
   );
 }
 
+type Member = {
+  user_id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+};
+
 export function GroupChat({
   groupId,
   userId,
   senderName,
   groupName,
+  memberCount,
+  fullScreen,
 }: {
   groupId: string;
   userId: string;
   senderName: string;
   groupName?: string;
+  memberCount?: number | null;
+  fullScreen?: boolean;
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    async function loadMembers() {
+      setMembersLoading(true);
+      try {
+        const { data: memberRows } = await (supabase as any)
+          .from("study_group_members")
+          .select("user_id")
+          .eq("group_id", groupId)
+          .limit(100);
+        const ids = [...new Set(((memberRows ?? []) as any[]).map((m: any) => m.user_id).filter(Boolean))];
+        let resolved: Member[] = [];
+        if (ids.length) {
+          const { data: publicRows } = await (supabase as any)
+            .from("profiles")
+            .select("id, display_name, username, avatar_url")
+            .in("id", ids);
+          const byId = new Map<string, Member>();
+          for (const r of ((publicRows ?? []) as any[])) {
+            byId.set(r.id, { user_id: r.id, display_name: r.display_name, username: r.username, avatar_url: r.avatar_url });
+          }
+          resolved = ids.map((id: string) => byId.get(id) ?? { user_id: id, display_name: null, username: null, avatar_url: null });
+          // Self first.
+          resolved.sort((a, b) => Number(b.user_id === userId) - Number(a.user_id === userId));
+        }
+        if (alive) {
+          setMembers(resolved);
+          setMembersLoading(false);
+        }
+      } catch {
+        if (alive) {
+          setMembers([]);
+          setMembersLoading(false);
+        }
+      }
+    }
+    loadMembers();
+    return () => { alive = false; };
+  }, [groupId, userId]);
+
+  const memberName = (uid: string, fallback?: string) => {
+    const m = members.find((x) => x.user_id === uid);
+    if (m) return m.display_name || (m.username ? `@${m.username}` : fallback || "Student");
+    return fallback || "Student";
+  };
 
   const load = useCallback(async () => {
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
-        .eq("user_id", userId).eq("href", `/campus#chat-group-${groupId}`).is("read_at", null);
+        .eq("user_id", userId).in("href", [`/campus/chat/group-${groupId}`, `/campus#chat-group-${groupId}`]).is("read_at", null);
     } catch {}
     const { data, error } = await (supabase as any)
       .from("study_group_messages")
@@ -171,6 +235,7 @@ export function GroupChat({
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
+          onProfileClick={() => setProfileUserId(m.user_id)}
         />,
       );
     });
@@ -192,7 +257,7 @@ export function GroupChat({
           kind: "chat",
           title: groupName ? `New message in ${groupName}` : "New group message",
           body: `${senderName}: ${body.slice(0, 100)}`,
-          href: `/campus#chat-group-${groupId}`,
+          href: `/campus/chat/group-${groupId}`,
         })),
       );
     } catch {}
@@ -210,20 +275,54 @@ export function GroupChat({
     setText("");
     scrollBottom();
     void notifyMembers(body);
-    // Clear group notification badge for sender.
+    // Clear group notification badge for sender (new + legacy hrefs).
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
-        .eq("user_id", userId).eq("href", `/campus#chat-group-${groupId}`).is("read_at", null);
+        .eq("user_id", userId).in("href", [`/campus/chat/group-${groupId}`, `/campus#chat-group-${groupId}`]).is("read_at", null);
     } catch {}
   }
 
   return (
-    <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]">
-      <ChatHeader name={groupName ?? "Study group"} />
+    <>
+    {profileUserId && <ProfileSheet userId={profileUserId} onClose={() => setProfileUserId(null)} />}
+    <div className={`flex h-full ${fullScreen ? "min-h-0" : "min-h-[520px]"} flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]`}>
+      <div className="flex items-center">
+        {fullScreen && (
+          <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        )}
+        <div className="min-w-0 flex-1">
+          <ChatHeader name={groupName ?? "Study group"} subtitle={typeof memberCount === "number" ? `${memberCount} member${memberCount === 1 ? "" : "s"}` : undefined} />
+        </div>
+      </div>
+      <div className="border-b border-border/60 px-3 py-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Members — tap a name for their profile</p>
+        <div className="mt-1.5 flex gap-2 overflow-x-auto pb-1">
+          {membersLoading ? (
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Loading members</span>
+          ) : members.length === 0 ? (
+            <span className="text-xs text-muted-foreground">No member list yet — tap any message name to view a profile.</span>
+          ) : (
+            members.map((m) => (
+              <button
+                key={m.user_id}
+                type="button"
+                onClick={() => setProfileUserId(m.user_id)}
+                aria-label={`View ${memberName(m.user_id)} profile`}
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 py-1 pl-1 pr-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                <AvatarInitials name={memberName(m.user_id)} size="sm" />
+                <span className="max-w-32 truncate">{memberName(m.user_id)}{m.user_id === userId ? " (You)" : ""}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
       <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />
       <div
         ref={scrollerRef}
-        className="chat-scroll h-[520px] flex-1 space-y-1.5 overflow-y-auto px-3 py-3"
+        className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[520px]"} flex-1 space-y-1.5 overflow-y-auto px-3 py-3`}
       >
         {loading ? (
           <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
@@ -248,5 +347,6 @@ export function GroupChat({
         placeholder="Message your group"
       />
     </div>
+    </>
   );
 }

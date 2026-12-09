@@ -22,7 +22,15 @@ const KIND_STYLE: Record<string, string> = {
 
 // Every notification deep-links to the exact place it is about.
 function hrefFor(n: Notif): string | null {
-  if (n.href) return n.href;
+  if (n.href) {
+    const h = n.href;
+    // Legacy hash deep-links -> full-screen thread route.
+    const dm = h.match(/^\/campus#chat-dm-([a-f0-9-]+)/i);
+    if (dm) return `/campus/chat/dm-${dm[1]}`;
+    const grp = h.match(/^\/campus#chat-group-([a-f0-9-]+)/i);
+    if (grp) return `/campus/chat/group-${grp[1]}`;
+    return h;
+  }
   if (n.kind === "chat") return "/campus";
   if (n.kind === "xp" || n.kind === "study") return "/study-plan";
   if (n.kind === "payment") return "/profile";

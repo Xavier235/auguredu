@@ -37,18 +37,47 @@ export function AvatarInitials({ name, size = "md" }: { name: string; size?: "sm
   );
 }
 
-export function ChatHeader({ name, subtitle }: { name: string; subtitle?: string }) {
+export function ChatHeader({
+  name,
+  subtitle,
+  onProfileClick,
+}: {
+  name: string;
+  subtitle?: string;
+  onProfileClick?: () => void;
+}) {
   return (
     <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
-      <AvatarInitials name={name} />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold leading-tight">{name}</p>
-        {subtitle && <p className="truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</p>}
-        <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
-          <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
-          Active now
-        </p>
-      </div>
+      {onProfileClick ? (
+        <button
+          type="button"
+          onClick={onProfileClick}
+          aria-label={`View ${name} profile`}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full p-0.5 text-left transition-colors hover:bg-accent/40 active:bg-accent/60"
+        >
+          <AvatarInitials name={name} />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold leading-tight">{name}</span>
+            {subtitle && <span className="block truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</span>}
+            <span className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+              <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
+              Active now
+            </span>
+          </span>
+        </button>
+      ) : (
+        <>
+          <AvatarInitials name={name} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight">{name}</p>
+            {subtitle && <p className="truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</p>}
+            <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+              <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
+              Active now
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -61,6 +90,7 @@ export function ChatBubble({
   groupedBefore = false,
   groupedAfter = false,
   showTime = true,
+  onProfileClick,
 }: {
   mine: boolean;
   name?: string;
@@ -69,6 +99,7 @@ export function ChatBubble({
   groupedBefore?: boolean;
   groupedAfter?: boolean;
   showTime?: boolean;
+  onProfileClick?: () => void;
 }) {
   const showAvatar = !mine && !groupedBefore;
   const radius = mine
@@ -77,7 +108,18 @@ export function ChatBubble({
   return (
     <div className={`flex items-end gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
       {showAvatar ? (
-        <AvatarInitials name={name ?? "?"} size="sm" />
+        onProfileClick ? (
+          <button
+            type="button"
+            onClick={onProfileClick}
+            aria-label={name ? `View ${name} profile` : "View profile"}
+            className="shrink-0 rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <AvatarInitials name={name ?? "?"} size="sm" />
+          </button>
+        ) : (
+          <AvatarInitials name={name ?? "?"} size="sm" />
+        )
       ) : (
         !mine && <span className="w-6 shrink-0" />
       )}
@@ -90,7 +132,18 @@ export function ChatBubble({
           }`}
         >
           {!mine && name && !groupedBefore && (
-            <div className="mb-0.5 text-[11px] font-semibold text-gray-300">{name}</div>
+            onProfileClick ? (
+              <button
+                type="button"
+                onClick={onProfileClick}
+                aria-label={`View ${name} profile`}
+                className="mb-0.5 text-left text-[11px] font-semibold text-gray-300 underline-offset-2 hover:underline"
+              >
+                {name}
+              </button>
+            ) : (
+              <div className="mb-0.5 text-[11px] font-semibold text-gray-300">{name}</div>
+            )
           )}
           <div className="whitespace-pre-wrap break-words">{body}</div>
         </div>
