@@ -2,16 +2,16 @@ export type SeasonalTheme = "christmas" | "newyear" | null;
 
 /**
  * Seasonal UI window.
- * - Christmas: Dec 25 only (as clarified 9 Dec 2026 — widens easily to 21–25 if needed)
- * - New Year: Jan 1 only (New Year's Day)
+ * - Christmas: Dec 25–26 (2 days, per 9 Dec 2026 update)
+ * - New Year: Jan 1–4 (4 days, per 9 Dec 2026 update)
  *
  * Returns null outside those dates so nothing releases early.
  */
 export function getSeasonalTheme(now: Date = new Date()): SeasonalTheme {
   const month = now.getMonth(); // 0 = Jan, 11 = Dec
   const day = now.getDate();
-  if (month === 11 && day === 25) return "christmas";
-  if (month === 0 && day === 1) return "newyear";
+  if (month === 11 && (day === 25 || day === 26)) return "christmas";
+  if (month === 0 && day >= 1 && day <= 4) return "newyear";
   return null;
 }
 
