@@ -1,10 +1,12 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v16";
-const RUNTIME_CACHE = "augur-runtime-v16";
+const CORE_CACHE = "augur-core-v17";
+const RUNTIME_CACHE = "augur-runtime-v17";
 
+// NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
+// shell here made the old home keep reappearing after deploys (the cached
+// shell referenced the old bundle). Navigations are network-first anyway.
+// v17: drops the stale v16 cache that held the pre-move homepage.
 const CORE_ASSETS = [
-  "/",
-  "/quiz",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",

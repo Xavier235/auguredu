@@ -22,6 +22,9 @@ import {
 import { cleanAugurText } from "@/lib/text-clean";
 import { MicButton, SpeakButton } from "@/components/voice";
 import { CitationMaker } from "@/components/citation-maker";
+import { ThesisSync } from "@/components/thesis-sync";
+import { CodeChecker } from "@/components/code-checker";
+import { SeminarGenerator } from "@/components/seminar-generator";
 import { LectureRecorder } from "@/components/lecture-recorder";
 import {
   Send,
@@ -39,7 +42,10 @@ import {
   BrainCircuit,
   X,
   Globe,
+  Copy,
+  Check,
 } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 import { toast } from "sonner";
 import { z } from "zod";
 import { askLecturer, getMyMemory, clearMyMemory } from "@/lib/chat.functions";
@@ -115,6 +121,7 @@ function ChatPage() {
   const [uploading, setUploading] = useState(false);
   const [quiz, setQuiz] = useState<{ name: string; cards: { q: string; a: string }[]; opts: string[][]; i: number; score: number; picked: number | null; done: boolean } | null>(null);
   const [showCite, setShowCite] = useState(false);
+  const [showGrad, setShowGrad] = useState<null | "thesis" | "code" | "seminar">(null);
   const [showRecorder, setShowRecorder] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<
     { path: string; name: string; mimeType: string } | null
@@ -634,9 +641,9 @@ function ChatPage() {
 
           {/* Chat pane */}
           <section className="glass flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
-            <div ref={scrollRef} className="chat-scroll flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
+            <div ref={scrollRef} className="chat-scroll min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6 sm:p-5 sm:pb-8">
               {messages.length === 0 && !sending && (
-                <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onPick={(q) => setInput(q)} />
+                <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onPick={(q) => setInput(q)} onOpenPanel={(k) => setShowGrad(k)} />
               )}
               {messages.map((m) => (
                 <Bubble key={m.id} m={m} />
@@ -762,6 +769,9 @@ function ChatPage() {
                   >
                     🎓 Scholarships
                   </button>
+                  <button onClick={() => setShowGrad((v) => (v === "thesis" ? null : "thesis"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📚 Thesis sync</button>
+                  <button onClick={() => setShowGrad((v) => (v === "code" ? null : "code"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">⌨️ Code checker</button>
+                  <button onClick={() => setShowGrad((v) => (v === "seminar" ? null : "seminar"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📊 Seminar slides</button>
                 </div>
               )}
               {showCite && !isProfessor && (
@@ -779,6 +789,15 @@ function ChatPage() {
                     }}
                   />
                 </div>
+              )}
+              {showGrad === "thesis" && !isProfessor && (
+                <div className="mb-2"><ThesisSync isPremium={isPremium} /></div>
+              )}
+              {showGrad === "code" && !isProfessor && (
+                <div className="mb-2"><CodeChecker /></div>
+              )}
+              {showGrad === "seminar" && !isProfessor && (
+                <div className="mb-2"><SeminarGenerator /></div>
               )}
               {isProfessor ? (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · JAMB · WAEC · NECO exam coach</p>
@@ -885,7 +904,7 @@ function ChatPage() {
   );
 }
 
-function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: string) => void }) {
+function EmptyHint({ activeRoom, onPick, onOpenPanel }: { activeRoom: string; onPick?: (q: string) => void; onOpenPanel?: (k: "thesis" | "code" | "seminar") => void }) {
   const persona = personaForRoom(activeRoom);
   const room = ROOMS.find((r) => r.id === persona) ?? ROOMS[0];
   const suggestions =
@@ -910,6 +929,13 @@ function EmptyHint({ activeRoom, onPick }: { activeRoom: string; onPick?: (q: st
           </button>
         ))}
       </div>
+      {persona !== "professor" && onOpenPanel && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button onClick={() => onOpenPanel("thesis")} className="min-h-[44px] rounded-full bg-primary/10 px-4 py-2 text-xs font-semibold text-primary">📚 Thesis sync</button>
+          <button onClick={() => onOpenPanel("code")} className="min-h-[44px] rounded-full bg-primary/10 px-4 py-2 text-xs font-semibold text-primary">⌨️ Code checker</button>
+          <button onClick={() => onOpenPanel("seminar")} className="min-h-[44px] rounded-full bg-primary/10 px-4 py-2 text-xs font-semibold text-primary">📊 Seminar slides</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -943,8 +969,20 @@ function renderContent(text: string) {
 
 function Bubble({ m }: { m: Message }) {
   const mine = m.role === "user";
+  const [copied, setCopied] = useState(false);
+  const clean = cleanAugurText(m.content);
+  const handleCopy = async () => {
+    const ok = await copyText(clean);
+    if (ok) {
+      setCopied(true);
+      toast.success("Copied");
+      window.setTimeout(() => setCopied(false), 1600);
+    } else {
+      toast.error("Copy failed — long-press the text to copy");
+    }
+  };
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`group flex ${mine ? "justify-end" : "justify-start"}`}>
       <div
         className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm sm:max-w-[85%] sm:px-4 ${
           mine
@@ -965,8 +1003,11 @@ function Bubble({ m }: { m: Message }) {
             ))}
           </div>
         )}
-        <div className="whitespace-pre-wrap break-words leading-relaxed">
-          {cleanAugurText(m.content).split("\n").map((line, i) => (
+        <div
+          className="select-text whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]"
+          style={{ WebkitTouchCallout: "default" } as React.CSSProperties}
+        >
+          {clean.split("\n").map((line, i) => (
             <div key={i}>{renderContent(line)}</div>
           ))}
         </div>
@@ -991,7 +1032,26 @@ function Bubble({ m }: { m: Message }) {
             </ul>
           </div>
         )}
-        {!mine && m.content.trim().length > 0 && <SpeakButton text={cleanAugurText(m.content)} />}
+        <div className="mt-2 flex items-center gap-2">
+          {!mine && m.content.trim().length > 0 && <SpeakButton text={clean} />}
+          {m.content.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={handleCopy}
+              aria-label={copied ? "Copied" : "Copy message"}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-all ${
+                copied
+                  ? "bg-emerald-500/15 text-emerald-500"
+                  : mine
+                    ? "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+              } opacity-100 sm:opacity-70 sm:group-hover:opacity-100 sm:focus-visible:opacity-100`}
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

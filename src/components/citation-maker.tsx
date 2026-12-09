@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * Citation generator (client-side template, no backend):
@@ -21,11 +22,11 @@ export function CitationMaker() {
   const harvard = `${surname} (${yr}) ${head}. ${where}.`;
 
   const copy = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyText(text);
+    if (ok) {
       setCopied(key);
       setTimeout(() => setCopied(null), 1500);
-    } catch {}
+    }
   };
 
   const inputCls = "w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary";

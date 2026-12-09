@@ -319,6 +319,13 @@ body { max-width: 100%; }
 }
 /* Prevent double-tap zoom delay */
 a, button { touch-action: manipulation; }
+/* Copyable chat text: allow long-press select on mobile/PWA */
+.select-text,
+[style*="WebkitTouchCallout"] {
+  -webkit-touch-callout: default;
+  user-select: text;
+  -webkit-user-select: text;
+}
 /* Readable tables on phones: allow scroll */
 .table-wrapper, .overflow-x-auto {
   -webkit-overflow-scrolling: touch;

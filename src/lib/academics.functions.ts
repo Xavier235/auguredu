@@ -244,3 +244,34 @@ Return ONLY JSON: {"script":"string"}`,
     if (!script) throw new Error("Could not build the audio summary, please try again.");
     return { script };
   });
+
+// ---------------- Graduate seminar slide generator ----------------
+
+export type SeminarSlide = { title: string; points: string[]; notes: string };
+
+export const buildSeminarSlides = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ topic: z.string().min(3).max(300), department: z.string().max(120).default("") }).parse(d),
+  )
+  .handler(async ({ data }): Promise<{ slides: SeminarSlide[] }> => {
+    const parsed = await askJson(
+      "You are a Nigerian postgraduate supervisor turning a raw topic into an examiner-ready seminar presentation.",
+      `Build a 10-12 slide seminar outline for this research topic: ${data.topic}.${data.department ? ` Department: ${data.department}.` : ""}
+Structure: slide 1 title slide, then introduction & problem, background, literature review, objectives, methodology, results, implications, limitations, conclusion, references slide.
+Each slide: title (short), 3-5 bullet points (specific, no filler), speaker notes (2-3 sentences telling the presenter what to say, with timing cue).
+Write for a Nigerian university examiner: clear Nigerian context, no invented statistics or fake citations.
+
+Return ONLY JSON: {"slides":[{"title":"string","points":["string"],"notes":"string"}]}`,
+    );
+    const slides = ((parsed?.slides ?? []) as any[])
+      .slice(0, 12)
+      .map((s: any) => ({
+        title: clean(s.title),
+        points: Array.isArray(s.points) ? s.points.slice(0, 6).map((p: unknown) => clean(p)).filter(Boolean) : [],
+        notes: clean(s.notes),
+      }))
+      .filter((s: SeminarSlide) => s.title && s.points.length > 0);
+    if (slides.length < 6) throw new Error("Could not build a full seminar outline, please try again.");
+    return { slides };
+  });

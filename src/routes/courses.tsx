@@ -10,7 +10,11 @@ import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 import { loadDynamicCourses, toCourseSourceEntry } from "@/lib/dynamic-catalog";
 import { topicMatch, TOPIC_SUGGESTIONS } from "@/lib/topic-index";
-import { Search, ExternalLink, Globe, BookOpen, Crown, Star, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { Search, ExternalLink, Globe, BookOpen, Crown, Star, Loader2, RefreshCw, WifiOff, BookMarked, FlaskConical, Presentation } from "lucide-react";
+import { ThesisSync } from "@/components/thesis-sync";
+import { CodeChecker } from "@/components/code-checker";
+import { SeminarGenerator } from "@/components/seminar-generator";
+import { getMyProfileBadges } from "@/lib/chat.functions";
 
 export const Route = createFileRoute("/courses")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -63,6 +67,9 @@ function CoursesPage() {
   const [error, setError] = useState("");
   const [liveUnavailable, setLiveUnavailable] = useState(false);
   const [libLimit, setLibLimit] = useState(60);
+  const [tool, setTool] = useState<null | "thesis" | "code" | "seminar">(null);
+  const [isPremium, setIsPremium] = useState(false);
+  useEffect(() => { getMyProfileBadges({}).then((r: any) => setIsPremium((r?.subscription_tier ?? "free") !== "free")).catch(() => {}); }, []);
   const requestRef = useRef(0);
   const mountedRef = useRef(true);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
@@ -172,6 +179,20 @@ function CoursesPage() {
             ))}
           </div>
         </form>
+
+        <div className="mt-6 w-full min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Graduate tools — one tap, no flows</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setTool(tool === "thesis" ? null : "thesis")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-semibold"><BookMarked className="h-4 w-4 text-primary" /> Thesis sync</button>
+            <button type="button" onClick={() => setTool(tool === "code" ? null : "code")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-semibold"><FlaskConical className="h-4 w-4 text-primary" /> Code checker</button>
+            <button type="button" onClick={() => setTool(tool === "seminar" ? null : "seminar")} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-semibold"><Presentation className="h-4 w-4 text-primary" /> Seminar slides</button>
+          </div>
+          <div className="mt-3 min-w-0">
+            {tool === "thesis" && <ThesisSync isPremium={isPremium} />}
+            {tool === "code" && <CodeChecker />}
+            {tool === "seminar" && <SeminarGenerator />}
+          </div>
+        </div>
 
         {error && !loading && (
           <div role="alert" className="glass mt-6 flex flex-col items-start justify-between gap-3 rounded-3xl border border-amber-300/30 p-5 md:flex-row md:items-center">

@@ -69,7 +69,10 @@ export function DashboardContinue() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem("auguredu_coursework_v1");
-      if (raw) setTasks(JSON.parse(raw));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setTasks(parsed);
+      }
       setStreak(loadStreak().current ?? 0);
     } catch {}
   }, []);
