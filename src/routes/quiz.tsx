@@ -3,17 +3,20 @@ import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { QUIZ_SETS, QUIZ_SUBJECTS } from "@/data/examBank";
+import { QUIZ_SETS, QUIZ_SUBJECTS, departmentsOf } from "@/data/examBank";
+import type { QuizDepartment } from "@/data/examBank";
 import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
 import { saveDraft, loadDraft, saveResult, loadBestMap, clearDraft } from "@/lib/quiz-progress";
 import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
 import type { GuestQuestion } from "@/data/examBank";
 
+const DEPT_LABEL: Record<QuizDepartment, string> = { arts: "Arts", commercial: "Commercial", science: "Science" };
+
 export const Route = createFileRoute("/quiz")({
   head: () => ({
     meta: pageMeta({
       title: "Quiz — JAMB/WAEC/NECO | Augur.edu",
-      description: "Free instant practice quizzes for JAMB, WAEC and NECO in Use of English, Mathematics and Physics. Start now, get your score and explanations instantly — no sign-in needed.",
+      description: "Free instant practice quizzes for JAMB, WAEC and NECO across Arts, Commercial and Science subjects — English, Mathematics, Physics, Chemistry, Biology, Literature, Government, Economics, Accounts and more. Start now, get your score and explanations instantly — no sign-in needed.",
       path: "/quiz",
     }),
     links: canonical("/quiz"),
@@ -30,7 +33,10 @@ function QuizPage() {
   const [online, setOnline] = useState(true);
   const [best, setBest] = useState(loadBestMap());
   const [boardFilter, setBoardFilter] = useState<"all" | "jamb" | "waec" | "neco">("all");
-  const visibleSets = QUIZ_SETS.filter((s) => boardFilter === "all" ? s.board === "jamb" || s.board === "waec" || s.board === "neco" : s.board === boardFilter);
+  const [deptFilter, setDeptFilter] = useState<"all" | QuizDepartment>("all");
+  const boardSets = QUIZ_SETS.filter((s) => boardFilter === "all" ? s.board === "jamb" || s.board === "waec" || s.board === "neco" : s.board === boardFilter);
+  const deptCounts = (["arts", "commercial", "science"] as const).map((d) => ({ dept: d, count: boardSets.filter((s) => departmentsOf(s).includes(d)).length }));
+  const visibleSets = deptFilter === "all" ? boardSets : boardSets.filter((s) => departmentsOf(s).includes(deptFilter));
 
   useEffect(() => {
     const sync = () => setOnline(navigator.onLine);
@@ -86,7 +92,7 @@ function QuizPage() {
             {online ? "Offline-ready — works without internet" : "Offline mode — quiz still works, answers save on this device"}
           </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Quiz — JAMB, WAEC {"&"} NECO</h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO style questions in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO questions across Arts, Commercial and Science subjects, in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
         </div>
 
         {!set && (
@@ -96,10 +102,21 @@ function QuizPage() {
               <button key={b} onClick={() => setBoardFilter(b)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${boardFilter === b ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{b === "all" ? "All boards" : b.toUpperCase()}</button>
             ))}
           </div>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button onClick={() => setDeptFilter("all")} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === "all" ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>All departments · {boardSets.length}</button>
+            {deptCounts.map(({ dept, count }) => (
+              <button key={dept} onClick={() => setDeptFilter(dept)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === dept ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{DEPT_LABEL[dept]} · {count}</button>
+            ))}
+          </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">
             {visibleSets.map(s => (
               <button key={s.id} onClick={() => start(s.id)} className="rounded-3xl border border-border bg-card p-6 text-left transition-colors hover:border-primary/40">
-                <div className="text-[11px] uppercase tracking-widest text-primary">{s.board.toUpperCase()} style</div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-primary">
+                  <span>{s.board.toUpperCase()} style</span>
+                  {departmentsOf(s).map((d) => (
+                    <span key={d} className={`rounded-full border px-2 py-0.5 normal-case tracking-normal ${d === "arts" ? "border-violet-400/40 text-violet-300 dark:text-violet-300" : d === "commercial" ? "border-amber-400/40 text-amber-600 dark:text-amber-300" : "border-sky-400/40 text-sky-600 dark:text-sky-300"}`}>{DEPT_LABEL[d]}</span>
+                  ))}
+                </div>
                 <h2 className="mt-2 font-display text-xl font-semibold">{s.subject}</h2>
                 <p className="mt-2 text-sm text-muted-foreground">{s.description}</p>
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Start quiz <ArrowRight className="h-4 w-4" /></div>
