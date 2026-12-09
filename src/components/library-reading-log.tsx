@@ -53,10 +53,10 @@ export function LibraryReadingLog() {
           </p>
         </div>
         <Link
-          to="/library"
+          to="/courses"
           className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-accent/10"
         >
-          Open the library <ArrowRight className="h-4 w-4" />
+          Open Course Notes <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 

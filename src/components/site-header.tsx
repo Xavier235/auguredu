@@ -47,7 +47,6 @@ export function SiteHeader() {
       links: alphabeticalBy(
         [
           { to: "/exam", label: "Exams" },
-          { to: "/library", label: "Library" },
           { to: "/study-plan", label: "Study Plan" },
           { to: "/timetable", label: "Timetable" },
           { to: "/quiz", label: "Quiz" },
@@ -240,7 +239,7 @@ export function SiteHeader() {
       {/* Mobile drawer */}
       {open && (
         <div className="xl:hidden">
-          <div className="glass-strong mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl p-4">
+          <div className="mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
             <form
               onSubmit={submitSearch}
               className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2"
@@ -250,7 +249,7 @@ export function SiteHeader() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search Augur…"
-                className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </form>
 
@@ -270,7 +269,7 @@ export function SiteHeader() {
                         className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                           isActive(link.to)
                             ? "bg-primary text-primary-foreground"
-                            : "text-foreground hover:bg-muted"
+                            : "text-popover-foreground hover:bg-muted"
                         }`}
                       >
                         {link.label}

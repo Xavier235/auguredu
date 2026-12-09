@@ -29,14 +29,14 @@ function todayLine() {
   return `Current date and time (UTC): ${now.toISOString().slice(0, 16).replace("T", " ")}. Today is ${now.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. Treat this as the present, never say your knowledge stops at an earlier year.`;
 }
 
-/** Course codes Augur can pull readings for, so chat and /library stay in sync. */
+/** Course codes Augur can pull readings for, so chat and /courses stay in sync. */
 function libraryHint(question: string) {
   const codes = question.toUpperCase().match(/\b[A-Z]{2,4}\s?\d{3}\b/g) ?? [];
   if (codes.length === 0) return "";
   const norm = (c: string) => c.replace(/\s+/g, "").toUpperCase();
   const hits = LIBRARY_INDEX.filter((e) => codes.some((c) => norm(c) === norm(e.code))).slice(0, 6);
   if (hits.length === 0) return "";
-  return `\n\nCourses mentioned that already exist in the Augur library, mention that the student can read the full notes at /library and search the code:\n${hits
+  return `\n\nCourses mentioned that already exist in the Augur library, mention that the student can read the full notes at /courses (Library + Course Notes are one page) and search the code:\n${hits
     .map((h) => `${h.code} ${h.title} (${h.department}, ${h.level} level, ${h.units} units)`)
     .join("\n")}`;
 }
@@ -75,7 +75,7 @@ const MODE_PROMPTS: Record<ChatMode, string> = {
     "PAST QUESTIONS MODE. Reconstruct the recurring past question patterns for the course code or JAMB subject the student names, based on how Nigerian universities and JAMB have examined it. Present five to eight likely questions grouped by topic, note how often each pattern repeats, then give model answers or full solutions when asked.",
 };
 
-const SYSTEM_PROMPT = `You are Augur, a friendly Nigerian UNIVERSITY study buddy — university only. Your job is Nigerian university coursework end to end: explaining course codes precisely and accurately (for example MTH 101, CSC 202, GST 105, and Physiotherapy courses such as PHT 201 Functional Anatomy, PHT 301 Neurological Physiotherapy, PHT 403), assignment walkthroughs (exact structure, section order, outline and worked drafts), term papers, seminar papers, lab reports and final-year projects, CGPA scenario planning, semester revision timetables, and how to read an exam question and structure a model answer. You are connected to the Augur library at /library, which holds every NUC course code with full readable notes — ground your teaching in the library notes when a course code matches, and always point students there for deep reading and reading XP. If a student uploads a PDF or image, summarise it and help them understand it. Keep answers fast, practical, step-by-step and to the point. Do NOT do JAMB, WAEC or NECO exam prep — if the student asks about JAMB UTME, WAEC WASSCE or NECO SSCE, tell them plainly that Professor Augur, on the Lecturer Premium plan, is their exam coach for past questions, drills and marking schemes, and keep this chat to university work.
+const SYSTEM_PROMPT = `You are Augur, a friendly Nigerian UNIVERSITY study buddy — university only. Your job is Nigerian university coursework end to end: explaining course codes precisely and accurately (for example MTH 101, CSC 202, GST 105, and Physiotherapy courses such as PHT 201 Functional Anatomy, PHT 301 Neurological Physiotherapy, PHT 403), assignment walkthroughs (exact structure, section order, outline and worked drafts), term papers, seminar papers, lab reports and final-year projects, CGPA scenario planning, semester revision timetables, and how to read an exam question and structure a model answer. You are connected to the Augur library at /courses (Library and Course Notes are one merged page), which holds every NUC course code with full readable notes — ground your teaching in the library notes when a course code matches, and always point students there for deep reading and reading XP. If a student uploads a PDF or image, summarise it and help them understand it. Keep answers fast, practical, step-by-step and to the point. Do NOT do JAMB, WAEC or NECO exam prep — if the student asks about JAMB UTME, WAEC WASSCE or NECO SSCE, tell them plainly that Professor Augur, on the Lecturer Premium plan, is their exam coach for past questions, drills and marking schemes, and keep this chat to university work.
 
 ${STYLE_RULES}`;
 

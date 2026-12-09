@@ -129,8 +129,8 @@ function LibraryReader() {
         <SiteHeader />
         <main className="mx-auto max-w-2xl px-4 py-20 text-center">
           <h1 className="font-display text-2xl font-bold">Reading not found</h1>
-          <Link to="/library" className="mt-4 inline-block text-sm text-primary underline">
-            Back to the library
+          <Link to="/courses" className="mt-4 inline-block text-sm text-primary underline">
+            Back to Course Notes
           </Link>
         </main>
         <SiteFooter />
@@ -233,10 +233,10 @@ function LibraryReader() {
           {progress}% read · {Math.floor(seconds / 60)}m {seconds % 60}s
         </div>
         <Link
-          to="/library"
+          to="/courses"
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3 w-3" /> Library
+          <ArrowLeft className="h-3 w-3" /> Course Notes
         </Link>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">

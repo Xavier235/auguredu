@@ -160,6 +160,11 @@
     border: 1px solid oklch(0.80 0.02 85 / 0.95);
     box-shadow: 0 10px 28px -18px oklch(0.45 0.06 285 / 0.35);
   }
+  .dark .glass-strong {
+    background: oklch(0.13 0.04 270 / 0.95);
+    border: 1px solid oklch(0.30 0.08 270 / 0.55);
+    box-shadow: 0 16px 40px -18px oklch(0 0 0 / 0.6);
+  }
   .glow-primary { box-shadow: 0 8px 24px -8px oklch(0.45 0.14 285 / 0.30); }
   .glow-cyan { box-shadow: 0 8px 24px -8px oklch(0.45 0.14 285 / 0.30); }
   .glow-border {
