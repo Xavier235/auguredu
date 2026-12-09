@@ -19,7 +19,7 @@ import {
 type CourseworkTask = { id: string; title: string; kind: string; due: string; done: boolean };
 
 const card =
-  "flex flex-col rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm";
+  "flex min-w-0 flex-col break-words rounded-3xl border border-border bg-card p-4 sm:p-5 text-card-foreground shadow-sm";
 
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return "";
@@ -210,7 +210,7 @@ export function DashboardContinue() {
 
   if (loading) {
     return (
-      <section className="mx-auto max-w-7xl px-6 pt-8">
+      <section className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6">
         <p className="text-sm font-semibold text-foreground">Continue</p>
         <p className="mt-1 text-sm text-muted-foreground">Loading where you left off…</p>
       </section>
@@ -220,7 +220,7 @@ export function DashboardContinue() {
   return (
     <>
       {/* Adapts to how you read */}
-      <section className="mx-auto max-w-7xl px-6 pt-6">
+      <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card px-5 py-4">
           <div>
             <p className="text-sm font-semibold text-foreground">Adapts to how you read</p>
@@ -233,14 +233,14 @@ export function DashboardContinue() {
             <button
               onClick={() => { setPref(style.pref === "short" ? null : "short"); setStyle(loadStyle()); }}
               aria-pressed={style.pref === "short"}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${style.pref === "short" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
+              className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold break-words ${style.pref === "short" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
             >
               Short answers
             </button>
             <button
               onClick={() => { setPref(style.pref === "deep" ? null : "deep"); setStyle(loadStyle()); }}
               aria-pressed={style.pref === "deep"}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${style.pref === "deep" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
+              className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold break-words ${style.pref === "deep" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
             >
               Deep explanations
             </button>
@@ -249,7 +249,7 @@ export function DashboardContinue() {
       </section>
 
       {format === "quiz" ? (
-        <section className="mx-auto max-w-7xl px-6 pt-4">
+        <section className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">
           <Link to="/quiz" onClick={() => recordTap("quiz")} className="flex items-center justify-between gap-3 rounded-3xl border border-amber-500/40 bg-card px-5 py-4">
             <div>
               <p className="text-sm font-semibold text-foreground">Question of the day</p>
@@ -263,11 +263,11 @@ export function DashboardContinue() {
       ) : null}
 
       {/* Continue / pick up where you left off */}
-      <section aria-label="Continue" className="mx-auto max-w-7xl px-6 pt-8">
+      <section aria-label="Continue" className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6">
         <h2 className="text-2xl font-semibold text-foreground md:text-3xl">
           Continue — pick up where you left off
         </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {continueCards.map((c) => (
             <div key={c.key} className={card}>
               <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-border bg-muted text-primary">
@@ -290,7 +290,7 @@ export function DashboardContinue() {
       </section>
 
       {/* Today's focus + streak */}
-      <section className="mx-auto max-w-7xl px-6 pt-6">
+      <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-orange-500/30 bg-orange-500/10 text-orange-500">
@@ -315,7 +315,7 @@ export function DashboardContinue() {
       </section>
 
       {/* For you / trending */}
-      <section className="mx-auto max-w-7xl px-6 pt-6">
+      <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-xl font-semibold text-foreground md:text-2xl">{forYouTitle}</h2>
@@ -325,7 +325,7 @@ export function DashboardContinue() {
             Browse all notes <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-3 flex max-w-full gap-2 overflow-x-auto scroll-smooth pb-1">
           {forYou.map((c: any) => (
             <Link
               key={c.code + c.title}

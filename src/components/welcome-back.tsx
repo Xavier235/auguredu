@@ -118,10 +118,10 @@ export function WelcomeBack() {
   };
 
   return (
-    <section aria-label="Welcome back" className="mx-auto max-w-7xl px-6 pt-6">
-      <div className="rounded-2xl border border-border bg-card px-4 py-3">
+    <section aria-label="Welcome back" className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
+      <div className="min-w-0 rounded-2xl border border-border bg-card px-3 py-3 sm:px-4">
         {/* Row 1: avatar + full greeting + @username (no truncate — preserves 10b2914 fix) */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-sm font-bold text-foreground">
             {showAvatar ? (
               <img
@@ -135,7 +135,7 @@ export function WelcomeBack() {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-lg font-bold leading-tight text-foreground whitespace-normal break-words">{greeting}, <span className="text-primary">{displayName}</span></p>
+            <p className="font-display text-[clamp(1.05rem,4.5vw,1.2rem)] font-bold leading-snug text-foreground whitespace-normal break-words [text-wrap:balance]">{greeting}, <span className="text-primary">{displayName}</span></p>
             {username ? (
               <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
                 <button
@@ -156,7 +156,7 @@ export function WelcomeBack() {
             )}
           </div>
           {complete ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
               <Check className="h-3 w-3" /> Profile complete
             </span>
           ) : null}
@@ -176,9 +176,9 @@ export function WelcomeBack() {
             </span>
           ) : null}
           <div className="ml-auto flex items-center gap-1.5">
-            <Link to="/predictor" title="Run prediction" aria-label="Run prediction" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-primary hover:bg-accent"><TrendingUp className="h-4 w-4" /></Link>
-            <Link to="/profile" title="View history" aria-label="View history" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><History className="h-4 w-4" /></Link>
-            <Link to="/pricing" title="Pricing" aria-label="Pricing" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><GraduationCap className="h-4 w-4" /></Link>
+            <Link to="/predictor" title="Run prediction" aria-label="Run prediction" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-primary hover:bg-accent"><TrendingUp className="h-4 w-4" /></Link>
+            <Link to="/profile" title="View history" aria-label="View history" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><History className="h-4 w-4" /></Link>
+            <Link to="/pricing" title="Pricing" aria-label="Pricing" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground hover:bg-accent"><GraduationCap className="h-4 w-4" /></Link>
           </div>
         </div>
         {/* Profile nudge — incomplete only, non-blocking */}
@@ -190,7 +190,7 @@ export function WelcomeBack() {
               </p>
               <Link
                 to="/profile"
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
               >
                 Complete profile <ArrowRight className="h-3 w-3" />
               </Link>

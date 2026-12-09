@@ -63,12 +63,12 @@ export function FeatureBanner() {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center justify-center gap-1 px-2 py-1.5 sm:gap-3 sm:px-6">
         <Megaphone className="h-3.5 w-3.5 shrink-0 text-primary" />
-        <p className="min-w-0 flex-1 text-center text-xs leading-snug text-muted-foreground sm:text-sm">
+        <p className="min-w-0 flex-1 text-center text-xs leading-snug text-muted-foreground break-words sm:text-sm">
           <span className="font-medium text-foreground">{current.text}</span>
           {" · "}
-          <Link to={current.to} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
+          <Link to={current.to} className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">
             {current.cta} <ArrowRight className="h-3 w-3" />
           </Link>
         </p>
@@ -77,25 +77,26 @@ export function FeatureBanner() {
             <button
               onClick={() => step(-1)}
               aria-label="Previous announcement"
-              className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-            <span className="flex items-center gap-1" aria-label={`Announcement ${idx + 1} of ${visible.length}`}>
+            <span className="hidden items-center gap-1 min-[560px]:flex" aria-label={`Announcement ${idx + 1} of ${visible.length}`}>
               {visible.map((a, i) => (
                 <button
                   key={a.id}
                   onClick={() => setIdx(i)}
                   aria-label={`Go to announcement ${i + 1}`}
                   aria-current={i === idx % visible.length}
-                  className={`h-1.5 rounded-full ${i === idx % visible.length ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/30"}`}
-                />
+                  className={`flex min-h-[44px] min-w-[44px] items-center justify-center sm:min-h-0 sm:min-w-0`}>
+                    <span className={`h-1.5 rounded-full ${i === idx % visible.length ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/30"}`} />
+                </button>
               ))}
             </span>
             <button
               onClick={() => step(1)}
               aria-label="Next announcement"
-              className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -104,7 +105,7 @@ export function FeatureBanner() {
         <button
           onClick={dismiss}
           aria-label="Dismiss announcement"
-          className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="h-3.5 w-3.5" />
         </button>
