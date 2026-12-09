@@ -30,6 +30,8 @@ import {
   Zap,
 } from "lucide-react";
 import { tierLabel } from "@/lib/payments-config";
+import { isCreatorEmail, resolveRole, loadStoredRole, saveStoredRole, type Role } from "@/lib/roles";
+import { loadStyle, setPref } from "@/lib/reading-style";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -109,6 +111,14 @@ function ProfilePage() {
   const [usernameError, setUsernameError] = useState("");
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [readPref, setReadPref] = useState<"short" | "deep" | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setSelectedRole(resolveRole({ email: user.email, stored: loadStoredRole(user.id) }));
+    setReadPref(loadStyle().pref);
+  }, [user?.id, user?.email]);
 
   useEffect(() => {
     if (!authLoading && !user) navigate({ to: "/auth" });
@@ -299,6 +309,11 @@ function ProfilePage() {
                       <Crown className="h-3 w-3" /> {tierLabel(profile.subscription_tier)}
                     </span>
                   )}
+                  {selectedRole && (
+                    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${selectedRole === "Creator" ? "border-amber-500/50 bg-amber-500/15 text-amber-600 dark:text-amber-300" : "border-border bg-muted text-muted-foreground"}`}>
+                      {selectedRole === "Creator" ? "Creator · Founder" : selectedRole}
+                    </span>
+                  )}
                 </h1>
                 {profile?.username && (
                   <div className="mt-1 text-sm font-medium text-primary">@{profile.username}</div>
@@ -400,6 +415,52 @@ function ProfilePage() {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Role + reading preference (alerts: Creator hard-set for founder, others pick Student/Lecturer) */}
+          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="role">Role</Label>
+              <select
+                id="role"
+                value={selectedRole ?? "Student"}
+                disabled={isCreatorEmail(user?.email)}
+                onChange={(e) => {
+                  const r = e.target.value as Role;
+                  setSelectedRole(r);
+                  saveStoredRole(user?.id, r);
+                  // Persist for others to see in Campus (best-effort if column exists)
+                  (supabase as any).from("study_profiles").update({ role: r }).eq("user_id", user?.id).then(() => {}).catch(() => {});
+                }}
+                className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="Student">Student</option>
+                <option value="Lecturer">Lecturer</option>
+                <option value="Creator" disabled={!isCreatorEmail(user?.email)}>
+                  Creator (Founder only)
+                </option>
+              </select>
+              {isCreatorEmail(user?.email) && (
+                <span className="text-xs font-semibold text-amber-600 dark:text-amber-300">Creator · Founder of AugurEdu</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2" role="group" aria-label="Reading preference">
+              <span className="text-xs text-muted-foreground">I prefer:</span>
+              <button
+                onClick={() => { const v = readPref === "short" ? null : "short"; setPref(v); setReadPref(v); }}
+                aria-pressed={readPref === "short"}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "short" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
+              >
+                Short answers
+              </button>
+              <button
+                onClick={() => { const v = readPref === "deep" ? null : "deep"; setPref(v); setReadPref(v); }}
+                aria-pressed={readPref === "deep"}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "deep" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
+              >
+                Deep explanations
+              </button>
+            </div>
           </div>
 
           {/* Edit form */}

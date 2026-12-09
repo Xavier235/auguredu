@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { Megaphone, X } from "lucide-react";
 
 export function AnnouncementBar() {
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(true);
+  // Replaced by FeatureBanner on the preview (ported globally later).
+  if (pathname === "/home-preview") return null;
   if (!open) return null;
   return (
     <div className="relative z-40 flex items-center justify-center gap-3 border-b border-cyan-300/20 bg-gradient-to-r from-cyan-400/15 via-violet-500/15 to-fuchsia-500/10 px-4 py-2 text-center text-xs text-cyan-50">

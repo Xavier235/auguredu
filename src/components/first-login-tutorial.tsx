@@ -6,6 +6,7 @@ import {
   ClipboardList,
   MessagesSquare,
   ClipboardList as HomeworkIcon,
+  UserRound,
   X,
   ArrowRight,
   ArrowLeft,
@@ -16,33 +17,38 @@ const KEY = "auguredu_first_login_tutorial_v1";
 
 const STEPS = [
   {
+    icon: UserRound,
+    title: "1. Set up your profile first",
+    body: "Add a photo, pick your @username, and set your university & department — classmates find you by @username.",
+  },
+  {
     icon: Sparkles,
-    title: "Welcome to your dashboard",
+    title: "2. Welcome to your dashboard",
     body: "This is your home after you sign in. Your greeting is at the top, homework is first, then tools, then your readiness.",
   },
   {
     icon: TrendingUp,
-    title: "1. Predictor first",
+    title: "3. Predictor next",
     body: "Run the JAMB predictor in about 60 seconds. You get an honest admission chance, not a guess.",
   },
   {
     icon: BookOpen,
-    title: "2. Course notes",
+    title: "4. Course notes",
     body: "91 NUC certified courses in one place. Search CSC 101 or any course code, free notes with source links.",
   },
   {
     icon: ClipboardList,
-    title: "3. Exams & Quiz",
+    title: "5. Exams & Quiz",
     body: "Exams is for university & Post-UTME (uni-paced). Quiz is for JAMB / WAEC / NECO. Pick your lane.",
   },
   {
     icon: MessagesSquare,
-    title: "4. Campus",
+    title: "6. Campus",
     body: "Find classmates by @username, start group chats and check profiles before you message.",
   },
   {
     icon: HomeworkIcon,
-    title: "5. Homework board",
+    title: "7. Homework board",
     body: "Assignments, deadlines and past questions in one amber band. Never miss a submission.",
   },
 ];

@@ -4,6 +4,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WelcomeBack } from "@/components/welcome-back";
 import { FirstLoginTutorial } from "@/components/first-login-tutorial";
+import { DashboardContinue } from "@/components/dashboard-continue";
+import { FeatureBanner } from "@/components/feature-banner";
 import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowRight,
@@ -18,6 +20,7 @@ import {
   BellRing,
   Lightbulb,
   Check,
+  UserRound,
 } from "lucide-react";
 
 export const Route = createFileRoute("/home-preview")({
@@ -256,15 +259,28 @@ function GuestHome() {
             Your grades, without <span className="text-primary">the guesswork</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">
-            Course notes, an AI study buddy, past questions and your homework
-            board in one calm place.
+            Notes scattered across WhatsApp, 11PM panic, no idea if you are
+            ready — Augur puts your courses, predictions and homework in one
+            calm place.
           </p>
+          <div className="mx-auto mt-5 grid max-w-xl gap-2 text-left">
+            {[
+              "Admission chance in 60 seconds — honest, not a guess",
+              "91 NUC courses with free notes & source links",
+              "Study Buddy free 20/day + homework board that never forgets",
+            ].map((b) => (
+              <li key={b} className="flex items-start gap-2 text-sm text-foreground">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </div>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               to="/predictor"
               className="inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
             >
-              Run admission predictor
+              Run prediction in 60 seconds
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
@@ -295,6 +311,35 @@ function GuestHome() {
               <p className="mt-0.5 text-xs text-muted-foreground">{s.s}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Profile importance — guests */}
+      <section className="mx-auto max-w-4xl px-6 pb-16">
+        <div className="rounded-[28px] border border-violet-500/25 bg-card p-6 text-card-foreground shadow-sm md:p-8">
+          <div className="flex flex-col items-start gap-4 md:flex-row md:items-center">
+            <div className={chip + " border border-violet-500/25 bg-violet-500/10 text-primary"}>
+              <UserRound className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-2xl font-semibold text-foreground">
+                Finish your profile in 2 minutes
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Photo, @username, university & department — so classmates can
+                find you by @username and start a chat in one tap.
+              </p>
+              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                People find you by @username on Campus.
+              </p>
+            </div>
+            <Link
+              to="/auth"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              Sign up & set up profile <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -517,17 +562,57 @@ function DashboardHome() {
       {/* Greeting tab — signed-in only (full greeting preserved) */}
       <WelcomeBack />
 
+      {/* Continue — what to do next, what you missed */}
+      <DashboardContinue />
+
       {/* Homework first — signed-in dashboard */}
       <section className="mx-auto max-w-7xl px-6 pt-8 pb-16 md:pb-20">
         <HomeworkBand />
       </section>
 
-      {/* Tools — signed-in */}
+      {/* Quick tools — signed-in daily habit */}
       <section className="mx-auto max-w-7xl px-6 pb-16 md:pb-20">
         <h2 className="text-3xl font-semibold text-foreground md:text-4xl">
-          Your tools, homework first
+          Quick tools
         </h2>
-        <ToolsGrid />
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { icon: MessageCircle, title: "Study Buddy", body: "Uni help, free 20/day.", to: "/chat", homework: false },
+            { icon: BookOpen, title: "Course notes", body: "91 NUC courses + library.", to: "/courses", homework: false },
+            { icon: FileText, title: "Exams", body: "Uni + Post-UTME, uni-paced.", to: "/exam", homework: true },
+            { icon: ClipboardList, title: "Quiz", body: "JAMB / WAEC / NECO drills.", to: "/quiz", homework: true },
+          ].map((t) => (
+            <Link
+              key={t.title}
+              to={t.to}
+              className={
+                t.homework
+                  ? "block rounded-3xl border border-amber-500/50 bg-card p-6 text-card-foreground shadow-[0_14px_30px_-16px_rgba(217,119,6,0.4)]"
+                  : card + " block"
+              }
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={
+                    t.homework
+                      ? chip + " border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
+                      : chip + " border border-border bg-muted text-primary"
+                  }
+                >
+                  <t.icon className="h-5 w-5" />
+                </span>
+                {t.homework ? (
+                  <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                    Daily
+                  </span>
+                ) : null}
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-foreground">{t.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t.body}</p>
+            </Link>
+          ))}
+        </div>
+
         <p className="mt-6 text-sm text-muted-foreground">
           Also:{" "}
           <Link to="/courses" className="font-semibold text-primary hover:underline">
@@ -580,6 +665,7 @@ function HomePreview() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
+      <FeatureBanner />
       <main>{isAuthed ? <DashboardHome /> : <GuestHome />}</main>
       <SiteFooter />
       {isAuthed ? <FirstLoginTutorial /> : null}

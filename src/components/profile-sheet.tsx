@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { resolveAvatarUrl } from "@/lib/avatar";
+import { isCreatorEmail, resolveRole, loadStoredRole } from "@/lib/roles";
 
 type ProfileRow = {
   id: string;
@@ -77,6 +78,13 @@ export function ProfileSheet({
   if (!userId) return null;
 
   const isSelf = user?.id === userId;
+  // Role: Creator hard-set for founder email (self), else stored/study role, default Student.
+  const selfRole = resolveRole({ email: user?.email, stored: loadStoredRole(user?.id) });
+  const viewedRole =
+    (study as any)?.role === "Creator" || (study as any)?.role === "Lecturer" || (study as any)?.role === "Student"
+      ? ((study as any).role as string)
+      : selfRole;
+  const role = isSelf ? selfRole : viewedRole;
   const name =
     profile?.display_name ||
     study?.display_name ||
@@ -160,6 +168,9 @@ export function ProfileSheet({
                     {name}
                     {isSelf ? " (You)" : ""}
                   </h2>
+                  <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${role === "Creator" ? "border-amber-500/50 bg-amber-500/15 text-amber-600 dark:text-amber-300" : "border-border bg-muted text-muted-foreground"}`}>
+                    {role === "Creator" ? "Creator · Founder" : role}
+                  </span>
                   {username ? (
                     <p className="text-sm font-semibold text-primary">@{username}</p>
                   ) : (
