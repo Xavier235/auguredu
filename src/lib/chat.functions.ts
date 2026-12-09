@@ -100,9 +100,10 @@ ${STYLE_RULES}`;
 
 // Per-feature free-tier daily caps. Paid users bypass via profiles.subscription_tier.
 // Source of truth for premium is profiles.subscription_tier (see getMyProfileBadges).
-// Professor Augur is premium-only: no free lecturer allowance.
+// Professor Augur free time use: 25 tokens per 4-hour window (governed client-side
+// in src/lib/professor-free.ts — text 1, image 3). Server allows free calls.
 export const FREE_CHAT_LIMIT = 20;
-const FREE_LIMITS = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 0 } as const;
+const FREE_LIMITS = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 25 } as const;
 type Feature = keyof typeof FREE_LIMITS;
 
 const PREMIUM_REQUIRED_MESSAGE = "Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock";
@@ -537,9 +538,8 @@ export const createThread = createServerFn({ method: "POST" })
     // Only two personas exist now. Legacy rooms (jamb-tutor, essay-coach, etc.)
     // fall back to Study Buddy so old links/threads never crash the chat.
     const room = data.room === "professor" ? "professor" : "study-buddy";
-    if (room === "professor") {
-      await requirePremium(context.supabase, context.userId);
-    }
+    // Professor free time use: any signed-in user may open a Professor thread.
+    // Free budget (25 tokens / 4h) is enforced client-side; Lecturer is unlimited.
     const { data: row, error } = await (context.supabase as any).from("chat_threads")
       .insert({ user_id: context.userId, room, title: data.title })
       .select()
@@ -993,9 +993,9 @@ export const askLecturer = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    // Professor Augur is Lecturer Premium only — gate FIRST so non-lecturer
-    // tiers never reach the model, the DB writes, or a quota call.
-    await requirePremium(supabase, userId);
+    // Professor Augur free time use: free users may call with a client-governed
+    // 4-hour token budget (25 tokens, text=1 image=3). Lecturer tier is unlimited.
+    // No server quota gate here — the client blocks exhausted sends + handoff.
     if (matchesExamQuestion(data.question, await liveExamQuestions(supabase, userId))) {
       throw new Error(EXAM_BLOCK_MESSAGE);
     }
@@ -1102,7 +1102,7 @@ export const getMyUsage = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const limits = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 0 };
+    const limits = { chat: FREE_CHAT_LIMIT, flashcards: 5, lecturer: 25 };
     // Prefer the RPC; on any error fall back to counting today's user messages
     // so the usage banner never breaks the chat module.
     try {

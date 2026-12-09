@@ -55,6 +55,17 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { askLecturer, getMyMemory, clearMyMemory } from "@/lib/chat.functions";
 import { messagesToPdf, slugForFile } from "@/lib/chat-pdf";
+import {
+  getProfessorFreeState,
+  consumeProfessorTokens,
+  saveLastProfessorPrompt,
+  getLastProfessorPrompt,
+  professorTokenCost,
+  formatCountdown,
+  PROFESSOR_FREE_BUDGET,
+  PROFESSOR_FREE_WINDOW_MS,
+  type ProfessorFreeState,
+} from "@/lib/professor-free";
 
 const searchSchema = z.object({ t: z.string().uuid().optional() });
 
@@ -136,6 +147,9 @@ function ChatPage() {
   const [tier, setTier] = useState<string>("free");
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [profFree, setProfFree] = useState<ProfessorFreeState>(() => getProfessorFreeState(null));
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [showProfExhausted, setShowProfExhausted] = useState(false);
 
   const isPremium = !!tier && tier !== "free";
   // Professor Augur requires the Lecturer tier specifically, not just any paid plan.
@@ -157,6 +171,15 @@ function ChatPage() {
       .then((r: any) => setTier(r?.subscription_tier ?? "free"))
       .catch(() => setTier("free"));
     refreshUsage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  useEffect(() => {
+    setProfFree(getProfessorFreeState(user?.id));
+    const id = window.setInterval(() => {
+      setNowTick(Date.now());
+      setProfFree(getProfessorFreeState(user?.id));
+    }, 1000);
+    return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -220,10 +243,13 @@ function ChatPage() {
 
   async function newThread(room = "study-buddy") {
     if (room === "professor" && !isLecturer) {
-      setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
-      toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
-      navigate({ to: "/pricing" });
-      return;
+      const st = getProfessorFreeState(user?.id);
+      setProfFree(st);
+      if (st.exhausted) {
+        setShowProfExhausted(true);
+        return;
+      }
+      // Free time use: 25 tokens / 4h window — opening the tab is free.
     }
     try {
       const t = await create({ data: { room: personaForRoom(room), title: "New chat" } });
@@ -237,12 +263,37 @@ function ChatPage() {
 
   function openProfessor() {
     if (!isLecturer) {
-      setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
-      toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
-      navigate({ to: "/pricing" });
-      return;
+      const st = getProfessorFreeState(user?.id);
+      setProfFree(st);
+      if (st.exhausted) {
+        setShowProfExhausted(true);
+        return;
+      }
     }
     void newThread("professor");
+  }
+
+  // Exhausted free Professor -> carry the last Professor prompt into Study Buddy.
+  async function handOffToStudyBuddy() {
+    const last = getLastProfessorPrompt(user?.id) || input.trim();
+    setShowProfExhausted(false);
+    setBanner(null);
+    try {
+      const t = await create({ data: { room: "study-buddy", title: "New chat" } });
+      setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
+      navigate({ to: "/chat", search: { t: t.id } });
+      setSidebarOpen(false);
+      if (last) {
+        setInput(last);
+        toast.success("Carried your question over to Study Buddy — tap send");
+      } else {
+        toast.success("Switched to Study Buddy");
+      }
+    } catch (e: any) {
+      // Never a dead end: at least keep the prompt in the composer.
+      if (last) setInput(last);
+      toast.error(e.message ?? "Couldn't open Study Buddy");
+    }
   }
 
   // Web sources travel transiently in the send/ask return value (the live
@@ -292,22 +343,26 @@ function ChatPage() {
     toast.success(`${file.name} attached`);
   }
 
-  async function submit(override?: string) {
+  async function submit(override?: string, forceRoom?: string) {
     const text = override ?? input;
+    const sendAsProfessor = forceRoom ? forceRoom === "professor" : isProfessor;
     if (!text.trim() && !pendingAttachment) return;
     if (sending) return;
     setBanner(null);
     let threadId = activeIdParam;
     if (!threadId) {
-      // No active thread: start the persona the user is in. Study Buddy is
-      // always allowed; Professor needs premium (also gated on the server).
-      if (isProfessor && !isLecturer) {
-        setBanner("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock.");
-        toast.error("Professor Augur is a Lecturer Premium feature \u2014 upgrade to unlock");
-        navigate({ to: "/pricing" });
-        return;
+      // No active thread: start the persona the user is in.
+      if (sendAsProfessor && !isLecturer) {
+        const st = getProfessorFreeState(user?.id);
+        setProfFree(st);
+        const cost = professorTokenCost(!!(pendingAttachment && pendingAttachment.mimeType.startsWith("image/")));
+        if (st.remaining < cost) {
+          saveLastProfessorPrompt(text, user?.id);
+          setShowProfExhausted(true);
+          return;
+        }
       }
-      const persona = isProfessor ? "professor" : "study-buddy";
+      const persona = sendAsProfessor ? "professor" : "study-buddy";
       try {
         const t = await create({ data: { room: persona, title: "New chat" } });
         setThreads((cur) => [{ ...t, updated_at: new Date().toISOString() }, ...cur]);
@@ -319,6 +374,19 @@ function ChatPage() {
       }
     }
 
+    // Free Professor budget: text = 1 token, image attachment = 3 tokens.
+    if (sendAsProfessor && !isLecturer) {
+      const cost = professorTokenCost(!!(pendingAttachment && pendingAttachment.mimeType.startsWith("image/")));
+      const next = consumeProfessorTokens(cost, user?.id);
+      if (!next) {
+        setProfFree(getProfessorFreeState(user?.id));
+        saveLastProfessorPrompt(text, user?.id);
+        setShowProfExhausted(true);
+        return;
+      }
+      setProfFree(next);
+      saveLastProfessorPrompt(text || input, user?.id);
+    }
     setSending(true);
     // Optimistic user message
     const attachments = pendingAttachment
@@ -338,7 +406,7 @@ function ChatPage() {
     setPendingAttachment(null);
 
     try {
-      if (isProfessor) {
+      if (sendAsProfessor) {
         // Professor Augur: deep/pro model server-side; reads text only.
         if (attToSend.length > 0) {
           toast.error("Professor Augur reads text \u2014 attach files in Study Buddy");
@@ -553,14 +621,26 @@ function ChatPage() {
             >
               <GraduationCap className="h-4 w-4 shrink-0" /> Professor
               {!isLecturer ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                  <Lock className="h-3 w-3" /> Premium
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                  Free · {profFree.remaining}
                 </span>
               ) : null}
             </button>
           </div>
         </div>
 
+
+        {!isLecturer && (
+          <div className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-center text-xs text-muted-foreground" aria-live="polite">
+            <GraduationCap className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+            <span>
+              Free Professor: <strong className="font-semibold text-foreground">{profFree.remaining} of {PROFESSOR_FREE_BUDGET} tokens left</strong>
+              {" · refreshes in "}
+              <strong className="font-semibold text-foreground">{formatCountdown(Math.max(0, profFree.windowStart + PROFESSOR_FREE_WINDOW_MS - nowTick))}</strong>
+              {profFree.exhausted ? " · free time is up" : ""}
+            </span>
+          </div>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
           {/* Sidebar */}
@@ -586,7 +666,7 @@ function ChatPage() {
                 </div>
                 <div className="grid gap-1.5">
                   {ROOMS.map((r) => {
-                    const locked = r.id === "professor" && !isLecturer;
+                    const locked = false; // Professor free time use — openProfessor checks the 4h budget
                     return (
                       <button
                         key={r.id}
@@ -596,8 +676,8 @@ function ChatPage() {
                         <r.icon className="h-4 w-4 shrink-0 text-primary" />
                         <span className="font-medium">{r.label}</span>
                         {locked ? (
-                          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                            <Lock className="h-3 w-3" /> Premium
+                          <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            Free time
                           </span>
                         ) : (
                           <span className="ml-auto hidden text-[10px] text-muted-foreground sm:block">{r.desc}</span>
@@ -921,6 +1001,43 @@ function ChatPage() {
           </section>
         </div>
       </main>
+      {showProfExhausted && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Free Professor time is up">
+          <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 text-center shadow-xl">
+            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            <h2 className="font-display text-xl font-semibold">Free time is up</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Free Professor refreshes in{" "}
+              <strong className="font-semibold text-foreground">{formatCountdown(Math.max(0, profFree.windowStart + PROFESSOR_FREE_WINDOW_MS - nowTick))}</strong>
+              {" · "}0 tokens left this window. Your last Professor question is saved below.
+            </p>
+            {getLastProfessorPrompt(user?.id) ? (
+              <p className="mt-3 line-clamp-3 rounded-2xl bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
+                "{getLastProfessorPrompt(user?.id)}"
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void handOffToStudyBuddy()}
+              className="btn-press mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              <Sparkles className="h-4 w-4" /> Continue in Study Buddy with that question
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowProfExhausted(false)}
+              className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+              Stay here
+            </button>
+            <Link to="/pricing" className="mt-3 inline-block text-xs font-medium text-primary underline underline-offset-2">
+              Upgrade for unlimited Professor Augur
+            </Link>
+          </div>
+        </div>
+      )}
       <SiteFooter />
     </div>
   );

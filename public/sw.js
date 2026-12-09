@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v33";
-const RUNTIME_CACHE = "augur-runtime-v33";
+const CORE_CACHE = "augur-core-v34";
+const RUNTIME_CACHE = "augur-runtime-v34";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
@@ -9,6 +9,7 @@ const RUNTIME_CACHE = "augur-runtime-v33";
 // v27: Seasonal window widened — Christmas Dec 25-26 (2 days), New Year Jan 1-4 (4 days) — v27 name forces purge of v26 caches.
 // v28: Remove duplicate account items (Profile/Insights/Settings/Pricing/Help/Admin) from menu drawer; they live only in the avatar bubble — v28 name forces purge of v27 caches.
 // v29: Quiz tab WAEC + NECO banks (5 subjects x 20 each, copyright-safe originals) + exam bank WAEC/NECO core subjects — v29 name forces purge of v28 caches.
+// v34: Professor Augur free time use — 25 tokens / 4h window (text 1, image 3), countdown + Study Buddy handoff with last prompt — v34 name forces purge of v33 caches.
 // v33: Notes Marketplace migrated off-device (shared Supabase) — v33 name forces purge of v32 caches.
 // v32: 5 new tools — CBT simulator (/cbt), Snap-to-solve (/snap), Voice tutor in /chat (already had mic), Scholarship finder (/scholarships), Notes marketplace (/notes-market) — v32 name forces purge of v31 caches.
 // v31: Full department coverage in /quiz — WAEC 20 + NECO 20 subjects x 20 Qs, JAMB 19 subjects x 10 Qs, Arts/Commercial/Science filters — v31 name forces purge of v30 caches.

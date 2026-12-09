@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CampusRouteImport } from './routes/campus'
+import { Route as CbtRouteImport } from './routes/cbt'
 import { Route as CgpaRouteImport } from './routes/cgpa'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CoursesRouteImport } from './routes/courses'
@@ -22,6 +23,7 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as HomePreviewRouteImport } from './routes/home-preview'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as InsightsRouteImport } from './routes/insights'
+import { Route as NotesMarketRouteImport } from './routes/notes-market'
 import { Route as PredictorRouteImport } from './routes/predictor'
 import { Route as PremiumToolsRouteImport } from './routes/premium-tools'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -29,9 +31,11 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as ScholarshipsRouteImport } from './routes/scholarships'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SnapRouteImport } from './routes/snap'
 import { Route as StudyPlanRouteImport } from './routes/study-plan'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TimetableRouteImport } from './routes/timetable'
@@ -71,6 +75,11 @@ const AuthRoute = AuthRouteImport.update({
 const CampusRoute = CampusRouteImport.update({
   id: '/campus',
   path: '/campus',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CbtRoute = CbtRouteImport.update({
+  id: '/cbt',
+  path: '/cbt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CgpaRoute = CgpaRouteImport.update({
@@ -113,6 +122,11 @@ const InsightsRoute = InsightsRouteImport.update({
   path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotesMarketRoute = NotesMarketRouteImport.update({
+  id: '/notes-market',
+  path: '/notes-market',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PredictorRoute = PredictorRouteImport.update({
   id: '/predictor',
   path: '/predictor',
@@ -148,6 +162,11 @@ const QuizRoute = QuizRouteImport.update({
   path: '/quiz',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScholarshipsRoute = ScholarshipsRouteImport.update({
+  id: '/scholarships',
+  path: '/scholarships',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -161,6 +180,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SnapRoute = SnapRouteImport.update({
+  id: '/snap',
+  path: '/snap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudyPlanRoute = StudyPlanRouteImport.update({
@@ -245,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRouteWithChildren
+  '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -253,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
+  '/notes-market': typeof NotesMarketRoute
   '/predictor': typeof PredictorRoute
   '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
@@ -260,9 +286,11 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
+  '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/snap': typeof SnapRoute
   '/study-plan': typeof StudyPlanRoute
   '/terms': typeof TermsRoute
   '/timetable': typeof TimetableRoute
@@ -285,6 +313,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRouteWithChildren
+  '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -293,6 +322,7 @@ export interface FileRoutesByTo {
   '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
+  '/notes-market': typeof NotesMarketRoute
   '/predictor': typeof PredictorRoute
   '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
@@ -300,9 +330,11 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
+  '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/snap': typeof SnapRoute
   '/study-plan': typeof StudyPlanRoute
   '/terms': typeof TermsRoute
   '/timetable': typeof TimetableRoute
@@ -326,6 +358,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
   '/campus': typeof CampusRouteWithChildren
+  '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
   '/courses': typeof CoursesRoute
@@ -334,6 +367,7 @@ export interface FileRoutesById {
   '/home-preview': typeof HomePreviewRoute
   '/how-it-works': typeof HowItWorksRoute
   '/insights': typeof InsightsRoute
+  '/notes-market': typeof NotesMarketRoute
   '/predictor': typeof PredictorRoute
   '/premium-tools': typeof PremiumToolsRoute
   '/pricing': typeof PricingRoute
@@ -341,9 +375,11 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
   '/quiz': typeof QuizRoute
+  '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/snap': typeof SnapRoute
   '/study-plan': typeof StudyPlanRoute
   '/terms': typeof TermsRoute
   '/timetable': typeof TimetableRoute
@@ -368,6 +404,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/campus'
+    | '/cbt'
     | '/cgpa'
     | '/chat'
     | '/courses'
@@ -376,6 +413,7 @@ export interface FileRouteTypes {
     | '/home-preview'
     | '/how-it-works'
     | '/insights'
+    | '/notes-market'
     | '/predictor'
     | '/premium-tools'
     | '/pricing'
@@ -383,9 +421,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/projects'
     | '/quiz'
+    | '/scholarships'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/snap'
     | '/study-plan'
     | '/terms'
     | '/timetable'
@@ -408,6 +448,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/campus'
+    | '/cbt'
     | '/cgpa'
     | '/chat'
     | '/courses'
@@ -416,6 +457,7 @@ export interface FileRouteTypes {
     | '/home-preview'
     | '/how-it-works'
     | '/insights'
+    | '/notes-market'
     | '/predictor'
     | '/premium-tools'
     | '/pricing'
@@ -423,9 +465,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/projects'
     | '/quiz'
+    | '/scholarships'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/snap'
     | '/study-plan'
     | '/terms'
     | '/timetable'
@@ -448,6 +492,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/auth'
     | '/campus'
+    | '/cbt'
     | '/cgpa'
     | '/chat'
     | '/courses'
@@ -456,6 +501,7 @@ export interface FileRouteTypes {
     | '/home-preview'
     | '/how-it-works'
     | '/insights'
+    | '/notes-market'
     | '/predictor'
     | '/premium-tools'
     | '/pricing'
@@ -463,9 +509,11 @@ export interface FileRouteTypes {
     | '/profile'
     | '/projects'
     | '/quiz'
+    | '/scholarships'
     | '/search'
     | '/settings'
     | '/sitemap.xml'
+    | '/snap'
     | '/study-plan'
     | '/terms'
     | '/timetable'
@@ -489,6 +537,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
   CampusRoute: typeof CampusRouteWithChildren
+  CbtRoute: typeof CbtRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
   CoursesRoute: typeof CoursesRoute
@@ -497,6 +546,7 @@ export interface RootRouteChildren {
   HomePreviewRoute: typeof HomePreviewRoute
   HowItWorksRoute: typeof HowItWorksRoute
   InsightsRoute: typeof InsightsRoute
+  NotesMarketRoute: typeof NotesMarketRoute
   PredictorRoute: typeof PredictorRoute
   PremiumToolsRoute: typeof PremiumToolsRoute
   PricingRoute: typeof PricingRoute
@@ -504,9 +554,11 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
   QuizRoute: typeof QuizRoute
+  ScholarshipsRoute: typeof ScholarshipsRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SnapRoute: typeof SnapRoute
   StudyPlanRoute: typeof StudyPlanRoute
   TermsRoute: typeof TermsRoute
   TimetableRoute: typeof TimetableRoute
@@ -556,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/campus'
       fullPath: '/campus'
       preLoaderRoute: typeof CampusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cbt': {
+      id: '/cbt'
+      path: '/cbt'
+      fullPath: '/cbt'
+      preLoaderRoute: typeof CbtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cgpa': {
@@ -614,6 +673,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notes-market': {
+      id: '/notes-market'
+      path: '/notes-market'
+      fullPath: '/notes-market'
+      preLoaderRoute: typeof NotesMarketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/predictor': {
       id: '/predictor'
       path: '/predictor'
@@ -663,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/scholarships': {
+      id: '/scholarships'
+      path: '/scholarships'
+      fullPath: '/scholarships'
+      preLoaderRoute: typeof ScholarshipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -682,6 +755,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/snap': {
+      id: '/snap'
+      path: '/snap'
+      fullPath: '/snap'
+      preLoaderRoute: typeof SnapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/study-plan': {
@@ -829,6 +909,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   CampusRoute: CampusRouteWithChildren,
+  CbtRoute: CbtRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
   CoursesRoute: CoursesRoute,
@@ -837,6 +918,7 @@ const rootRouteChildren: RootRouteChildren = {
   HomePreviewRoute: HomePreviewRoute,
   HowItWorksRoute: HowItWorksRoute,
   InsightsRoute: InsightsRoute,
+  NotesMarketRoute: NotesMarketRoute,
   PredictorRoute: PredictorRoute,
   PremiumToolsRoute: PremiumToolsRoute,
   PricingRoute: PricingRoute,
@@ -844,9 +926,11 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
   QuizRoute: QuizRoute,
+  ScholarshipsRoute: ScholarshipsRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SnapRoute: SnapRoute,
   StudyPlanRoute: StudyPlanRoute,
   TermsRoute: TermsRoute,
   TimetableRoute: TimetableRoute,
