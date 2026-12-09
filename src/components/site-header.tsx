@@ -1,14 +1,12 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Hexagon } from "lucide-react";
+import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { tierLabel } from "@/lib/payments-config";
 import { NotificationCenter } from "@/components/notification-center";
 import { useTheme } from "@/hooks/use-theme";
-import { Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { alphabeticalBy } from "@/lib/list-order";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +22,9 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const [q, setQ] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [verified, setVerified] = useState(false);
   const [tier, setTier] = useState<string>("free");
 
@@ -41,66 +41,51 @@ export function SiteHeader() {
     })();
   }, [user?.id]);
 
-  const navSections = [
-    {
-      label: "Study",
-      links: alphabeticalBy(
-        [
-          { to: "/exam", label: "Exams — Post-UTME & University" },
-          { to: "/study-plan", label: "Study Plan" },
-          { to: "/timetable", label: "Timetable" },
-          { to: "/quiz", label: "Quiz — JAMB/WAEC/NECO" },
-          { to: "/courses", label: "Course notes" },
-        ],
-        (link) => link.label,
-      ),
-    },
-    {
-      label: "Tools",
-      links: alphabeticalBy(
-        [
-          { to: "/cgpa", label: "CGPA" },
-          { to: "/premium-tools", label: "Premium Toolbox" },
-          { to: "/predictor", label: "JAMB Predictor" },
-          { to: "/projects", label: "Projects" },
-          ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),
-        ],
-        (link) => link.label,
-      ),
-    },
-    {
-      label: "Community",
-      links: alphabeticalBy(
-        [
-          { to: "/campus", label: "Campus" },
-          { to: "/chat", label: "Chat" },
-        ],
-        (link) => link.label,
-      ),
-    },
-    ...(user
-      ? [
-          {
-            label: "Account",
-            links: alphabeticalBy(
-              [
-                { to: "/profile", label: "My profile" },
-                { to: "/insights", label: "My insights" },
-                { to: "/settings", label: "Settings" },
-                { to: "/pricing", label: "Pricing" },
-                ...(user?.email?.toLowerCase().trim() === "ayindeadebola9@gmail.com"
-                  ? [{ to: "/admin", label: "Admin" }]
-                  : []),
-              ],
-              (link) => link.label,
-            ),
-          },
-        ]
-      : []),
-    {
-      label: "Help",
-      links: [{ to: "/how-it-works", label: "How it works & FAQ" }],
-    },
+  const isOwner = user?.email?.toLowerCase().trim() === "ayindeadebola9@gmail.com";
+
+  const studyLinks = [
+    { to: "/courses", label: "Course notes" },
+    { to: "/quiz", label: "Quiz" },
+    { to: "/exam", label: "Exams" },
+    { to: "/study-plan", label: "Study Plan" },
+    { to: "/timetable", label: "Timetable" },
+  ];
+  const toolsLinks = [
+    { to: "/premium-tools", label: "Premium Toolbox" },
+    { to: "/predictor", label: "Predictor" },
+    { to: "/cgpa", label: "CGPA" },
+    { to: "/projects", label: "Projects" },
+    ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),
+  ];
+  const accountLinks = [
+    { to: "/profile", label: "Profile" },
+    { to: "/insights", label: "Insights" },
+    { to: "/settings", label: "Settings" },
+    { to: "/pricing", label: "Pricing" },
+    { to: "/how-it-works", label: "Help" },
+    ...(isOwner ? [{ to: "/admin", label: "Admin" }] : []),
+  ];
+  const quickTiles = [
+    { to: "/courses", label: "Course notes", icon: BookOpen },
+    { to: "/quiz", label: "Quiz", icon: HelpCircle },
+    { to: "/exam", label: "Exams", icon: FileText },
+    { to: "/campus", label: "Campus", icon: Users },
+    { to: "/chat", label: "Chat", icon: MessageCircle },
+    { to: "/premium-tools", label: "Premium Toolbox", icon: Sparkles },
+  ];
+  const allLinks = [
+    { to: "/study-plan", label: "Study Plan" },
+    { to: "/timetable", label: "Timetable" },
+    { to: "/predictor", label: "Predictor" },
+    { to: "/cgpa", label: "CGPA" },
+    { to: "/projects", label: "Projects" },
+    ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),
+    { to: "/profile", label: "Profile" },
+    { to: "/insights", label: "Insights" },
+    { to: "/settings", label: "Settings" },
+    { to: "/pricing", label: "Pricing" },
+    { to: "/how-it-works", label: "Help" },
+    ...(isOwner ? [{ to: "/admin", label: "Admin" }] : []),
   ];
 
   const isActive = (path: string) =>
@@ -114,42 +99,41 @@ export function SiteHeader() {
     navigate({ to: "/search", search: { q: query } });
   }
 
+  const initial = user?.email?.trim().charAt(0).toUpperCase() || "A";
+
   return (
     <header className="header-glow-line sticky top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
-        <Link to="/" className="group relative flex items-center gap-3">
-          <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)]" />
-          <span className="flex flex-col leading-none">
-            <span className="logo-brand text-[18.4px]">augur<i>edu</i></span>
-            <span className="mt-1 hidden text-[8px] font-semibold uppercase tracking-[0.32em] text-cyan-200/70 sm:block">Predict · Elevate</span>
-          </span>
+      <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:px-6">
+        <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
+          <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
+          <span className="logo-brand text-[18.4px]">augur<i>edu</i></span>
         </Link>
 
-        {/* Compact desktop navigation, grouped by destination */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-1 xl:flex">
-          {navSections.map((section) => (
+        {/* Desktop: only Study, Tools, Campus, Chat */}
+        <nav aria-label="Main navigation" className="ml-2 hidden items-center gap-1 xl:flex">
+          {[
+            { label: "Study", links: studyLinks },
+            { label: "Tools", links: toolsLinks },
+          ].map((section) => (
             <DropdownMenu key={section.label}>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`nav-link-glow min-h-[44px] gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-primary/10 text-cyan-100 shadow-[inset_0_-3px_0_var(--color-primary)]" : "text-white/70 hover:text-white"}`}
+                  className={`nav-pop min-h-[44px] gap-1 rounded-full px-3 ${section.links.some((l) => isActive(l.to)) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
                 >
                   {section.label}
                   <ChevronDown className="h-3.5 w-3.5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-48">
+              <DropdownMenuContent align="start" className="min-w-44">
                 <DropdownMenuLabel>{section.label}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {section.links.map((link) => (
-                  <DropdownMenuItem key={link.to} asChild>
-                    <Link
-                      to={link.to}
-                      aria-current={isActive(link.to) ? "page" : undefined}
-                      className={isActive(link.to) ? "font-semibold text-primary" : ""}
-                    >
+                {section.links.map((link, i) => (
+                  <DropdownMenuItem key={link.to} asChild style={{ animation: `menuIn .3s ease ${i * 40}ms both` }}>
+                    <Link to={link.to} aria-current={isActive(link.to) ? "page" : undefined} className={isActive(link.to) ? "font-semibold text-primary" : ""}>
                       {link.label}
                     </Link>
                   </DropdownMenuItem>
@@ -157,159 +141,141 @@ export function SiteHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ))}
+          {[
+            { to: "/campus", label: "Campus" },
+            { to: "/chat", label: "Chat" },
+          ].map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              aria-current={isActive(link.to) ? "page" : undefined}
+              className={`nav-pop inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium ${isActive(link.to) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={toggle}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="h-11 w-11 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur hover:border-cyan-300/30 hover:text-cyan-200"
-        >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
-
-        {/* Desktop search */}
-        <form
-          onSubmit={submitSearch}
-          className="hidden items-center gap-2 rounded-full border border-border bg-background/50 px-3 py-1.5 2xl:flex"
-        >
-          <Search className="h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search…"
-            className="w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          />
-        </form>
-
-        {/* Desktop auth */}
-        <div className="ml-auto hidden md:block">
-          {user ? (
-            <div className="flex items-center gap-2">
-              <NotificationCenter />
-              {verified && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-                  <ShieldCheck className="h-3 w-3" /> Verified student
-                </span>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {/* Search icon → expands */}
+          <form onSubmit={submitSearch} className="hidden items-center xl:flex">
+            <div className={`flex items-center gap-2 rounded-full border border-border transition-all duration-300 ${searchOpen ? "w-44 border-primary/40 bg-background px-3 py-2" : "w-11 justify-center border-transparent"}`}>
+              <button type={searchOpen ? "submit" : "button"} onClick={() => { if (!searchOpen) { setSearchOpen(true); } }} aria-label="Search" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-accent">
+                <Search className="h-4 w-4 text-muted-foreground" />
+              </button>
+              {searchOpen && (
+                <input
+                  autoFocus
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onBlur={() => { if (!q.trim()) setSearchOpen(false); }}
+                  placeholder="Search…"
+                  className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                />
               )}
-              {tier !== "free" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300">
-                  <Crown className="h-3 w-3" /> {tierLabel(tier)}
-                </span>
-              )}
-              <span className="hidden text-sm text-muted-foreground xl:inline">
-                {user.email}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  await signOut();
-                  navigate({ to: "/" });
-                }}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </Button>
             </div>
-          ) : (
-            <Link to="/auth" className="pill-glossy pill-glossy-sm px-4 sm:px-6 py-2 text-sm font-semibold">
-              Sign in
-            </Link>
-          )}
-        </div>
+          </form>
 
-        {/* Mobile menu toggle */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => setOpen((v) => !v)}
-          className="h-11 w-11 shrink-0 rounded-full border-white/10 bg-white/[0.04] backdrop-blur xl:hidden"
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
+          <Button type="button" variant="outline" size="icon" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="h-11 w-11 shrink-0 rounded-full">
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+
+          {user ? (
+            <>
+              <span className="hidden md:inline-flex"><NotificationCenter /></span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label="Your account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-primary-foreground text-sm nav-pop">
+                    {initial}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-52">
+                  <DropdownMenuLabel>
+                    <span className="block max-w-44 truncate">{user.email}</span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {verified && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600 dark:text-emerald-300"><ShieldCheck className="h-3 w-3" /> Verified</span>}
+                      {tier !== "free" && <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-600 dark:text-amber-300"><Crown className="h-3 w-3" /> {tierLabel(tier)}</span>}
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {accountLinks.map((link, i) => (
+                    <DropdownMenuItem key={link.to} asChild style={{ animation: `menuIn .3s ease ${i * 40}ms both` }}>
+                      <Link to={link.to} aria-current={isActive(link.to) ? "page" : undefined} className={isActive(link.to) ? "font-semibold text-primary" : ""}>{link.label}</Link>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={async () => { await signOut(); navigate({ to: "/" }); }}>
+                    <LogOut className="mr-2 h-3.5 w-3.5" /> Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : (
+            <Link to="/auth" className="pill-glossy pill-glossy-sm whitespace-nowrap px-4 py-2 text-sm font-semibold">Sign in</Link>
+          )}
+
+          <Button type="button" variant="outline" size="icon" onClick={() => setOpen((v) => !v)} className="h-11 w-11 shrink-0 rounded-full xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
+        </div>
       </div>
 
-      {/* Mobile drawer */}
+      {/* Mobile drawer — short tiles + collapsible */}
       {open && (
         <div className="xl:hidden">
-          <div className="mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
-            <form
-              onSubmit={submitSearch}
-              className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2"
-            >
+          <div className="menu-drawer mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
+            <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search Augur…"
-                className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
             </form>
 
-            <nav aria-label="Main navigation" className="space-y-4">
-              {navSections.map((section) => (
-                <section key={section.label}>
-                  <h2 className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {section.label}
-                  </h2>
-                  <div className="grid min-w-0 grid-cols-2 gap-1">
-                    {section.links.map((link) => (
-                      <Link
-                        key={link.to}
-                        to={link.to}
-                        onClick={() => setOpen(false)}
-                        aria-current={isActive(link.to) ? "page" : undefined}
-                        className={`inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                          isActive(link.to)
-                            ? "bg-primary text-primary-foreground"
-                            : "text-popover-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              ))}
+            <nav aria-label="Main navigation" className="grid min-w-0 grid-cols-2 gap-2">
+              {quickTiles.map((tile, i) => {
+                const Icon = tile.icon;
+                return (
+                  <Link
+                    key={tile.to}
+                    to={tile.to}
+                    onClick={() => setOpen(false)}
+                    aria-current={isActive(tile.to) ? "page" : undefined}
+                    style={{ animationDelay: `${i * 50}ms` }}
+                    className={`menu-tile flex min-h-[64px] items-center gap-3 rounded-2xl border px-3 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95 ${isActive(tile.to) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60 hover:border-primary/40"}`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className="min-w-0 break-words">{tile.label}</span>
+                  </Link>
+                );
+              })}
             </nav>
+
+            <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-border bg-background/60 px-4 text-sm font-semibold nav-pop">
+              <span className="inline-flex items-center gap-2"><LayoutGrid className="h-4 w-4" /> All tools</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
+            </button>
+            {showAll && (
+              <nav aria-label="All tools" className="menu-tile mt-2 grid min-w-0 grid-cols-2 gap-1">
+                {allLinks.map((link) => (
+                  <Link key={link.to} to={link.to} onClick={() => setOpen(false)} aria-current={isActive(link.to) ? "page" : undefined} className={`inline-flex min-h-[44px] items-center rounded-xl px-3 py-2 text-sm font-medium ${isActive(link.to) ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
 
             <div className="mt-3 border-t border-border pt-3">
               {user ? (
-                <div className="space-y-2">
-                  <div className="px-2 text-xs text-muted-foreground truncate">
-                    {user.email}
+                <div className="flex items-center gap-2">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-semibold text-primary-foreground">{initial}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                    <button type="button" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-primary" onClick={async () => { setOpen(false); await signOut(); navigate({ to: "/" }); }}>
+                      <LogOut className="mr-1.5 h-3.5 w-3.5" /> Sign out
+                    </button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={async () => {
-                      setOpen(false);
-                      await signOut();
-                      navigate({ to: "/" });
-                    }}
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign out
-                  </Button>
+                  <span className="md:hidden"><NotificationCenter /></span>
                 </div>
               ) : (
-                <Link
-                  to="/auth"
-                  onClick={() => setOpen(false)}
-                  className="pill-glossy pill-glossy-sm block px-5 py-2 text-center text-sm font-medium"
-                >
-                  Sign in
-                </Link>
+                <Link to="/auth" onClick={() => setOpen(false)} className="pill-glossy pill-glossy-sm block min-h-[44px] px-5 py-2 text-center text-sm font-medium">Sign in</Link>
               )}
             </div>
           </div>
