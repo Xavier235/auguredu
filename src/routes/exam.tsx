@@ -10,16 +10,16 @@ import { toast } from "sonner";
 import { ExplainButton } from "@/components/explain-button";
 import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
-import { BANKED_SUBJECTS, SSCE_SUBJECTS } from "@/lib/exam-library";
+
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
     meta: pageMeta({
-      title: "Exams, JAMB, WAEC, NECO and University Practice | Augur.edu",
+      title: "Exams — Post-UTME & University | Augur.edu",
       description:
-        "Sit a timed computer based test for JAMB, Post UTME or any Nigerian university course code, get instant scoring and full explanations for every question.",
+        "Sit a timed university-paced CBT for Post-UTME or any university course, get instant scoring, a readiness score and full explanations for every question.",
       path: "/exam",
     }),
     links: canonical("/exam"),
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/exam")({
   component: ExamPage,
 });
 
-const JAMB_SUBJECTS = [
+const POST_UTME_SUBJECTS = [
   "Use of English",
   "Mathematics",
   "Physics",
@@ -56,12 +56,12 @@ function ExamPage() {
   const setLive = useServerFn(setLiveExamQuestions);
   const [saved, setSaved] = useState(false);
 
-  const [mode, setMode] = useState<"jamb" | "waec" | "neco" | "post-utme" | "course">("jamb");
+  const [mode, setMode] = useState<"post-utme" | "course">("post-utme");
   const [subject, setSubject] = useState("Use of English");
   const [custom, setCustom] = useState("");
   const [count, setCount] = useState(20);
   const [difficulty, setDifficulty] = useState<"easy" | "standard" | "hard">("standard");
-  const [minutesPerQ, setMinutesPerQ] = useState(1);
+  const [minutesPerQ, setMinutesPerQ] = useState(2);
   const [courseDepartment, setCourseDepartment] = useState(DEPARTMENTS[0]?.id ?? "");
   const [courseCode, setCourseCode] = useState("");
 
@@ -76,12 +76,7 @@ function ExamPage() {
 
   const courseOptions = COURSES.filter((course) => course.department === courseDepartment);
   const selectedCourse = courseOptions.find((course) => course.code === courseCode) ?? courseOptions[0];
-  const bankAvailable =
-    !custom.trim() &&
-    count <= 20 &&
-    ((mode === "jamb" && BANKED_SUBJECTS.jamb.includes(subject)) ||
-      (mode === "waec" && BANKED_SUBJECTS.waec.includes(subject)) ||
-      (mode === "neco" && BANKED_SUBJECTS.neco.includes(subject)));
+  const bankAvailable = false; // university-practice papers are generated fresh at university pace
 
   const running = !!questions && !submitted;
 
@@ -117,7 +112,7 @@ function ExamPage() {
       if (answers[i] === qq.answer) t.correct++;
       byTopic.set(k, t);
     });
-    save({ data: { board: mode, subject: topicName.slice(0, 120), score, total: questions.length, topics: Array.from(byTopic.values()).slice(0, 60) } }).catch(() => {});
+    save({ data: { board: mode === "course" ? "course" : "post-utme", subject: topicName.slice(0, 120), score, total: questions.length, topics: Array.from(byTopic.values()).slice(0, 60) } }).catch(() => {});
   }, [submitted]);
 
   const topicName =
@@ -133,7 +128,7 @@ function ExamPage() {
     const s =
       mode === "course"
         ? custom.trim() || (selectedCourse ? `${selectedCourse.code} ${selectedCourse.title}` : "")
-        : (mode === "jamb" || mode === "waec" || mode === "neco") && !custom.trim()
+        : !custom.trim()
           ? subject
           : custom.trim();
     if (!s || s.length < 2) {
@@ -190,22 +185,19 @@ function ExamPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <h1 className="font-display text-3xl font-bold sm:text-4xl">Exams</h1>
+        <h1 className="font-display text-3xl font-bold sm:text-4xl">Exams — Post-UTME {"&"} University</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Choose a prepared question-bank set or build a fresh practice test. Answer under the clock, then review your score
-          and explanations.
+          University-paced CBT only — Post-UTME screening and university courses. Answer under the clock, then review your
+          score, readiness and explanations.
         </p>
 
         {!questions && (
-          <div className="glass mt-8 space-y-5 rounded-3xl p-6">
+          <div className="mt-8 space-y-5 rounded-3xl border border-border bg-card p-6">
             <div>
               <h2 className="font-display text-lg font-semibold">Set up your test</h2>
               <div className="mt-3 flex flex-wrap gap-2">
                 {(
                   [
-                    ["jamb", "JAMB UTME"],
-                    ["waec", "WAEC"],
-                    ["neco", "NECO"],
                     ["post-utme", "Post UTME"],
                     ["course", "University course"],
                   ] as const
@@ -224,15 +216,15 @@ function ExamPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              {(mode === "jamb" || mode === "waec" || mode === "neco") && (
+              {mode === "post-utme" && (
                 <label className="text-sm">
-                  <span className="text-muted-foreground">{mode.toUpperCase()} subject</span>
+                  <span className="text-muted-foreground">Post-UTME subject</span>
                   <select
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
                   >
-                    {(mode === "jamb" ? JAMB_SUBJECTS : SSCE_SUBJECTS).map((s) => (
+                    {POST_UTME_SUBJECTS.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -325,22 +317,17 @@ function ExamPage() {
                   onChange={(e) => setMinutesPerQ(Number(e.target.value))}
                   className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
                 >
-                  <option value={1}>1 minute (JAMB pace)</option>
-                  <option value={2}>2 minutes</option>
-                  <option value={3}>3 minutes</option>
+                  <option value={1}>1 minute (steady pace)</option>
+                  <option value={2}>2 minutes (university pace)</option>
+                  <option value={3}>3 minutes (deep study pace)</option>
+                  <option value={4}>4 minutes (exam hall pace)</option>
                 </select>
               </label>
             </div>
 
-            {(mode === "jamb" || mode === "waec" || mode === "neco") && (
-              <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                {bankAvailable
-                  ? "Question-bank paper · up to 20 original syllabus-based questions, reshuffled for each sitting. These are practice questions, not official past-paper copies."
-                  : count > 20 && !custom.trim() && BANKED_SUBJECTS[mode as keyof typeof BANKED_SUBJECTS]?.includes(subject)
-                    ? "This prepared set contains 20 questions; a fresh practice paper will be generated for your larger selection."
-                    : "No prepared question-bank set for this selection yet. A fresh practice paper will be generated."}
-              </p>
-            )}
+            <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              Fresh university-paced practice paper generated for your selection — retake it to see if you are admission-ready.
+            </p>
 
             <button
               onClick={start}
@@ -363,7 +350,7 @@ function ExamPage() {
 
         {questions && q && !submitted && (
           <div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
-            <div className="glass min-w-0 rounded-3xl p-6">
+            <div className="min-w-0 rounded-3xl border border-border bg-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-semibold">{title}</h2>
@@ -465,7 +452,7 @@ function ExamPage() {
             </div>
             </div>
 
-            <aside className="glass hidden rounded-3xl p-5 xl:sticky xl:top-6 xl:block xl:self-start">
+            <aside className="hidden rounded-3xl border border-border bg-card p-5 xl:sticky xl:top-6 xl:block xl:self-start">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-display text-base font-semibold">Question map</h3>
                 <span className="text-xs font-medium text-muted-foreground">
@@ -508,7 +495,7 @@ function ExamPage() {
 
         {questions && submitted && (
           <div className="mt-8 grid gap-5 xl:grid-cols-2">
-            <div className="glass rounded-3xl p-6 text-center xl:col-span-2">
+            <div className="rounded-3xl border border-border bg-card p-6 text-center xl:col-span-2">
               <Trophy className="mx-auto h-8 w-8 text-primary" />
               <h2 className="mt-3 font-display text-2xl font-bold">
                 {score} of {questions.length} correct
@@ -538,7 +525,7 @@ function ExamPage() {
             {questions.map((qq, i) => {
               const right = answers[i] === qq.answer;
               return (
-                <div key={i} className="glass rounded-2xl p-5">
+                <div key={i} className="rounded-2xl border border-border bg-card p-5">
                   <div className="flex items-start gap-2">
                     {right ? (
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />

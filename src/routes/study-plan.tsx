@@ -5,6 +5,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PageHero } from "@/components/page-hero";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { LibraryReadingLog } from "@/components/library-reading-log";
 import {
   buildStudyPlan,
@@ -194,6 +196,16 @@ function CrashPlan() {
 }
 
 function StudyPlanPage() {
+  const { user } = useAuth();
+  const [myUniversity, setMyUniversity] = useState("");
+  useEffect(() => {
+    try { setMyUniversity(window.localStorage.getItem("auguredu_my_university") || ""); } catch {}
+    if (user?.id) {
+      supabase.from("profiles").select("school").eq("id", user.id).single().then(({ data }: any) => {
+        if (data?.school) setMyUniversity(data.school);
+      });
+    }
+  }, [user?.id]);
   const [currentCgpa, setCurrentCgpa] = useState(3.2);
   const [targetCgpa, setTargetCgpa] = useState(4.0);
   const [unitsCompleted, setUnitsCompleted] = useState(60);
@@ -267,6 +279,13 @@ function StudyPlanPage() {
           title={<>Personal <span className="text-gradient">study workflow</span>.</>}
           lede={<>Tell us your target. We&apos;ll tell you exactly how many hours to study and turn each day you show up into a streak with rewards.</>}
         />
+          <div className="mt-5 flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 sm:flex-row sm:items-center">
+            <label className="flex-1 text-sm">
+              <span className="font-medium">My university — type yours</span>
+              <input value={myUniversity} onChange={(e) => setMyUniversity(e.target.value)} placeholder="e.g. University of Lagos — or type any university" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+            </label>
+            <button type="button" onClick={async () => { const v = myUniversity.trim(); if (!v) return; try { window.localStorage.setItem("auguredu_my_university", v); } catch {} if (user) { await supabase.from("profiles").update({ school: v }).eq("id", user.id); toast.success("Saved to your profile"); } else { toast.success("Saved on this device"); } }} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Save</button>
+          </div>
           <div className="mt-5">
             <Link
               to="/cgpa"

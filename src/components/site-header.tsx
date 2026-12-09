@@ -46,10 +46,10 @@ export function SiteHeader() {
       label: "Study",
       links: alphabeticalBy(
         [
-          { to: "/exam", label: "Exams" },
+          { to: "/exam", label: "Exams — Post-UTME & University" },
           { to: "/study-plan", label: "Study Plan" },
           { to: "/timetable", label: "Timetable" },
-          { to: "/quiz", label: "Quiz" },
+          { to: "/quiz", label: "Quiz — JAMB/WAEC/NECO" },
           { to: "/courses", label: "Course notes" },
         ],
         (link) => link.label,

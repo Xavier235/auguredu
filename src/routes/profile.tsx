@@ -433,12 +433,12 @@ function ProfilePage() {
                 {usernameError && <p className="text-xs font-medium text-destructive">{usernameError}</p>}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="sch">School / University</Label>
+                <Label htmlFor="sch">University you are in (type any)</Label>
                 <Input
                   id="sch"
                   value={form.school || ""}
                   onChange={(e) => setForm({ ...form, school: e.target.value })}
-                  placeholder="Lagos State University"
+                  placeholder="e.g. University of Lagos — or type yours"
                 />
               </div>
               <div className="space-y-1.5">

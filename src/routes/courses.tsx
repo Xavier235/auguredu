@@ -9,6 +9,7 @@ import { COURSE_DEPARTMENTS, COURSE_LEVELS, COURSE_SOURCE, type CourseSourceEntr
 import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 import { loadDynamicCourses, toCourseSourceEntry } from "@/lib/dynamic-catalog";
+import { topicMatch, TOPIC_SUGGESTIONS } from "@/lib/topic-index";
 import { Search, ExternalLink, Globe, BookOpen, Crown, Star, Loader2, RefreshCw, WifiOff } from "lucide-react";
 
 export const Route = createFileRoute("/courses")({
@@ -39,7 +40,7 @@ function filterCourses(list: CourseSourceEntry[], query: string, level?: number,
     if (semester && c.semester !== semester) return false;
     if (department && c.department !== department) return false;
     if (!q) return true;
-    return c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q) || c.department.toLowerCase().includes(q);
+    return topicMatch(c, q);
   });
 }
 
@@ -133,7 +134,7 @@ function CoursesPage() {
       if (level && i.level !== String(level)) return false;
       if (dept && !(i.department.toLowerCase() === dept.toLowerCase() || i.department.toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes(i.department.toLowerCase()))) return false;
       if (!needle) return true;
-      return i.code.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || i.department.toLowerCase().includes(needle);
+      return topicMatch(i, needle);
     });
   }, [q, level, dept]);
 
@@ -148,14 +149,14 @@ function CoursesPage() {
         <div className="text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Globe className="h-3 w-3 text-primary" /> Course notes &amp; Library · NUC courses · public notes only</div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Find course codes & <span className="text-primary">lecture notes</span></h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Search a course name or code — e.g. CSC 101, MTH 201 — for free open-courseware notes, plus the full NUC University Library below with readings, flashcards and quizzes.</p>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Search a course code, title or topic — “thermodynamics”, “contract law”, CSC 101 — for free open-courseware notes, plus the full NUC University Library below with readings, flashcards and quizzes. Verified courses join the list automatically.</p>
         </div>
 
         <form className="glass mt-10 rounded-[28px] p-5 md:p-6" onSubmit={(e) => { e.preventDefault(); run(); }}>
           <div className="flex flex-col gap-3 md:flex-row">
             <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-5 py-3">
               <Search className="h-4 w-4 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or title — try &quot;CSC 201&quot; or &quot;statistics&quot;" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, title or topic — try &quot;thermodynamics&quot;, &quot;contract law&quot; or &quot;CSC 201&quot;" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
             </div>
             <button type="submit" className="btn-futur inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Scrape notes</button>
           </div>
@@ -163,7 +164,12 @@ function CoursesPage() {
             <select aria-label="Level" value={level ?? ""} onChange={(e) => setLevel(e.target.value ? Number(e.target.value) : undefined)} className={selCls}><option value="">All levels</option>{COURSE_LEVELS.map(l => <option key={l} value={l}>{l} level</option>)}</select>
             <select aria-label="Semester" value={sem ?? ""} onChange={(e) => setSem(e.target.value ? Number(e.target.value) : undefined)} className={selCls}><option value="">All semesters</option><option value={1}>1st semester</option><option value={2}>2nd semester</option></select>
             <select aria-label="Department" value={dept ?? ""} onChange={(e) => setDept(e.target.value || undefined)} className={selCls}><option value="">All departments</option>{COURSE_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}</select>
-            <span className="self-center text-xs text-muted-foreground">Filters update the list instantly.</span>
+            <span className="self-center text-xs text-muted-foreground">Filters update the list instantly. Search by topic — e.g. “thermodynamics” or “contract law” finds related courses.</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {TOPIC_SUGGESTIONS.map((s) => (
+              <button key={s} type="button" onClick={() => setQ(s)} className="rounded-full border border-border bg-background/60 px-3 py-1 text-xs text-muted-foreground hover:border-primary/50 hover:text-primary">{s}</button>
+            ))}
           </div>
         </form>
 

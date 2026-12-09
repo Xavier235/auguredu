@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PredictorHistory } from "@/components/predictor-history";
+import { toast } from "sonner";
 import { PageHero } from "@/components/page-hero";
 import { saveHistory } from "@/lib/history";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,9 +94,22 @@ function PredictorPage() {
     setSourcedUnis(loadDynamicUniversities());
     setSourcedCourses(loadDynamicCourses());
   }, []);
-  const universities = useMemo(() => mergeUniversities(UNIVERSITIES, sourcedUnis), [sourcedUnis]);
+  const universities = useMemo(() => {
+    const base = mergeUniversities(UNIVERSITIES, sourcedUnis);
+    const name = customUniversity.trim();
+    if (!name || base.some((u) => u.name.toLowerCase() === name.toLowerCase())) return base;
+    return [...base, { id: "custom-uni", name, shortName: name, type: "Private" as const, state: "Nigeria", formula: { jamb: 50, postUtme: 30, oLevel: 20 }, competitivenessMod: 0, indigeneBonus: 0, generalCutoff: 180, notes: "Your university — type any name; estimates use a standard screening formula." }];
+  }, [sourcedUnis, customUniversity]);
   const extraCourses = useMemo(() => sourcedCourses.map(toBaseCourse), [sourcedCourses]);
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
+  const [customUniversity, setCustomUniversity] = useState("");
+  const [useCustomUniversity, setUseCustomUniversity] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("auguredu_my_university") || "";
+      if (saved) { setCustomUniversity(saved); }
+    } catch {}
+  }, []);
   const [result, setResult] = useState<PredictorResult | null>(null);
   const [historyRev, setHistoryRev] = useState(0);
   useEffect(() => {
@@ -217,6 +231,18 @@ function PredictorPage() {
               {uni.formula.oLevel > 0 ? ` + ${uni.formula.oLevel}% O'Level` : " (O'Level eligibility only)"}
               {uni.indigeneBonus > 0 ? ` • ${uni.state} indigene bonus ~${uni.indigeneBonus} marks` : ""}
             </p>
+            <div className="mt-3 flex flex-col gap-2">
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={useCustomUniversity} onChange={(e) => { setUseCustomUniversity(e.target.checked); if (e.target.checked && customUniversity.trim()) update("universityId", "custom-uni"); }} />
+                University not listed? Type the university you are in
+              </label>
+              {useCustomUniversity && (
+                <div className="flex gap-2">
+                  <input value={customUniversity} onChange={(e) => { setCustomUniversity(e.target.value); update("universityId", "custom-uni"); }} placeholder="e.g. University of Lagos — or type yours" className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary" />
+                  <button type="button" onClick={async () => { const v = customUniversity.trim(); if (!v) return; try { window.localStorage.setItem("auguredu_my_university", v); } catch {} if (user) { await supabase.from("profiles").update({ school: v }).eq("id", user.id); toast.success("Saved to your profile"); } else { toast.success("Saved on this device"); } }} className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">Save to profile</button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="grid gap-7 md:grid-cols-2">

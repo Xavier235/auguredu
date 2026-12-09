@@ -3,15 +3,15 @@ import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { QUIZ_SETS } from "@/data/examBank";
+import { QUIZ_SETS, QUIZ_SUBJECTS } from "@/data/examBank";
 import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
 import { saveDraft, loadDraft, saveResult, loadBestMap } from "@/lib/quiz-progress";
 
 export const Route = createFileRoute("/quiz")({
   head: () => ({
     meta: pageMeta({
-      title: "JAMB, WAEC & NECO Practice Quiz | Augur.edu",
-      description: "Free instant practice quizzes in Use of English, Mathematics and Physics. Start now, get your score and explanations instantly — no sign-in needed.",
+      title: "Quiz — JAMB/WAEC/NECO | Augur.edu",
+      description: "Free instant practice quizzes for JAMB, WAEC and NECO in Use of English, Mathematics and Physics. Start now, get your score and explanations instantly — no sign-in needed.",
       path: "/quiz",
     }),
     links: canonical("/quiz"),
@@ -25,6 +25,8 @@ function QuizPage() {
   const [submitted, setSubmitted] = useState(false);
   const [online, setOnline] = useState(true);
   const [best, setBest] = useState(loadBestMap());
+  const [boardFilter, setBoardFilter] = useState<"all" | "jamb" | "waec" | "neco">("all");
+  const visibleSets = QUIZ_SETS.filter((s) => boardFilter === "all" ? s.board === "jamb" || s.board === "waec" || s.board === "neco" : s.board === boardFilter);
 
   useEffect(() => {
     const sync = () => setOnline(navigator.onLine);
@@ -53,19 +55,25 @@ function QuizPage() {
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-6 pt-16 pb-20">
         <div className="text-center">
-          <div className="mb-4 inline-flex flex-wrap justify-center items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Brain className="h-3 w-3 text-primary" /> Free practice · no sign-in needed</div>
-          <div className={`mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${online ? "glass text-muted-foreground" : "bg-amber-400/15 text-amber-200"}`}>
+          <div className="mb-4 inline-flex flex-wrap justify-center items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground"><Brain className="h-3 w-3 text-primary" /> Free practice · no sign-in needed</div>
+          <div className={`mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${online ? "border border-border bg-card text-muted-foreground" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}>
             {online ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
             {online ? "Offline-ready — works without internet" : "Offline mode — quiz still works, answers save on this device"}
           </div>
-          <h1 className="font-display text-4xl font-semibold md:text-5xl">Exam prep <span className="text-gradient">quiz bank</span></h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">JAMB / WAEC / NECO style questions in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
+          <h1 className="font-display text-4xl font-semibold md:text-5xl">Quiz — JAMB, WAEC {"&"} NECO</h1>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO style questions in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
         </div>
 
         {!set && (
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {QUIZ_SETS.map(s => (
-              <button key={s.id} onClick={() => start(s.id)} className="glass rounded-3xl p-6 text-left hover:border-cyan-300/40 transition-colors">
+          <>
+          <div className="mt-8 flex flex-wrap justify-center gap-2">
+            {(["all", "jamb", "waec", "neco"] as const).map((b) => (
+              <button key={b} onClick={() => setBoardFilter(b)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${boardFilter === b ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{b === "all" ? "All boards" : b.toUpperCase()}</button>
+            ))}
+          </div>
+          <div className="mt-6 grid gap-5 md:grid-cols-3">
+            {visibleSets.map(s => (
+              <button key={s.id} onClick={() => start(s.id)} className="rounded-3xl border border-border bg-card p-6 text-left transition-colors hover:border-primary/40">
                 <div className="text-[11px] uppercase tracking-widest text-primary">{s.board.toUpperCase()} style</div>
                 <h2 className="mt-2 font-display text-xl font-semibold">{s.subject}</h2>
                 <p className="mt-2 text-sm text-muted-foreground">{s.description}</p>
@@ -75,46 +83,47 @@ function QuizPage() {
               </button>
             ))}
           </div>
+          </>
         )}
 
         {set && !submitted && (
           <div className="mt-10 space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-semibold">{set.subject}</h2>
-              <button onClick={() => setSetId(null)} className="text-sm text-muted-foreground hover:text-white">Choose another</button>
+              <button onClick={() => setSetId(null)} className="text-sm text-muted-foreground hover:text-foreground">Choose another</button>
             </div>
             {set.questions.map((q, qi) => (
-              <div key={qi} className="glass rounded-3xl p-6">
+              <div key={qi} className="rounded-3xl border border-border bg-card p-6">
                 <div className="flex gap-2 text-[11px] text-muted-foreground"><span>{qi + 1}/{set.questions.length}</span><span>·</span><span>{q.topic}</span><span>·</span><span>{q.difficulty}</span></div>
                 <p className="mt-2 font-medium">{q.q}</p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {q.options.map((o, oi) => (
-                    <button key={oi} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`rounded-2xl border px-4 py-3 text-left text-sm ${picked[qi] === oi ? "border-cyan-300/60 bg-cyan-400/10" : "border-border/60 hover:border-cyan-300/30"}`}>
+                    <button key={oi} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`rounded-2xl border px-4 py-3 text-left text-sm ${picked[qi] === oi ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}>
                       <span className="mr-2 font-semibold text-muted-foreground">{String.fromCharCode(65 + oi)}.</span>{o}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
-            <button disabled={picked.length < set.questions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="btn-futur w-full rounded-full py-4 text-sm font-bold text-white disabled:opacity-50">See my score ({picked.length}/{set.questions.length} answered)</button>
+            <button disabled={picked.length < set.questions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground disabled:opacity-50">See my score ({picked.length}/{set.questions.length} answered)</button>
           </div>
         )}
 
         {set && submitted && (
           <div className="mt-10 space-y-6">
-            <div className="glass rounded-3xl p-8 text-center">
-              <div className="font-display text-6xl font-bold text-gradient">{score}/{set.questions.length}</div>
+            <div className="rounded-3xl border border-border bg-card p-8 text-center">
+              <div className="font-display text-6xl font-bold text-primary">{score}/{set.questions.length}</div>
               <p className="mt-2 text-muted-foreground">{Math.round(score / set.questions.length * 100)}% — {score / set.questions.length >= 0.7 ? "Strong. Keep this momentum." : score / set.questions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button onClick={() => start(set.id)} className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 px-5 py-2.5 text-sm"><RotateCcw className="h-4 w-4" /> Retry</button>
-                <button onClick={() => { setSetId(null); setSubmitted(false); }} className="btn-futur rounded-full px-5 py-2.5 text-sm font-semibold text-white">Try another subject</button>
-                <Link to="/predictor" className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-sm"><Sparkles className="h-4 w-4" /> Run admission predictor</Link>
+                <button onClick={() => start(set.id)} className="inline-flex items-center gap-2 rounded-full border border-primary/40 px-5 py-2.5 text-sm"><RotateCcw className="h-4 w-4" /> Retry</button>
+                <button onClick={() => { setSetId(null); setSubmitted(false); }} className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Try another subject</button>
+                <Link to="/predictor" className="inline-flex items-center gap-2 rounded-full bg-muted px-5 py-2.5 text-sm"><Sparkles className="h-4 w-4" /> Run admission predictor</Link>
               </div>
             </div>
             {set.questions.map((q, qi) => {
               const ok = picked[qi] === q.answer;
               return (
-                <div key={qi} className="glass rounded-3xl p-6">
+                <div key={qi} className="rounded-3xl border border-border bg-card p-6">
                   <div className="flex items-start gap-2">{ok ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-300" /> : <XCircle className="mt-0.5 h-5 w-5 text-rose-300" />}{q.q}</div>
                   <p className="mt-3 text-sm text-muted-foreground">Your answer: <span className={ok ? "text-emerald-200" : "text-rose-200"}>{q.options[picked[qi] ?? -1] ?? "—"}</span>{!ok && <> · Correct: <span className="text-emerald-200">{q.options[q.answer]}</span></>}</p>
                   <p className="mt-2 text-sm text-muted-foreground">{q.explanation}</p>
