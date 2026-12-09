@@ -196,7 +196,21 @@ function ProfilePage() {
       bio: form.bio?.trim() || null,
       avatar_url: form.avatar_url?.trim() || null,
     };
-    const { error } = await supabase.from("profiles").upsert(payload, { onConflict: "id" });
+    // Update-then-insert instead of upsert: upsert's ON CONFLICT DO UPDATE
+    // also needs UPDATE privilege on `id`, which is brittle when column
+    // grants change. This keeps saves working on the UPDATE(username) grant.
+    let error = null;
+    const { data: updatedRows, error: updateErr } = await supabase
+      .from("profiles")
+      .update({ display_name: payload.display_name, username: payload.username, school: payload.school, level: payload.level, bio: payload.bio, avatar_url: payload.avatar_url })
+      .eq("id", user.id)
+      .select("id");
+    if (updateErr) {
+      error = updateErr;
+    } else if (!updatedRows || updatedRows.length === 0) {
+      const { error: insertErr } = await supabase.from("profiles").insert(payload);
+      error = insertErr;
+    }
     setSaving(false);
     if (error) {
       const msg = error.code === "23505" ? "That username is already taken." : error.message;
@@ -222,10 +236,16 @@ function ProfilePage() {
     setUploading(true);
     try {
       const path = await uploadAvatar(user.id, file);
-      const { error } = await supabase
+      const { data: avatarRows, error: avatarErr } = await supabase
         .from("profiles")
-        .upsert({ id: user.id, avatar_url: path }, { onConflict: "id" });
-      if (error) throw error;
+        .update({ avatar_url: path })
+        .eq("id", user.id)
+        .select("id");
+      if (avatarErr) throw avatarErr;
+      if (!avatarRows || avatarRows.length === 0) {
+        const { error: insertErr } = await supabase.from("profiles").insert({ id: user.id, avatar_url: path });
+        if (insertErr) throw insertErr;
+      }
       setProfile((p) =>
         p ? { ...p, avatar_url: path } : { id: user.id, display_name: null, username: null, avatar_url: path, school: null, level: null, bio: null },
       );
