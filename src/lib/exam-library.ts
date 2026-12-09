@@ -41,8 +41,8 @@ export const BANKED_SUBJECTS: Record<ExamBoard, string[]> = {
     "Government",
     "Literature in English",
   ],
-  waec: ["English Language", "Agricultural Science", "Commerce", "Financial Accounting"],
-  neco: [],
+  waec: ["English Language", "Mathematics", "Physics", "Chemistry", "Biology", "Agricultural Science", "Commerce", "Financial Accounting"],
+  neco: ["English Language", "Mathematics", "Physics", "Chemistry", "Biology"],
 };
 
 const unique = (xs: string[]) => Array.from(new Set(xs));
