@@ -195,6 +195,7 @@ function PricingPage() {
         {/* Trust strip */}
         <div className="mt-10 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
           <span className="rounded-full border border-border px-3 py-1.5">Secured by Paystack</span>
+          <span className="rounded-full border border-border px-3 py-1.5">Nigeria-first: Paystack instant or Opay bank transfer</span>
           <span className="rounded-full border border-border px-3 py-1.5">Instant activation</span>
           <span className="rounded-full border border-border px-3 py-1.5">Naira pricing · Nigeria-first</span>
         </div>

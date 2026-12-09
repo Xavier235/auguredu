@@ -160,5 +160,9 @@ const FAQS: [string, string][] = [
   ["How do I pay for premium?", "Open Pricing and pay in Naira with Paystack (card, transfer or USSD). Your access switches on once payment is confirmed."],
   ["How many free explanations do I get?", "Three a day on the free plan. Paid plans get unlimited explanations."],
   ["How does campus match work?", "Augur pairs you with students on the same track, stream, school, department and free days. You can message matches directly or join a study group."],
-  ["How accurate are the predictions?", "They use each school's published formula and recent cut off marks. Treat them as a strong guide, not an official result."],
+  ["How accurate are the predictions?", "They use each school's published formula and recent cut off marks. Treat them as a strong guide, not an official result.",
+  ["What is different about Augur's chat?", "Two AIs in one chat: Study Buddy is university coursework on Basic and up; Professor Augur is the JAMB, WAEC and NECO exam coach on Lecturer Premium only. No competitor splits the two tiers in one place."],
+  ["How do I see my readiness?", "Your weakness report blends test accuracy with practice volume into a readiness score, next to your practice streak — the Predictor and CGPA forecast sit above it."],
+  ["Can Augur find a course that is not in the library?", "Yes. If a code has no notes yet, Augur sources it live from open courseware when you search it — tap Retry and it fetches for you."],
+  ["How can I pay from Nigeria?", "Paystack instant card, transfer or USSD, or an Opay bank transfer with a reference code — Nigeria-first on Pricing."]],
 ];

@@ -273,6 +273,11 @@ function ExamPage() {
                         </option>
                       ))}
                     </select>
+                    {selectedCourse && (
+                      <span className="mt-1 block text-[11px] text-muted-foreground">
+                        {selectedCourse.code} · {DEPARTMENTS.find((d) => d.id === selectedCourse.department)?.name ?? selectedCourse.department} · {selectedCourse.level} level · {selectedCourse.units ?? "?"} units
+                      </span>
+                    )}
                   </label>
                 </>
               )}
@@ -548,7 +553,8 @@ function ExamPage() {
                     Your answer: {answers[i] !== undefined ? qq.options[answers[i]] : "not answered"}
                   </p>
                   <p className="mt-1 text-xs text-emerald-300">Correct: {qq.options[qq.answer]}</p>
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{qq.explanation}</p>
+                  <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-300">Marking guide</p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{qq.explanation}</p>
                   <ExplainButton
                     question={qq.q}
                     options={qq.options}

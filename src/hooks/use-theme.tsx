@@ -5,7 +5,7 @@ type Theme = "light" | "dark";
 const KEY = "augur-theme";
 
 const ThemeContext = createContext<{ theme: Theme; setTheme: (t: Theme) => void; toggle: () => void }>({
-  theme: "dark",
+  theme: "light",
   setTheme: () => {},
   toggle: () => {},
 });
@@ -17,12 +17,11 @@ function apply(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   useEffect(() => {
     const saved = (localStorage.getItem(KEY) as Theme | null) ?? null;
-    const initial: Theme =
-      saved ?? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    const initial: Theme = saved ?? "light";
     setThemeState(initial);
     apply(initial);
   }, []);

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PageHero } from "@/components/page-hero";
+import { toast } from "sonner";
 import { LibraryReadingLog } from "@/components/library-reading-log";
 import {
   buildStudyPlan,
@@ -27,6 +28,8 @@ import {
   Trophy,
   Sparkles,
   ArrowRight,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export const Route = createFileRoute("/study-plan")({
@@ -48,6 +51,147 @@ export const Route = createFileRoute("/study-plan")({
 
   component: StudyPlanPage,
 });
+
+type CourseworkTask = { id: string; title: string; kind: string; due: string; done: boolean };
+
+function CourseworkBoard() {
+  const [tasks, setTasks] = useState<CourseworkTask[]>([]);
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState("Assignment");
+  const [due, setDue] = useState("");
+  useEffect(() => {
+    try {
+      setTasks(JSON.parse(localStorage.getItem("auguredu_coursework_v1") || "[]"));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("auguredu_coursework_v1", JSON.stringify(tasks));
+    } catch {}
+  }, [tasks]);
+  const today = new Date().toISOString().slice(0, 10);
+  const sorted = [...tasks].sort((a, b) => (a.done === b.done ? a.due.localeCompare(b.due) : a.done ? 1 : -1));
+  function add() {
+    if (!title.trim() || !due) return;
+    setTasks((t) => [...t, { id: `cw-${Date.now()}`, title: title.trim(), kind, due, done: false }]);
+    setTitle("");
+    setDue("");
+    toast.success("Added to your coursework board");
+  }
+  return (
+    <div className="glass rounded-3xl p-6">
+      <h2 className="flex items-center gap-2 font-semibold"><Calendar className="h-4 w-4 text-primary" /> Coursework board</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Assignments, labs and group projects with deadlines — saved on your device.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Assignment title e.g. Q3 lab report" className="min-w-[180px] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
+        <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm">
+          {["Assignment", "Lab report", "Group project", "Seminar", "Other"].map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm" />
+        <button onClick={add} className="inline-flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+          <Plus className="h-4 w-4" /> Add
+        </button>
+      </div>
+      <div className="mt-4 space-y-2">
+        {sorted.length === 0 && <p className="text-xs text-muted-foreground">Nothing due. Add the first assignment, lab or group deadline.</p>}
+        {sorted.map((t) => {
+          const overdue = !t.done && t.due < today;
+          return (
+            <div key={t.id} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${overdue ? "border-destructive/50" : "border-border/60"}`}>
+              <button onClick={() => setTasks((arr) => arr.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)))} aria-label="Toggle done" className="shrink-0">
+                {t.done ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <span className="block h-4 w-4 rounded-full border border-border" />}
+              </button>
+              <span className={t.done ? "flex-1 text-muted-foreground line-through" : "flex-1"}>
+                {t.title} <span className="text-xs text-muted-foreground">· {t.kind}</span>
+              </span>
+              <span className={`text-xs ${overdue ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{overdue ? "Overdue · " : ""}{t.due}</span>
+              <button onClick={() => setTasks((arr) => arr.filter((x) => x.id !== t.id))} aria-label="Delete" className="text-muted-foreground hover:text-destructive">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type CrashDay = { date: string; items: string[]; done: boolean };
+
+function CrashPlan() {
+  const [examDate, setExamDate] = useState("");
+  const [topicsText, setTopicsText] = useState("");
+  const [days, setDays] = useState<CrashDay[]>([]);
+  useEffect(() => {
+    try {
+      setDays(JSON.parse(localStorage.getItem("auguredu_crash_plan_v1") || "[]"));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("auguredu_crash_plan_v1", JSON.stringify(days));
+    } catch {}
+  }, [days]);
+  function build() {
+    if (!examDate) {
+      toast.error("Pick your exam date first");
+      return;
+    }
+    const topics = topicsText.split(",").map((t) => t.trim()).filter(Boolean);
+    if (topics.length === 0) topics.push("Core syllabus topics", "Past-question papers");
+    const end = new Date(examDate + "T12:00:00");
+    const out: CrashDay[] = [];
+    for (let i = 14; i >= 1; i--) {
+      const d = new Date(end);
+      d.setDate(d.getDate() - (i - 1));
+      const items: string[] = [];
+      if (i <= 3) {
+        items.push("Full past-question paper (timed)", "Marking review of weak topics", "Sleep early — light revision only");
+      } else if (i % 7 === 0) {
+        items.push("Spaced repetition: re-do your hardest topics", "Timed drill on weak topics");
+      } else {
+        const t1 = topics[(14 - i) % topics.length];
+        items.push(`Study ${t1} + notes`, `Practice questions on ${t1}`, "Summarise the day into flashcards");
+      }
+      out.push({ date: d.toISOString().slice(0, 10), items, done: false });
+    }
+    setDays(out);
+    toast.success("14-day crash plan built");
+  }
+  return (
+    <div className="glass rounded-3xl p-6">
+      <h2 className="flex items-center gap-2 font-semibold"><Flame className="h-4 w-4 text-amber-500" /> 14-day crash plan</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Drop in your exam date and subjects — get a day-by-day plan, saved on your device.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm" />
+        <input value={topicsText} onChange={(e) => setTopicsText(e.target.value)} placeholder="Subjects e.g. Physics, Maths, Chemistry" className="min-w-[220px] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
+        <button onClick={build} className="inline-flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+          <Sparkles className="h-4 w-4" /> Build plan
+        </button>
+      </div>
+      <div className="mt-4 space-y-2">
+        {days.map((d, i) => (
+          <div key={d.date} className="rounded-xl border border-border/60 px-3 py-2 text-sm">
+            <button onClick={() => setDays((arr) => arr.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))} className="flex w-full items-center gap-2 text-left">
+              <span className={d.done ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}>●</span>
+              <span className={d.done ? "font-medium line-through text-muted-foreground" : "font-medium"}>
+                Day {i + 1} · {d.date}
+              </span>
+            </button>
+            <ul className="mt-1 space-y-0.5 pl-6 text-xs text-muted-foreground">
+              {d.items.map((it) => (
+                <li key={it}>• {it}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {days.length === 0 && <p className="text-xs text-muted-foreground">Your day-by-day plan will appear here.</p>}
+      </div>
+    </div>
+  );
+}
 
 function StudyPlanPage() {
   const [currentCgpa, setCurrentCgpa] = useState(3.2);
@@ -372,6 +516,8 @@ function StudyPlanPage() {
                 ))}
               </ul>
             </div>
+            <CourseworkBoard />
+            <CrashPlan />
           </div>
         </section>
       </main>

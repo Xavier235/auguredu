@@ -38,6 +38,8 @@ export type WeaknessReport = {
   answered: number;
   correct: number;
   pct: number;
+  streak: number;
+  readiness: number;
   weak: WeaknessRow[];
   strong: WeaknessRow[];
   subjects: { subject: string; pct: number; total: number }[];
@@ -83,11 +85,29 @@ export const getWeaknessReport = createServerFn({ method: "GET" })
       .filter((t) => t.total > 0)
       .map((t) => ({ ...t, pct: Math.round((t.correct / t.total) * 100) }));
 
+    // Practice streak: consecutive days with a finished test, counting back
+    // from today (a day with no test yet still counts if yesterday did).
+    const days = new Set(rows.map((r) => String(r.created_at ?? "").slice(0, 10)).filter(Boolean));
+    let streak = 0;
+    const cursor = new Date();
+    if (!days.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
+    while (days.has(cursor.toISOString().slice(0, 10))) {
+      streak++;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+
+    const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
+    // Readiness blends accuracy (70%) with practice volume (30%) — an estimate,
+    // not a prediction. Admission + CGPA forecasting stay in /predictor.
+    const readiness = Math.round(0.7 * accuracy + 0.3 * Math.min(100, rows.length * 8));
+
     return {
       attempts: rows.length,
       answered,
       correct,
-      pct: answered ? Math.round((correct / answered) * 100) : 0,
+      pct: accuracy,
+      streak,
+      readiness,
       weak: topics.filter((t) => t.pct < 70).sort((a, b) => a.pct - b.pct).slice(0, 8),
       strong: topics.filter((t) => t.pct >= 70).sort((a, b) => b.pct - a.pct).slice(0, 6),
       subjects: Array.from(bySubject.entries())

@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { useAuth } from "@/hooks/use-auth";
 import { getWeaknessReport } from "@/lib/exam.functions";
 import { pageMeta, canonical } from "@/lib/seo";
-import { Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { Loader2, TrendingDown, TrendingUp, Flame } from "lucide-react";
 
 export const Route = createFileRoute("/weakness")({
   head: () => ({
@@ -61,14 +61,28 @@ function WeaknessPage() {
               <div><div className="text-2xl font-bold">{r.pct}%</div><div className="text-xs text-muted-foreground">Accuracy</div></div>
             </div>
 
+            <section className="glass rounded-3xl p-6 text-center">
+              <h2 className="font-semibold">Readiness score</h2>
+              <div className="mt-2 text-4xl font-bold tabular-nums">{r.readiness}%</div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {r.readiness >= 70 ? "Admission level — keep the pace." : "A snapshot of accuracy + practice volume. Sit weekly tests to grow it."}
+              </p>
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs">
+                <Flame className="h-3.5 w-3.5 text-amber-400" /> {r.streak}-day practice streak
+              </p>
+              <p className="mt-2 text-[11px] text-muted-foreground">Admission + CGPA forecasting stay in the Predictor; this is your test-day form.</p>
+            </section>
+
             <section className="glass rounded-3xl p-6">
               <h2 className="inline-flex items-center gap-2 font-semibold"><TrendingDown className="h-4 w-4 text-destructive" /> Revise these first</h2>
+              <p className="mt-1 text-[11px] text-muted-foreground">Spaced repetition: these are the topics most likely to be forgotten — resurface them before the date.</p>
               {r.weak.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No weak topics. Great work.</p> : (
                 <div className="mt-3 space-y-3">
                   {r.weak.map((t) => (
                     <div key={t.topic}>
                       <div className="flex justify-between text-sm"><span>{t.topic}</span><span>{t.correct}/{t.total} · {t.pct}%</span></div>
                       <Bar pct={t.pct} />
+                      <Link to="/exam" className="mt-1 inline-block text-[11px] text-primary underline underline-offset-2">Resurface: drill this topic →</Link>
                     </div>
                   ))}
                 </div>

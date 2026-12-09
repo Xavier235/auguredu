@@ -789,6 +789,44 @@ export const generateFlashcardsFromAttachment = createServerFn({ method: "POST" 
     return { deckName, cards, pdfId };
   });
 
+/** Structured AI summarizer for an uploaded PDF/image: key points, definitions, formulas. */
+export const summariseAttachment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => flashSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    // Shares the flashcards daily bucket (5/day free) — one study-tool allowance.
+    await enforceQuota(supabase, userId, "flashcards");
+    const url = await signAttachment(supabase, data.attachmentPath);
+    if (!url) throw new Error("Could not access file");
+
+    const userParts: Array<Record<string, unknown>> = [
+      {
+        type: "text",
+        text: 'Produce a tight structured study summary of this material with these headings, in this exact order:\n1. KEY POINTS — the 5-8 ideas that matter\n2. DEFINITIONS — key terms defined plainly\n3. FORMULAS — every formula with what each symbol means (or "none")\n4. WATCH OUTS — common exam traps and mistakes\nPlain text lines, no markdown tables, no code fences.',
+      },
+    ];
+    if (data.mimeType.startsWith("image/")) {
+      userParts.push({ type: "image_url", image_url: { url } });
+    } else {
+      userParts.push({ type: "file", file: { filename: data.name, file_data: url } });
+    }
+
+    const summary = cleanAugurText(
+      await callGateway(
+        [
+          { role: "system", content: "You are an expert tutor who turns dense notes into a structured, high-yield summary." },
+          { role: "user", content: userParts },
+        ],
+        AI_MODELS.fast.model,
+        { maxTokens: 900 },
+      ),
+    );
+    if (!summary.trim()) throw new Error("AI did not return a summary");
+    const deckName = data.name.replace(/\.(pdf|png|jpg|jpeg|webp)$/i, "").slice(0, 60);
+    return { deckName, summary };
+  });
+
 // -------- Read-to-earn --------
 
 const xpSchema = z.object({

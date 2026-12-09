@@ -192,7 +192,7 @@ function CoursesPage() {
               <div className="mt-4 grid gap-4 md:grid-cols-2">{[1,2,3,4].map(i => <div key={i} className="glass animate-pulse rounded-3xl p-6"><div className="h-4 w-1/3 rounded bg-white/10" /><div className="mt-3 h-3 w-full rounded bg-white/10" /><div className="mt-2 h-3 w-2/3 rounded bg-white/10" /></div>)}</div>
             ) : searched && q.trim() ? (
               live.length === 0 ? (
-                <p className="mt-3 text-sm text-muted-foreground">{liveUnavailable ? "Live notes are unavailable right now (connection or scraper hiccup). The curated list above still gives you free notes for common NUC courses — tap Retry when you're online." : "No live open-courseware matches right now. The curated list above still gives you free notes for common NUC courses."}</p>
+                <p className="mt-3 text-sm text-muted-foreground">{liveUnavailable ? "Live notes are unavailable right now (connection or scraper hiccup). The curated list above still gives you free notes for common NUC courses — tap Retry when you're online." : "No live open-courseware matches right now. The curated list above still gives you free notes for common NUC courses. Not in the list? Search the course code and Augur sources it live from open courseware — tap Retry and it fetches for you."}</p>
               ) : (
                 <div className="mt-4 space-y-3">
                   {live.map((l, i) => (

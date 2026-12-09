@@ -13,6 +13,76 @@ type Msg = {
   created_at: string;
 };
 
+function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; userId: string; senderName: string }) {
+  const [on, setOn] = useState(false);
+  const [left, setLeft] = useState(25 * 60);
+  const [note, setNote] = useState("");
+  const [posting, setPosting] = useState(false);
+  useEffect(() => {
+    try {
+      setNote(localStorage.getItem(`auguredu_room_note_${groupId}`) ?? "");
+    } catch {}
+  }, [groupId]);
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => {
+      setLeft((s) => {
+        if (s <= 1) {
+          setOn(false);
+          toast.success("Focus session done — take a break");
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  const mm = String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  async function postNote() {
+    const body = note.trim();
+    if (!body || posting) return;
+    setPosting(true);
+    const { error } = await (supabase as any)
+      .from("study_group_messages")
+      .insert({ group_id: groupId, user_id: userId, sender_name: senderName, body: `📝 Study-room note:\n${body}` });
+    setPosting(false);
+    if (error) return toast.error(error.message);
+    toast.success("Note posted to the room chat");
+  }
+  return (
+    <div className="border-b border-border/60 bg-background/60 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold">Study room · Pomodoro</span>
+        <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold tabular-nums">
+          {mm}:{ss}
+        </span>
+        <button onClick={() => { setLeft(25 * 60); setOn((v) => !v); }} className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+          {on ? "Pause 25-min focus" : "Start 25-min focus"}
+        </button>
+        <button onClick={() => { setOn(false); setLeft(25 * 60); }} className="rounded-full border border-border px-3 py-1 text-xs">
+          Reset
+        </button>
+      </div>
+      <textarea
+        value={note}
+        onChange={(e) => {
+          setNote(e.target.value);
+          try {
+            localStorage.setItem(`auguredu_room_note_${groupId}`, e.target.value);
+          } catch {}
+        }}
+        placeholder="Shared notes for the room — post it into chat so everyone sees it in real time"
+        className="mt-2 w-full rounded-xl border border-border/60 bg-background/50 p-2 text-xs outline-none"
+        rows={2}
+      />
+      <button onClick={postNote} disabled={!note.trim() || posting} className="mt-1 rounded-full border border-border px-3 py-1 text-xs disabled:opacity-50">
+        {posting ? "Posting…" : "Post note into the room chat"}
+      </button>
+    </div>
+  );
+}
+
 export function GroupChat({
   groupId,
   userId,
@@ -119,6 +189,7 @@ export function GroupChat({
   return (
     <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]">
       <ChatHeader name={groupName ?? "Study group"} />
+      <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />
       <div
         ref={scrollerRef}
         className="chat-scroll h-[520px] flex-1 space-y-1.5 overflow-y-auto px-3 py-3"

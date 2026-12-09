@@ -14,12 +14,15 @@ import {
   listMessages,
   sendChatMessage,
   generateFlashcardsFromAttachment,
+  summariseAttachment,
   getMyUsage,
   getMyProfileBadges,
   FREE_CHAT_LIMIT,
 } from "@/lib/chat.functions";
 import { cleanAugurText } from "@/lib/text-clean";
 import { MicButton, SpeakButton } from "@/components/voice";
+import { CitationMaker } from "@/components/citation-maker";
+import { LectureRecorder } from "@/components/lecture-recorder";
 import {
   Send,
   Plus,
@@ -98,6 +101,7 @@ function ChatPage() {
   const loadMsgs = useServerFn(listMessages);
   const send = useServerFn(sendChatMessage);
   const genCards = useServerFn(generateFlashcardsFromAttachment);
+  const summarise = useServerFn(summariseAttachment);
   const ask = useServerFn(askLecturer);
 
   const getUsageFn = useServerFn(getMyUsage);
@@ -109,6 +113,9 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [replyStyle, setReplyStyle] = useReplyStyle();
   const [uploading, setUploading] = useState(false);
+  const [quiz, setQuiz] = useState<{ name: string; cards: { q: string; a: string }[]; opts: string[][]; i: number; score: number; picked: number | null; done: boolean } | null>(null);
+  const [showCite, setShowCite] = useState(false);
+  const [showRecorder, setShowRecorder] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<
     { path: string; name: string; mimeType: string } | null
   >(null);
@@ -141,6 +148,7 @@ function ChatPage() {
   }, [user?.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeIdParam) ?? null,
@@ -336,7 +344,7 @@ function ChatPage() {
     }
   }
 
-  async function generateFlashcards() {
+  async function generateFlashcards(asQuiz: boolean = false) {
     if (!pendingAttachment) {
       toast.error("Attach a PDF or image first");
       return;
@@ -351,6 +359,7 @@ function ChatPage() {
         },
       });
       toast.success(`Generated ${res.cards.length} flashcards from "${res.deckName}"`);
+      if (asQuiz) startQuiz(res.cards, res.deckName);
       // Post a system-like assistant message showing cards
       const summary = res.cards
         .map((c, i) => `**Q${i + 1}.** ${c.q}\n**A.** ${c.a}`)
@@ -368,6 +377,43 @@ function ChatPage() {
       setPendingAttachment(null);
     } catch (e: any) {
       toast.error(e.message ?? "Couldn't generate flashcards");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function startQuiz(cards: { q: string; a: string }[], name: string) {
+    const opts = cards.map((c) => {
+      const pool = cards.filter((o) => o.a !== c.a).map((o) => String(o.a).slice(0, 220));
+      const sh = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+      return [...sh, String(c.a).slice(0, 220)].sort(() => Math.random() - 0.5);
+    });
+    setQuiz({ name, cards, opts, i: 0, score: 0, picked: null, done: false });
+  }
+
+  async function generateSummary() {
+    if (!pendingAttachment) {
+      toast.error("Attach a PDF or image first");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await summarise({
+        data: { attachmentPath: pendingAttachment.path, mimeType: pendingAttachment.mimeType, name: pendingAttachment.name },
+      });
+      setMessages((cur) => [
+        ...cur,
+        {
+          id: `summary-${Date.now()}`,
+          role: "assistant",
+          content: `📝 **Structured summary — ${res.deckName}**\n\n${res.summary}`,
+          attachments: [],
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      toast.success("Summary ready");
+    } catch (e: any) {
+      toast.error(e.message ?? "Couldn't summarise");
     } finally {
       setSending(false);
     }
@@ -618,10 +664,22 @@ function ChatPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={generateFlashcards}
+                      onClick={() => generateFlashcards(false)}
                       className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-foreground hover:bg-accent/80"
                     >
                       ✨ Flashcards
+                    </button>
+                    <button
+                      onClick={() => generateFlashcards(true)}
+                      className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/80"
+                    >
+                      🎯 Quiz me
+                    </button>
+                    <button
+                      onClick={generateSummary}
+                      className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      📝 Summarise
                     </button>
                     <button
                       onClick={() => setPendingAttachment(null)}
@@ -633,8 +691,97 @@ function ChatPage() {
                   </div>
                 </div>
               )}
+              {quiz && (
+                <div className="mb-2 rounded-2xl border border-primary/30 bg-card/70 p-4">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="font-semibold text-primary">Quiz mode · {quiz.name}</span>
+                    <span>Q {quiz.i + 1}/{quiz.cards.length} · Score {quiz.score}</span>
+                  </div>
+                  {!quiz.done ? (
+                    <>
+                      <p className="mt-2 text-sm font-medium">{quiz.cards[quiz.i]?.q}</p>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {quiz.opts[quiz.i]?.map((o, oi) => {
+                          const isCorrect = o === quiz.cards[quiz.i].a;
+                          const picked = quiz.picked !== null;
+                          return (
+                            <button
+                              key={oi}
+                              disabled={picked}
+                              onClick={() => setQuiz((q) => (q && q.picked === null ? { ...q, picked: oi, score: q.score + (o === q.cards[q.i].a ? 1 : 0) } : q))}
+                              className={`rounded-xl border px-3 py-2 text-left text-sm ${picked && isCorrect ? "border-emerald-500/60 bg-emerald-500/10" : picked && oi === quiz.picked ? "border-destructive/60 bg-destructive/10" : "border-border/60 hover:border-primary/40"}`}
+                            >
+                              <span className="mr-2 font-semibold text-primary">{String.fromCharCode(65 + oi)}.</span>{o}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {quiz.picked !== null && (
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="text-xs text-muted-foreground">Answer: {quiz.cards[quiz.i].a}</span>
+                          {quiz.i + 1 < quiz.cards.length ? (
+                            <button onClick={() => setQuiz((q) => (q ? { ...q, i: q.i + 1, picked: null } : q))} className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">Next</button>
+                          ) : (
+                            <button onClick={() => setQuiz((q) => (q ? { ...q, done: true } : q))} className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">Finish</button>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="mt-2 text-center">
+                      <p className="text-lg font-semibold">You scored {quiz.score} of {quiz.cards.length}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{quiz.score / Math.max(1, quiz.cards.length) >= 0.7 ? "Admission level — keep the pace." : "Good start. Review the flashcards and retry."}</p>
+                      <button onClick={() => setQuiz(null)} className="mt-3 rounded-full border border-border px-4 py-1.5 text-xs">Close quiz</button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!isProfessor && (
+                <div className="mb-2 flex flex-wrap justify-center gap-2">
+                  <button onClick={() => setShowCite((v) => !v)} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+                    🔤 Citation · APA / Harvard
+                  </button>
+                  <button onClick={() => setShowRecorder((v) => !v)} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+                    🎙 Lecture recorder
+                  </button>
+                  <button
+                    onClick={() => {
+                      setInput("Career bridge: use my profile department, school and level. Which jobs fit my degree, what skills am I missing, which internships should I target, and how should I structure my CV? Be specific and practical for Nigeria.");
+                      toast.success("Career bridge prompt ready — tap send");
+                    }}
+                    className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    💼 Career bridge
+                  </button>
+                  <button
+                    onClick={() => {
+                      setInput("Find Nigerian and international scholarships that match my profile (school, department, level). List each programme name, sponsor, what it covers, and how to apply. Use live web sources where possible.");
+                      toast.success("Scholarship finder prompt ready — tap send");
+                    }}
+                    className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    🎓 Scholarships
+                  </button>
+                </div>
+              )}
+              {showCite && !isProfessor && (
+                <div className="mb-2">
+                  <CitationMaker />
+                </div>
+              )}
+              {showRecorder && !isProfessor && (
+                <div className="mb-2">
+                  <LectureRecorder
+                    onTranscript={(t) => {
+                      setInput((cur) => (cur ? `${cur}\n\n${t}` : t));
+                      setShowRecorder(false);
+                      toast.success("Transcript in the composer — tap send for notes");
+                    }}
+                  />
+                </div>
+              )}
               {isProfessor ? (
-                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur \u00b7 JAMB \u00b7 WAEC \u00b7 NECO exam coach</p>
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · JAMB · WAEC · NECO exam coach</p>
               ) : (
                 <div className="mb-2 flex items-center justify-center gap-2">
                   <ReplyStylePicker value={replyStyle} onChange={setReplyStyle} />
@@ -692,6 +839,17 @@ function ChatPage() {
                 >
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => cameraRef.current?.click()}
+                  disabled={uploading}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+                  aria-label="Snap a photo of a problem to solve"
+                  title="Snap to solve — photo of a problem or whiteboard"
+                >
+                  📸
+                </button>
+                <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
