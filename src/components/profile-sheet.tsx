@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Loader2, MessageCircle, X } from "lucide-react";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -30,6 +31,10 @@ export function ProfileSheet({
   const [loading, setLoading] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
   const [avatarBroken, setAvatarBroken] = useState(false);
+  const [mutedDm, setMutedDm] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [commonGroups, setCommonGroups] = useState<string[]>([]);
+  const [settingsBusy, setSettingsBusy] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -54,6 +59,29 @@ export function ProfileSheet({
         if (!alive) return;
         setProfile((publicRow as ProfileRow) ?? null);
         setStudy((studyRow as StudyRow) ?? null);
+        try {
+          const muted = JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[];
+          setMutedDm(muted.includes(`dm-${userId}`));
+          const bl = JSON.parse(localStorage.getItem("auguredu_campus_blocked_v1") ?? "[]") as string[];
+          setBlocked(bl.includes(userId));
+        } catch {}
+        try {
+          const { user: me } = await supabase.auth.getUser();
+          const mid = (me as any)?.id as string | undefined;
+          if (mid && mid !== userId) {
+            const [{ data: myGroups }, { data: theirGroups }] = await Promise.all([
+              (supabase as any).from("study_group_members").select("group_id").eq("user_id", mid).limit(100),
+              (supabase as any).from("study_group_members").select("group_id").eq("user_id", userId).limit(100),
+            ]);
+            const mineSet = new Set(((myGroups ?? []) as any[]).map((x: any) => x.group_id));
+            const common = ((theirGroups ?? []) as any[]).map((x: any) => x.group_id).filter((id: string) => mineSet.has(id));
+            // Resolve names
+            if (common.length) {
+              const { data: gs } = await (supabase as any).from("study_groups").select("name").in("id", common);
+              setCommonGroups(((gs ?? []) as any[]).map((g: any) => g.name).filter(Boolean));
+            } else { setCommonGroups([]); }
+          }
+        } catch {}
       } catch {
         if (alive) {
           setProfile(null);
@@ -75,6 +103,56 @@ export function ProfileSheet({
     resolveAvatarUrl(profile?.avatar_url).then((u) => { if (alive) setAvatarSrc(u); });
     return () => { alive = false; };
   }, [profile?.avatar_url]);
+
+
+  async function toggleMuteDm() {
+    if (settingsBusy) return;
+    const next = !mutedDm;
+    setMutedDm(next);
+    try {
+      const raw = JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[];
+      const set = new Set(raw);
+      if (next) set.add(`dm-${userId}`); else set.delete(`dm-${userId}`);
+      localStorage.setItem("auguredu_campus_muted_v1", JSON.stringify([...set]));
+    } catch {}
+  }
+  async function toggleBlock() {
+    if (settingsBusy) return;
+    const next = !blocked;
+    setSettingsBusy(true);
+    try {
+      try {
+        const { user: me } = await supabase.auth.getUser();
+        const mid = (me as any)?.id as string | undefined;
+        if (mid) {
+          if (next) { await (supabase as any).from("user_blocks").insert({ blocker_id: mid, blocked_id: userId }); }
+          else { await (supabase as any).from("user_blocks").delete().eq("blocker_id", mid).eq("blocked_id", userId); }
+        }
+      } catch {}
+      const raw = JSON.parse(localStorage.getItem("auguredu_campus_blocked_v1") ?? "[]") as string[];
+      const set = new Set(raw);
+      if (next) set.add(userId); else set.delete(userId);
+      localStorage.setItem("auguredu_campus_blocked_v1", JSON.stringify([...set]));
+      setBlocked(next);
+    } finally { setSettingsBusy(false); }
+  }
+  async function reportUser() {
+    if (settingsBusy) return;
+    setSettingsBusy(true);
+    try {
+      try {
+        const { user: me } = await supabase.auth.getUser();
+        const mid = (me as any)?.id as string | undefined;
+        if (mid) await (supabase as any).from("reports").insert({ reporter_id: mid, reported_id: userId, reason: "Reported via profile sheet" });
+      } catch {}
+      try {
+        const raw = JSON.parse(localStorage.getItem("auguredu_campus_reports_v1") ?? "[]") as string[];
+        raw.push(userId);
+        localStorage.setItem("auguredu_campus_reports_v1", JSON.stringify(raw));
+      } catch {}
+      toast.success("Reported — admin will review");
+    } finally { setSettingsBusy(false); }
+  }
 
   if (!userId) return null;
 
@@ -215,6 +293,20 @@ export function ProfileSheet({
                 </Link>
               )}
 
+              {!isSelf && (
+                <div className="mt-5 rounded-2xl border border-border bg-muted/40 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Chat settings</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" onClick={toggleMuteDm} disabled={settingsBusy} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50">{mutedDm ? "Unmute" : "Mute"}</button>
+                    <button type="button" onClick={toggleBlock} disabled={settingsBusy} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50">{blocked ? "Unblock" : "Block"}</button>
+                    <button type="button" onClick={reportUser} disabled={settingsBusy} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-50">Report</button>
+                  </div>
+                  {commonGroups.length > 0 && (
+                    <p className="mt-3 text-xs text-muted-foreground">Common groups: {commonGroups.join(", ")}</p>
+                  )}
+                  {blocked && <p className="mt-2 text-xs text-red-500">Blocked — you will not see their messages.</p>}
+                </div>
+              )}
               {isSelf && (
                 <button
                   type="button"

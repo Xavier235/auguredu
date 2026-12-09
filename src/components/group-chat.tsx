@@ -98,6 +98,90 @@ type Member = {
   subscription_tier?: string | null;
 };
 
+
+function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange, onLeave }: { groupId: string; userId: string; groupName: string; ownerId: string | null; onNameChange: (v: string) => void; onLeave: () => void }) {
+  const [name, setName] = useState(groupName);
+  const [muted, setMuted] = useState(() => { try { return (JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[]).includes(`group-${groupId}`); } catch { return false; } });
+  const [busy, setBusy] = useState(false);
+  const isOwner = ownerId === userId;
+  async function saveName() {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      const { error } = await (supabase as any).from("study_groups").update({ name: name.trim() }).eq("id", groupId);
+      if (error) { toast.error(error.message); } else { onNameChange(name.trim()); toast.success("Group name updated"); }
+    } finally { setBusy(false); }
+  }
+  async function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    try {
+      const raw = JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[];
+      const set = new Set(raw);
+      if (next) set.add(`group-${groupId}`); else set.delete(`group-${groupId}`);
+      localStorage.setItem("auguredu_campus_muted_v1", JSON.stringify([...set]));
+    } catch {}
+  }
+  async function leave() {
+    if (busy) return;
+    if (!window.confirm("Leave this group?")) return;
+    setBusy(true);
+    try {
+      await (supabase as any).from("study_group_members").delete().eq("group_id", groupId).eq("user_id", userId);
+      toast.success("Left group");
+      onLeave();
+    } finally { setBusy(false); }
+  }
+  async function removeGroup() {
+    if (!isOwner || busy) return;
+    if (!window.confirm("Delete this group for everyone?")) return;
+    setBusy(true);
+    try {
+      const { error } = await (supabase as any).from("study_groups").delete().eq("id", groupId);
+      if (error) toast.error(error.message); else toast.success("Group deleted");
+    } finally { setBusy(false); }
+  }
+  async function changePic(file: File) {
+    if (!file.type.startsWith("image/")) return;
+    setBusy(true);
+    try {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const path = `group-${groupId}/${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from("campus-images").upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
+      if (upErr) throw upErr;
+      const url = supabase.storage.from("campus-images").getPublicUrl(path).data.publicUrl;
+      const { error } = await (supabase as any).from("study_groups").update({ picture_url: url }).eq("id", groupId);
+      if (error) toast.error(error.message); else toast.success("Group picture updated");
+    } catch (e: any) { toast.error(e?.message ?? "Could not update picture"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="border-b border-border/60 bg-background/60 p-3">
+      <p className="text-xs font-semibold">Group settings</p>
+      <div className="mt-2 space-y-2">
+        {isOwner && (
+          <div className="flex items-center gap-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none" />
+            <button type="button" onClick={saveName} disabled={busy} className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Save</button>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">
+            Change picture
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void changePic(f); e.target.value = ""; }} />
+          </label>
+          <button type="button" onClick={toggleMute} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">{muted ? "Unmute" : "Mute"}</button>
+          <a href="/campus" className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">Add members (Campus → Groups)</a>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={leave} disabled={busy} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-red-500 disabled:opacity-50">Leave group</button>
+          {isOwner && <button type="button" onClick={removeGroup} disabled={busy} className="rounded-full border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-500 disabled:opacity-50">Delete group</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GroupChat({
   groupId,
   userId,
@@ -122,6 +206,10 @@ export function GroupChat({
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
+  const [readMap, setReadMap] = useState<Record<string, string>>({});
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [groupOwnerId, setGroupOwnerId] = useState<string | null>(null);
+  const [groupNameLocal, setGroupNameLocal] = useState<string>(groupName ?? "");
   const { user: meUser } = useAuth();
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -210,6 +298,26 @@ export function GroupChat({
       .limit(200);
     if (error) toast.error(error.message);
     setMessages((data ?? []) as Msg[]);
+    // Read receipts: fetch per-member last_read_at + mark ourselves read.
+    try {
+      const nowIso = new Date().toISOString();
+      const { data: reads } = await (supabase as any)
+        .from("study_group_reads")
+        .select("user_id, last_read_at")
+        .eq("group_id", groupId)
+        .limit(100);
+      const map: Record<string, string> = {};
+      for (const r of ((reads ?? []) as any[])) {
+        if (r?.user_id && r?.last_read_at) map[r.user_id] = r.last_read_at;
+      }
+      setReadMap(map);
+      await (supabase as any)
+        .from("study_group_reads")
+        .upsert({ group_id: groupId, user_id: userId, last_read_at: nowIso }, { onConflict: "group_id,user_id" });
+      setReadMap((prev) => ({ ...prev, [userId]: nowIso }));
+      const { data: grp } = await (supabase as any).from("study_groups").select("created_by, name").eq("id", groupId).maybeSingle();
+      if (grp) { setGroupOwnerId((grp as any).created_by ?? null); if ((grp as any).name) setGroupNameLocal((grp as any).name); }
+    } catch {}
     setLoading(false);
   }, [groupId, userId]);
 
@@ -226,6 +334,22 @@ export function GroupChat({
           setMessages((prev) =>
             prev.some((m) => m.id === (payload.new as Msg).id) ? prev : [...prev, payload.new as Msg],
           );
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "study_group_reads", filter: `group_id=eq.${groupId}` },
+        (p) => {
+          const r = p.new as any;
+          if (r?.user_id && r?.last_read_at) setReadMap((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "study_group_reads", filter: `group_id=eq.${groupId}` },
+        (p) => {
+          const r = p.new as any;
+          if (r?.user_id && r?.last_read_at) setReadMap((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
         },
       )
       .subscribe();
@@ -257,6 +381,8 @@ export function GroupChat({
       const next = messages[i + 1];
       const groupedBefore = !!prev && prev.user_id === m.user_id && dayLabel(prev.created_at) === day;
       const groupedAfter = !!next && next.user_id === m.user_id && dayLabel(next.created_at) === day;
+      const seenByOthers = members.filter((mm) => mm.user_id !== userId && readMap[mm.user_id] && new Date(readMap[mm.user_id]) >= new Date(m.created_at)).length;
+      const isLastMine = mine && !messages.slice(i + 1).some((x) => x.user_id === userId);
       out.push(
         <ChatBubble
           key={m.id}
@@ -270,6 +396,9 @@ export function GroupChat({
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
           onProfileClick={() => setProfileUserId(m.user_id)}
+          receipt={mine ? (seenByOthers > 0 ? "seen" : "sent") : undefined}
+          seenCount={mine ? seenByOthers : undefined}
+          seenText={isLastMine && seenByOthers > 0 ? `Seen by ${seenByOthers}` : undefined}
         />,
       );
     });
@@ -421,6 +550,22 @@ export function GroupChat({
           )}
         </div>
       </div>
+      <div className="flex items-center justify-between px-3 py-1.5">
+        <span className="text-[11px] text-muted-foreground">{typeof memberCount === "number" ? `${memberCount} member${memberCount === 1 ? "" : "s"}` : ""}</span>
+        <button type="button" onClick={() => setSettingsOpen((v) => !v)} className="rounded-full border border-border px-3 py-1 text-[11px] font-semibold hover:bg-accent">
+          Group settings
+        </button>
+      </div>
+      {settingsOpen && (
+        <GroupSettingsPanel
+          groupId={groupId}
+          userId={userId}
+          groupName={groupNameLocal}
+          ownerId={groupOwnerId}
+          onNameChange={setGroupNameLocal}
+          onLeave={() => toast.success("Left group — open Campus to re-join from the Groups tab")}
+        />
+      )}
       <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />
       <div
         ref={scrollerRef}

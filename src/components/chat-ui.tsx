@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { resolveAvatarUrl, cacheBustAvatarUrl } from "@/lib/avatar";
-import { ArrowUp, Loader2, Crown, Paperclip, Camera, X, ImageOff } from "lucide-react";
+import { ArrowUp, Loader2, Crown, Paperclip, Camera, X, ImageOff, Check, CheckCheck } from "lucide-react";
 import type { Role } from "@/lib/roles";
 function roleBadgeClass(role: Role): string {
   if (role === "Creator") return "border-amber-400/50 bg-amber-400/15 text-amber-300";
@@ -170,6 +170,9 @@ export function ChatBubble({
   groupedAfter = false,
   showTime = true,
   onProfileClick,
+  receipt,
+  seenCount,
+  seenText,
 }: {
   mine: boolean;
   name?: string;
@@ -181,6 +184,9 @@ export function ChatBubble({
   groupedAfter?: boolean;
   showTime?: boolean;
   onProfileClick?: () => void;
+  receipt?: "sent" | "seen";
+  seenCount?: number;
+  seenText?: string;
 }) {
   const showAvatar = !mine && !groupedBefore;
   const [lightbox, setLightbox] = useState(false);
@@ -294,10 +300,18 @@ export function ChatBubble({
           ) : null}
         </div>
         {showTime && (
-          <span className={`mt-1 px-1 text-[10px] text-muted-foreground ${mine ? "text-right" : ""}`}>
-            {time}
+          <span className={`mt-1 flex items-center gap-1 px-1 text-[10px] text-muted-foreground ${mine ? "justify-end text-right" : ""}`}>
+            <span>{time}</span>
+            {mine && receipt ? (
+              <span title={seenCount && seenCount > 0 ? `Seen by ${seenCount}` : receipt === "seen" ? "Seen" : "Sent"} aria-label={receipt === "seen" ? "Seen" : "Sent"} className={receipt === "seen" ? "inline-flex text-[#53bdeb]" : "inline-flex text-muted-foreground"}>
+                {receipt === "seen" ? <CheckCheck className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+              </span>
+            ) : null}
           </span>
         )}
+        {mine && seenText ? (
+          <span className={`mt-0.5 px-1 text-[10px] font-medium text-muted-foreground ${mine ? "text-right" : ""}`}>{seenText}</span>
+        ) : null}
       </div>
     </div>
   );

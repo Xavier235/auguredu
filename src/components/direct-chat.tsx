@@ -8,7 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { Link } from "@tanstack/react-router";
 
-type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string };
+type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string; read_at?: string | null };
 
 /** One to one chat between discoverable campus students. */
 export function DirectChat({
@@ -70,7 +70,7 @@ export function DirectChat({
     const filterOr = `and(sender_id.eq.${userId},recipient_id.eq.${peerId}),and(sender_id.eq.${peerId},recipient_id.eq.${userId})`;
     let { data, error } = await supabase
       .from("direct_messages")
-      .select("id, sender_id, recipient_id, body, image_url, created_at")
+      .select("id, sender_id, recipient_id, body, image_url, created_at, read_at")
       .or(filterOr)
       .order("created_at", { ascending: true })
       .limit(200);
@@ -78,7 +78,7 @@ export function DirectChat({
       imageColumnRef.current = false;
       const retry = await supabase
         .from("direct_messages")
-        .select("id, sender_id, recipient_id, body, created_at")
+        .select("id, sender_id, recipient_id, body, created_at, read_at")
         .or(filterOr)
         .order("created_at", { ascending: true })
         .limit(200);
@@ -101,6 +101,16 @@ export function DirectChat({
           const m = p.new as Msg;
           // Dedupe: self-DM echoes back to the sender too.
           if (m.sender_id === peerId || peerId === userId) setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "direct_messages", filter: `sender_id=eq.${userId}` },
+        (p) => {
+          const u = p.new as Msg;
+          if (u.read_at) {
+            setMessages((prev) => prev.map((x) => (x.id === u.id ? { ...x, read_at: u.read_at } : x)));
+          }
         },
       )
       .subscribe();
@@ -131,10 +141,12 @@ export function DirectChat({
       const next = messages[i + 1];
       const groupedBefore = !!prev && prev.sender_id === m.sender_id && dayLabel(prev.created_at) === day;
       const groupedAfter = !!next && next.sender_id === m.sender_id && dayLabel(next.created_at) === day;
+      const isMine = m.sender_id === userId;
+      const isLastMine = isMine && !messages.slice(i + 1).some((x) => x.sender_id === userId);
       out.push(
         <ChatBubble
           key={m.id}
-          mine={m.sender_id === userId}
+          mine={isMine}
           name={peerLabel}
           body={m.body}
           time={formatMsgTime(m.created_at)}
@@ -144,6 +156,8 @@ export function DirectChat({
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
           onProfileClick={m.sender_id === userId ? undefined : () => setProfileOpen(true)}
+          receipt={isMine ? (m.read_at ? "seen" : "sent") : undefined}
+          seenText={isLastMine && m.read_at && peerId !== userId ? "Seen" : undefined}
         />,
       );
     });
@@ -232,7 +246,7 @@ export function DirectChat({
       const r2 = await supabase
         .from("direct_messages")
         .insert(fallback)
-        .select("id, sender_id, recipient_id, body, created_at")
+        .select("id, sender_id, recipient_id, body, created_at, read_at")
         .single();
       if (!r2.error) {
         data = { ...(r2.data as any), image_url: null } as any;
