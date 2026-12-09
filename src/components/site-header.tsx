@@ -102,7 +102,7 @@ export function SiteHeader() {
   const initial = user?.email?.trim().charAt(0).toUpperCase() || "A";
 
   return (
-    <header className="header-glow-line sticky top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
+    <header className="header-glow-line sticky top-0 z-[100] w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
       <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
@@ -214,15 +214,15 @@ export function SiteHeader() {
             <Link to="/auth" className="pill-glossy pill-glossy-sm whitespace-nowrap px-4 py-2 text-sm font-semibold">Sign in</Link>
           )}
 
-          <Button type="button" variant="outline" size="icon" onClick={() => setOpen((v) => !v)} className="h-11 w-11 shrink-0 rounded-full xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} className="inline-flex h-11 min-h-[44px] w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-nav">
+            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <><Menu className="h-5 w-5" aria-hidden="true" /><span className="sr-only">Menu</span></>}
+          </button>
         </div>
       </div>
 
       {/* Mobile drawer — short tiles + collapsible */}
       {open && (
-        <div className="xl:hidden">
+        <div id="mobile-nav" className="relative z-50 xl:hidden">
           <div className="menu-drawer mx-4 mb-4 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
             <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
