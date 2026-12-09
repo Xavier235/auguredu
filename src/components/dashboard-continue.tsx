@@ -14,6 +14,8 @@ import {
   BookOpen,
   Flame,
   Target,
+  Check,
+  X,
 } from "lucide-react";
 
 type CourseworkTask = { id: string; title: string; kind: string; due: string; done: boolean };
@@ -65,6 +67,28 @@ export function DashboardContinue() {
   const [streak, setStreak] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [style, setStyle] = useState(loadStyle());
+  const [readingDone, setReadingDone] = useState(false);
+  const [readingLeaving, setReadingLeaving] = useState(false);
+  const [readingSaved, setReadingSaved] = useState<null | "short" | "deep">(null);
+
+  useEffect(() => {
+    try {
+      if (loadStyle().pref || localStorage.getItem("auguredu_reading_answered_v1")) setReadingDone(true);
+    } catch {}
+  }, []);
+
+  const finishReading = (v: "short" | "deep" | null) => {
+    if (v) {
+      setPref(v);
+      setStyle(loadStyle());
+      setReadingSaved(v);
+      try { localStorage.setItem("auguredu_reading_answered_v1", "1"); } catch {}
+    } else {
+      try { localStorage.setItem("auguredu_reading_answered_v1", "1"); } catch {}
+    }
+    setReadingLeaving(true);
+    setTimeout(() => setReadingDone(true), 650);
+  };
 
   useEffect(() => {
     try {
@@ -227,9 +251,11 @@ export function DashboardContinue() {
 
   return (
     <>
-      {/* Adapts to how you read */}
-      <section className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card px-5 py-4">
+      {/* Adapts to how you read — disappears once answered */}
+      {!readingDone ? (
+      <section className={`mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 transition-all duration-500 ${readingLeaving ? "translate-y-2 opacity-0" : ""}`}>
+        <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-border bg-card px-5 py-4 pr-14">
+          <button onClick={() => finishReading(null)} aria-label="Dismiss reading preference" className="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
           <div>
             <p className="text-sm font-semibold text-foreground">Adapts to how you read</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -239,22 +265,24 @@ export function DashboardContinue() {
           </div>
           <div className="flex items-center gap-1.5" role="group" aria-label="Reading preference">
             <button
-              onClick={() => { setPref(style.pref === "short" ? null : "short"); setStyle(loadStyle()); }}
+              onClick={() => finishReading("short")}
               aria-pressed={style.pref === "short"}
               className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold break-words ${style.pref === "short" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
             >
               Short answers
             </button>
             <button
-              onClick={() => { setPref(style.pref === "deep" ? null : "deep"); setStyle(loadStyle()); }}
+              onClick={() => finishReading("deep")}
               aria-pressed={style.pref === "deep"}
               className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold break-words ${style.pref === "deep" ? "bg-primary text-primary-foreground" : "border border-border bg-background text-foreground hover:bg-accent"}`}
             >
               Deep explanations
             </button>
           </div>
+          {readingSaved ? (<p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary"><Check className="h-3.5 w-3.5" /> Got it — we will adapt to {readingSaved === "short" ? "short answers" : "deep explanations"}. You can change it in Profile.</p>) : null}
         </div>
       </section>
+      ) : null}
 
       {format === "quiz" ? (
         <section className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">

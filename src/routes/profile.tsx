@@ -473,16 +473,16 @@ function ProfilePage() {
             <div className="flex items-center gap-2" role="group" aria-label="Reading preference">
               <span className="text-xs text-muted-foreground">I prefer:</span>
               <button
-                onClick={() => { const v = readPref === "short" ? null : "short"; setPref(v); setReadPref(v); }}
+                onClick={() => { const v = readPref === "short" ? null : "short"; setPref(v); setReadPref(v); try { localStorage.setItem("auguredu_reading_answered_v1", "1"); } catch {} }}
                 aria-pressed={readPref === "short"}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "short" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
+                className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "short" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
               >
                 Short answers
               </button>
               <button
-                onClick={() => { const v = readPref === "deep" ? null : "deep"; setPref(v); setReadPref(v); }}
+                onClick={() => { const v = readPref === "deep" ? null : "deep"; setPref(v); setReadPref(v); try { localStorage.setItem("auguredu_reading_answered_v1", "1"); } catch {} }}
                 aria-pressed={readPref === "deep"}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "deep" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
+                className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold ${readPref === "deep" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}
               >
                 Deep explanations
               </button>

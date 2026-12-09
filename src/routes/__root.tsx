@@ -15,12 +15,12 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
-import { AnnouncementBar } from "@/components/announcement-bar";
 import { PwaPrompt } from "@/components/pwa-prompt";
 import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 import { AppSplash } from "@/components/app-splash";
+import { FirstLoginTutorial } from "@/components/first-login-tutorial";
 
 
 function NotFoundComponent() {
@@ -169,9 +169,9 @@ function RootComponent() {
       <ThemeProvider>
         <AuthProvider>
           <AppSplash />
-          <AnnouncementBar />
           <PaymentNotifier />
           <Outlet />
+          <FirstLoginTutorial />
           <AugurBubble />
           <Onboarding />
           <PwaPrompt />

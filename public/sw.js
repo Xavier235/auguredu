@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v18";
-const RUNTIME_CACHE = "augur-runtime-v18";
+const CORE_CACHE = "augur-core-v19";
+const RUNTIME_CACHE = "augur-runtime-v19";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached

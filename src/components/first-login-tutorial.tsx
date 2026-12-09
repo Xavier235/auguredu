@@ -12,6 +12,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useNavigate } from "@tanstack/react-router";
 
 const KEY = "auguredu_first_login_tutorial_v1";
 
@@ -20,41 +21,49 @@ const STEPS = [
     icon: UserRound,
     title: "1. Set up your profile first",
     body: "Add a photo, pick your @username, and set your university & department — classmates find you by @username.",
+    to: "/profile",
   },
   {
     icon: Sparkles,
     title: "2. Welcome to your dashboard",
     body: "This is your home after you sign in. Your greeting is at the top, homework is first, then tools, then your readiness.",
+    to: "/",
   },
   {
     icon: TrendingUp,
     title: "3. Predictor next",
     body: "Run the JAMB predictor in about 60 seconds. You get an honest admission chance, not a guess.",
+    to: "/predictor",
   },
   {
     icon: BookOpen,
     title: "4. Course notes",
     body: "91 NUC certified courses in one place. Search CSC 101 or any course code, free notes with source links.",
+    to: "/courses",
   },
   {
     icon: ClipboardList,
     title: "5. Exams & Quiz",
     body: "Exams is for university & Post-UTME (uni-paced). Quiz is for JAMB / WAEC / NECO. Pick your lane.",
+    to: "/exam",
   },
   {
     icon: MessagesSquare,
     title: "6. Campus",
     body: "Find classmates by @username, start group chats and check profiles before you message.",
+    to: "/campus",
   },
   {
     icon: HomeworkIcon,
     title: "7. Homework board",
     body: "Assignments, deadlines and past questions in one amber band. Never miss a submission.",
+    to: "/study-plan",
   },
 ];
 
 export function FirstLoginTutorial() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [show, setShow] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -80,12 +89,16 @@ export function FirstLoginTutorial() {
   }, []);
 
   if (!show || !user) return null;
-  const done = () => {
+  const goTo = (to: string) => { navigate({ to: to as any }); };
+  const done = (to?: string) => {
     try {
       localStorage.setItem(KEY, "1");
     } catch {}
     setShow(false);
+    if (to) goTo(to);
   };
+  const next = () => { const n = Math.min(step + 1, STEPS.length - 1); setStep(n); goTo(STEPS[n].to); };
+  const back = () => { const n = Math.max(step - 1, 0); setStep(n); goTo(STEPS[n].to); };
   const S = STEPS[step];
   const last = step === STEPS.length - 1;
 
@@ -96,9 +109,9 @@ export function FirstLoginTutorial() {
       role="dialog"
       aria-label="Quick tour"
     >
-      <div className="pointer-events-auto relative w-full max-w-md rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6">
+      <div className="pointer-events-auto relative max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6">
         <button
-          onClick={done}
+          onClick={() => done()}
           aria-label="Skip tour"
           className="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-muted-foreground hover:bg-muted sm:right-4 sm:top-4"
         >
@@ -122,26 +135,22 @@ export function FirstLoginTutorial() {
         </div>
         <div className="mt-5 flex items-center justify-between gap-3">
           <button
-            onClick={() => (step > 0 ? setStep(step - 1) : done())}
+            onClick={() => (step > 0 ? back() : done())}
             className="inline-flex min-h-[44px] items-center gap-1 px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             {step > 0 && <ArrowLeft className="h-3.5 w-3.5" />}
             {step > 0 ? "Back" : "Skip"}
           </button>
           {!last ? (
-            <button
-              onClick={() => setStep(step + 1)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-              Next <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button onClick={() => goTo(S.to)} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted">Take me there</button>
+              <button onClick={next} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">Next <ArrowRight className="h-3.5 w-3.5" /></button>
+            </div>
           ) : (
-            <button
-              onClick={done}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-              <Sparkles className="h-3.5 w-3.5" /> Got it
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button onClick={() => goTo(S.to)} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted">Take me there</button>
+              <button onClick={() => done("/")} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"><Sparkles className="h-3.5 w-3.5" /> Got it</button>
+            </div>
           )}
         </div>
       </div>

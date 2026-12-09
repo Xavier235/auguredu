@@ -4,9 +4,7 @@ import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WelcomeBack } from "@/components/welcome-back";
-import { FirstLoginTutorial } from "@/components/first-login-tutorial";
 import { DashboardContinue } from "@/components/dashboard-continue";
-import { FeatureBanner } from "@/components/feature-banner";
 import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowRight,
@@ -708,12 +706,10 @@ function Home() {
   return (
     <div className="relative min-h-dvh w-full max-w-full overflow-x-hidden bg-background text-foreground">
       <SiteHeader />
-      <FeatureBanner />
       <main className="w-full min-w-0 max-w-full overflow-x-hidden">
         {loading ? <HomeSkeleton /> : isAuthed ? <DashboardBoundary><DashboardHome /></DashboardBoundary> : <GuestHome />}
       </main>
       <SiteFooter />
-      {!loading && isAuthed ? <FirstLoginTutorial /> : null}
     </div>
   );
 }
