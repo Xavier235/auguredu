@@ -81,6 +81,8 @@ export function SiteHeader() {
     { to: "/chat", label: "Chat", icon: MessageCircle },
     { to: "/premium-tools", label: "Premium Toolbox", icon: Sparkles },
   ];
+  // Menu-only tools. Account items (Profile, Insights, Settings, Pricing, Help,
+  // Admin) live ONLY in the avatar/account bubble — no duplicates here.
   const allLinks = [
     { to: "/study-plan", label: "Study Plan" },
     { to: "/timetable", label: "Timetable" },
@@ -88,12 +90,6 @@ export function SiteHeader() {
     { to: "/cgpa", label: "CGPA" },
     { to: "/projects", label: "Projects" },
     ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),
-    { to: "/profile", label: "Profile" },
-    { to: "/insights", label: "Insights" },
-    { to: "/settings", label: "Settings" },
-    { to: "/pricing", label: "Pricing" },
-    { to: "/how-it-works", label: "Help" },
-    ...(isOwner ? [{ to: "/admin", label: "Admin" }] : []),
   ];
 
   const isActive = (path: string) =>

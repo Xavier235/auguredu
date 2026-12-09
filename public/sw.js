@@ -1,12 +1,13 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v27";
-const RUNTIME_CACHE = "augur-runtime-v27";
+const CORE_CACHE = "augur-core-v28";
+const RUNTIME_CACHE = "augur-runtime-v28";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
 // shell referenced the old bundle). Navigations are network-first anyway.
 // v18: stale bundle (tutorial 1-of-3 / blank home) — v18 name forces purge of all v17 caches.
 // v27: Seasonal window widened — Christmas Dec 25-26 (2 days), New Year Jan 1-4 (4 days) — v27 name forces purge of v26 caches.
+// v28: Remove duplicate account items (Profile/Insights/Settings/Pricing/Help/Admin) from menu drawer; they live only in the avatar bubble — v28 name forces purge of v27 caches.
 const CORE_ASSETS = [
   "/manifest.webmanifest",
   "/icon-192.png",
