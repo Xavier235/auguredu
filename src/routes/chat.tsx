@@ -1,4 +1,5 @@
 import { useReplyStyle, ReplyStylePicker } from "@/hooks/use-reply-style";
+import { remixAndRemember, signatureOf, setLastSignature } from "@/lib/retry-remix";
 import { pageMeta, canonical, serviceJsonLd } from "@/lib/seo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
@@ -123,7 +124,7 @@ function ChatPage() {
   const [sending, setSending] = useState(false);
   const [replyStyle, setReplyStyle] = useReplyStyle();
   const [uploading, setUploading] = useState(false);
-  const [quiz, setQuiz] = useState<{ name: string; cards: { q: string; a: string }[]; opts: string[][]; i: number; score: number; picked: number | null; done: boolean } | null>(null);
+  const [quiz, setQuiz] = useState<{ name: string; cards: { q: string; a: string }[]; sourceCards: { q: string; a: string }[]; opts: string[][]; i: number; score: number; picked: number | null; done: boolean; attempt: number } | null>(null);
   const [showCite, setShowCite] = useState(false);
   const [showGrad, setShowGrad] = useState<null | "thesis" | "code" | "seminar">(null);
   const [showRecorder, setShowRecorder] = useState(false);
@@ -403,13 +404,28 @@ function ChatPage() {
     }
   }
 
-  function startQuiz(cards: { q: string; a: string }[], name: string) {
-    const opts = cards.map((c) => {
+  function startQuiz(cards: { q: string; a: string }[], name: string, opts?: { retry?: boolean; attempt?: number }) {
+    // On retry after a fail, auto-generate a NEW random set: a different
+    // random subset (10 cards max from a bigger deck), reshuffled order, and
+    // never the same sequence as the attempt just finished.
+    const isRetry = !!opts?.retry;
+    const attempt = opts?.attempt ?? 1;
+    let runCards = cards;
+    if (isRetry && cards.length > 0) {
+      const key = `study-quiz-${name}`;
+      const asQuestions = cards.map((c) => ({ q: c.q, options: [c.a, ...cards.filter((o) => o.a !== c.a && o.q !== c.q).map((o) => o.a).slice(0, 3)], answer: 0 }));
+      const remixed = remixAndRemember(key, asQuestions, Math.min(10, cards.length));
+      const byQ = new Map(cards.map((c) => [c.q, c]));
+      runCards = remixed.map((r) => byQ.get(r.q) ?? { q: r.q, a: r.options[r.answer] ?? "" });
+    } else if (cards.length > 0) {
+      setLastSignature(`study-quiz-${name}`, signatureOf(cards.map((c) => ({ q: c.q, options: [c.a], answer: 0 }))));
+    }
+    const opts2 = runCards.map((c) => {
       const pool = cards.filter((o) => o.a !== c.a).map((o) => String(o.a).slice(0, 220));
       const sh = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
       return [...sh, String(c.a).slice(0, 220)].sort(() => Math.random() - 0.5);
     });
-    setQuiz({ name, cards, opts, i: 0, score: 0, picked: null, done: false });
+    setQuiz({ name, cards: runCards, sourceCards: cards, opts: opts2, i: 0, score: 0, picked: null, done: false, attempt });
   }
 
   async function generateSummary() {
@@ -700,7 +716,7 @@ function ChatPage() {
                 <div className="mb-2 rounded-2xl border border-primary/30 bg-card/70 p-4">
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="font-semibold text-primary">Quiz mode · {quiz.name}</span>
-                    <span>Q {quiz.i + 1}/{quiz.cards.length} · Score {quiz.score}</span>
+                    <span>Q {quiz.i + 1}/{quiz.cards.length} · Score {quiz.score} · Attempt {quiz.attempt}{quiz.attempt > 1 ? " · new random questions" : ""}</span>
                   </div>
                   {!quiz.done ? (
                     <>
@@ -735,8 +751,11 @@ function ChatPage() {
                   ) : (
                     <div className="mt-2 text-center">
                       <p className="text-lg font-semibold">You scored {quiz.score} of {quiz.cards.length}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{quiz.score / Math.max(1, quiz.cards.length) >= 0.7 ? "Admission level — keep the pace." : "Good start. Review the flashcards and retry."}</p>
-                      <button onClick={() => setQuiz(null)} className="mt-3 rounded-full border border-border px-4 py-1.5 text-xs">Close quiz</button>
+                      <p className="mt-1 text-xs text-muted-foreground">{quiz.score / Math.max(1, quiz.cards.length) >= 0.7 ? "Admission level — keep the pace." : "Good start. Review the flashcards and retry with a fresh set of questions."}</p>
+                      <div className="mt-3 flex flex-wrap justify-center gap-2">
+                        <button onClick={() => startQuiz(quiz.sourceCards, quiz.name, { retry: true, attempt: quiz.attempt + 1 })} className="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">{quiz.score / Math.max(1, quiz.cards.length) >= 0.7 ? "Try again — new random set" : "Retry with new questions"}</button>
+                        <button onClick={() => setQuiz(null)} className="rounded-full border border-border px-4 py-1.5 text-xs">Close quiz</button>
+                      </div>
                     </div>
                   )}
                 </div>

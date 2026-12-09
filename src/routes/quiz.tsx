@@ -5,7 +5,9 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { QUIZ_SETS, QUIZ_SUBJECTS } from "@/data/examBank";
 import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
-import { saveDraft, loadDraft, saveResult, loadBestMap } from "@/lib/quiz-progress";
+import { saveDraft, loadDraft, saveResult, loadBestMap, clearDraft } from "@/lib/quiz-progress";
+import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
+import type { GuestQuestion } from "@/data/examBank";
 
 export const Route = createFileRoute("/quiz")({
   head: () => ({
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/quiz")({
 
 function QuizPage() {
   const [setId, setSetId] = useState<string | null>(null);
+  const [activeQuestions, setActiveQuestions] = useState<GuestQuestion[] | null>(null);
+  const [attempt, setAttempt] = useState(1);
   const [picked, setPicked] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [online, setOnline] = useState(true);
@@ -43,12 +47,33 @@ function QuizPage() {
     if (setId && !submitted && picked.length > 0) saveDraft(setId, picked);
   }, [setId, picked, submitted]);
   const set = QUIZ_SETS.find(s => s.id === setId) ?? null;
+  const runQuestions = activeQuestions ?? set?.questions ?? [];
   const score = useMemo(() => {
-    if (!set) return 0;
-    return set.questions.reduce((n, q, i) => n + (picked[i] === q.answer ? 1 : 0), 0);
-  }, [set, picked]);
+    return runQuestions.reduce((n, q, i) => n + (picked[i] === q.answer ? 1 : 0), 0);
+  }, [runQuestions, picked]);
 
-  const start = (id: string) => { setSetId(id); setPicked(loadDraft(id) ?? []); setSubmitted(false); };
+  const start = (id: string) => {
+    const target = QUIZ_SETS.find(s => s.id === id) ?? null;
+    setSetId(id);
+    setActiveQuestions(target ? [...target.questions] : null);
+    if (target) setLastSignature(id, signatureOf(target.questions));
+    setAttempt(1);
+    setPicked(loadDraft(id) ?? []);
+    setSubmitted(false);
+  };
+
+  // Retry after a fail: auto-generate a NEW random set from the same bank —
+  // random subset (10 from a 20-question bank), shuffled question + option
+  // order, and never the same sequence as the attempt just finished.
+  const retryWithNewQuestions = () => {
+    if (!set) return;
+    const fresh = remixAndRemember(set.id, set.questions, Math.min(10, set.questions.length));
+    clearDraft(set.id);
+    setActiveQuestions(fresh);
+    setAttempt((a) => a + 1);
+    setPicked([]);
+    setSubmitted(false);
+  };
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -79,7 +104,7 @@ function QuizPage() {
                 <p className="mt-2 text-sm text-muted-foreground">{s.description}</p>
                 <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Start quiz <ArrowRight className="h-4 w-4" /></div>
                 <div className="mt-2 text-xs text-muted-foreground">{s.questions.length} questions · instant score</div>
-                {best[s.id] && (<div className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300"><History className="h-3 w-3" /> Best {best[s.id].best}/{s.questions.length} · {best[s.id].attempts} attempt{best[s.id].attempts > 1 ? "s" : ""}</div>)}
+                {best[s.id] && (<div className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300"><History className="h-3 w-3" /> Best {best[s.id].best} · {best[s.id].attempts} attempt{best[s.id].attempts > 1 ? "s" : ""}</div>)}
               </button>
             ))}
           </div>
@@ -88,13 +113,16 @@ function QuizPage() {
 
         {set && !submitted && (
           <div className="mt-10 space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-semibold">{set.subject}</h2>
-              <button onClick={() => setSetId(null)} className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground hover:text-foreground">Choose another</button>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">Attempt {attempt}{attempt > 1 ? " · new random questions" : ""}</span>
+                <button onClick={() => setSetId(null)} className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground hover:text-foreground">Choose another</button>
+              </div>
             </div>
-            {set.questions.map((q, qi) => (
+            {runQuestions.map((q, qi) => (
               <div key={qi} className="rounded-3xl border border-border bg-card p-6">
-                <div className="flex gap-2 text-[11px] text-muted-foreground"><span>{qi + 1}/{set.questions.length}</span><span>·</span><span>{q.topic}</span><span>·</span><span>{q.difficulty}</span></div>
+                <div className="flex gap-2 text-[11px] text-muted-foreground"><span>{qi + 1}/{runQuestions.length}</span><span>·</span><span>{q.topic}</span><span>·</span><span>{q.difficulty}</span></div>
                 <p className="mt-2 font-medium">{q.q}</p>
                 <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2">
                   {q.options.map((o, oi) => (
@@ -105,22 +133,22 @@ function QuizPage() {
                 </div>
               </div>
             ))}
-            <button disabled={picked.length < set.questions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground disabled:opacity-50">See my score ({picked.length}/{set.questions.length} answered)</button>
+            <button disabled={picked.length < runQuestions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground disabled:opacity-50">See my score ({picked.length}/{runQuestions.length} answered)</button>
           </div>
         )}
 
         {set && submitted && (
           <div className="mt-10 space-y-6">
             <div className="rounded-3xl border border-border bg-card p-8 text-center">
-              <div className="font-display text-6xl font-bold text-primary">{score}/{set.questions.length}</div>
-              <p className="mt-2 text-muted-foreground">{Math.round(score / set.questions.length * 100)}% — {score / set.questions.length >= 0.7 ? "Strong. Keep this momentum." : score / set.questions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
+              <div className="font-display text-6xl font-bold text-primary">{score}/{runQuestions.length}</div>
+              <p className="mt-2 text-muted-foreground">{Math.round(score / runQuestions.length * 100)}% · Attempt {attempt} — {score / runQuestions.length >= 0.7 ? "Strong. Keep this momentum." : score / runQuestions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button onClick={() => start(set.id)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-primary/40 px-5 py-2.5 text-sm"><RotateCcw className="h-4 w-4" /> Retry</button>
+                <button onClick={retryWithNewQuestions} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"><RotateCcw className="h-4 w-4" /> {score / runQuestions.length >= 0.7 ? "Try again — new random set" : "Retry with new questions"}</button>
                 <button onClick={() => { setSetId(null); setSubmitted(false); }} className="inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Try another subject</button>
                 <Link to="/predictor" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-muted px-5 py-2.5 text-sm"><Sparkles className="h-4 w-4" /> Run admission predictor</Link>
               </div>
             </div>
-            {set.questions.map((q, qi) => {
+            {runQuestions.map((q, qi) => {
               const ok = picked[qi] === q.answer;
               return (
                 <div key={qi} className="rounded-3xl border border-border bg-card p-6">

@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v29";
-const RUNTIME_CACHE = "augur-runtime-v29";
+const CORE_CACHE = "augur-core-v30";
+const RUNTIME_CACHE = "augur-runtime-v30";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
@@ -9,6 +9,7 @@ const RUNTIME_CACHE = "augur-runtime-v29";
 // v27: Seasonal window widened — Christmas Dec 25-26 (2 days), New Year Jan 1-4 (4 days) — v27 name forces purge of v26 caches.
 // v28: Remove duplicate account items (Profile/Insights/Settings/Pricing/Help/Admin) from menu drawer; they live only in the avatar bubble — v28 name forces purge of v27 caches.
 // v29: Quiz tab WAEC + NECO banks (5 subjects x 20 each, copyright-safe originals) + exam bank WAEC/NECO core subjects — v29 name forces purge of v28 caches.
+// v30: Retry remix — failing an exam/quiz/study quiz and retrying auto-generates a new random set (subset + shuffled questions/options, never the same sequence twice) — v30 name forces purge of v29 caches.
 const CORE_ASSETS = [
   "/manifest.webmanifest",
   "/icon-192.png",

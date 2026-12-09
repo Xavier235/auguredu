@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ExplainButton } from "@/components/explain-button";
 import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
+import { remixAndRemember } from "@/lib/retry-remix";
 
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
@@ -73,6 +74,7 @@ function ExamPage() {
   const [index, setIndex] = useState(0);
   const [left, setLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
+  const [attempt, setAttempt] = useState(1);
 
   const courseOptions = COURSES.filter((course) => course.department === courseDepartment);
   const selectedCourse = courseOptions.find((course) => course.code === courseCode) ?? courseOptions[0];
@@ -146,6 +148,7 @@ function ExamPage() {
       setIndex(0);
       setSubmitted(false);
       setSaved(false);
+      setAttempt((a) => a + 1);
       setLeft(r.questions.length * minutesPerQ * 60);
     } catch (e: any) {
       toast.error(e?.message ?? "Could not start that test.");
@@ -169,8 +172,11 @@ function ExamPage() {
 
   function retryMissedQuestions() {
     if (!questions) return;
-    const missed = questions.filter((question, questionIndex) => answers[questionIndex] !== question.answer);
-    if (!missed.length) return;
+    const missedRaw = questions.filter((question, questionIndex) => answers[questionIndex] !== question.answer);
+    if (!missedRaw.length) return;
+    // Remix the missed set: new order + reshuffled options (answer remapped),
+    // so the retry is not the same sequence the student just saw.
+    const missed = remixAndRemember(`exam-missed-${topicName}`, missedRaw, missedRaw.length);
     setQuestions(missed);
     setTitle(`${topicName} review`);
     setAnswers({});
@@ -355,7 +361,7 @@ function ExamPage() {
               <div>
                 <h2 className="font-display text-lg font-semibold">{title}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {paperSource === "bank" ? "Question-bank practice paper" : "Freshly generated practice paper"}
+                  {paperSource === "bank" ? "Question-bank practice paper" : "Freshly generated practice paper"} · Attempt {attempt}
                 </p>
               </div>
               <span
@@ -501,10 +507,19 @@ function ExamPage() {
                 {score} of {questions.length} correct
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {pct}% on {topicName}.{" "}
-                {pct >= 70 ? "That is admission level, keep the pace." : "Review the explanations below and retake it."}
+                {pct}% on {topicName} · Attempt {attempt}.{" "}
+                {pct >= 70 ? "That is admission level, keep the pace." : "Review the explanations below, then retry with a fresh set of questions."}
               </p>
-              <div className="mt-4 flex justify-center gap-2">
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {pct < 70 && (
+                  <button
+                    onClick={() => void start()}
+                    disabled={loading}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Retry with new questions
+                  </button>
+                )}
                 <button
                   onClick={reset}
                   className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground"
