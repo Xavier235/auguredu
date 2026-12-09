@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, Play } from "lucide-react";
 import { StudyProfileForm } from "@/components/study-profile-form";
 import { PageHero } from "@/components/page-hero";
 import { ReminderSettings } from "@/components/reminder-settings";
@@ -60,6 +60,13 @@ function SettingsPage() {
   const doSignOut = async () => {
     await signOut();
     navigate({ to: "/" });
+  };
+
+  const replayTutorial = () => {
+    try { localStorage.removeItem("auguredu_first_login_tutorial_v1"); } catch {}
+    try { window.dispatchEvent(new Event("auguredu:replay-tutorial")); } catch {}
+    toast.success("Tour will show on the home page");
+    navigate({ to: "/home-preview" });
   };
 
   return (
@@ -178,6 +185,18 @@ function SettingsPage() {
             <div className="mt-5">
               <ReminderSettings />
             </div>
+          </section>
+
+          <section className="glass rounded-3xl p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <Play className="h-4 w-4 text-primary" /> Help tour
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Show the first-login tour again — Predictor, Course notes, Exams & Quiz, Campus and Homework.
+            </p>
+            <Button variant="outline" className="mt-4" onClick={replayTutorial}>
+              <Play className="mr-2 h-3.5 w-3.5" /> Show tour again
+            </Button>
           </section>
 
           <section className="glass rounded-3xl p-6">

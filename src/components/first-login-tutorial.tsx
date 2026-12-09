@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import {
+  Sparkles,
+  TrendingUp,
+  BookOpen,
+  ClipboardList,
+  MessagesSquare,
+  ClipboardList as HomeworkIcon,
+  X,
+  ArrowRight,
+  ArrowLeft,
+} from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+
+const KEY = "auguredu_first_login_tutorial_v1";
+
+const STEPS = [
+  {
+    icon: Sparkles,
+    title: "Welcome to your dashboard",
+    body: "This is your home after you sign in. Your greeting is at the top, homework is first, then tools, then your readiness.",
+  },
+  {
+    icon: TrendingUp,
+    title: "1. Predictor first",
+    body: "Run the JAMB predictor in about 60 seconds. You get an honest admission chance, not a guess.",
+  },
+  {
+    icon: BookOpen,
+    title: "2. Course notes",
+    body: "91 NUC certified courses in one place. Search CSC 101 or any course code, free notes with source links.",
+  },
+  {
+    icon: ClipboardList,
+    title: "3. Exams & Quiz",
+    body: "Exams is for university & Post-UTME (uni-paced). Quiz is for JAMB / WAEC / NECO. Pick your lane.",
+  },
+  {
+    icon: MessagesSquare,
+    title: "4. Campus",
+    body: "Find classmates by @username, start group chats and check profiles before you message.",
+  },
+  {
+    icon: HomeworkIcon,
+    title: "5. Homework board",
+    body: "Assignments, deadlines and past questions in one amber band. Never miss a submission.",
+  },
+];
+
+export function FirstLoginTutorial() {
+  const { user } = useAuth();
+  const [show, setShow] = useState(false);
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    try {
+      if (!user) return;
+      if (!localStorage.getItem(KEY)) setShow(true);
+    } catch {}
+  }, [user?.id]);
+
+  useEffect(() => {
+    const replay = () => {
+      try {
+        localStorage.removeItem(KEY);
+      } catch {}
+      setStep(0);
+      setShow(true);
+    };
+    window.addEventListener("auguredu:replay-tutorial", replay);
+    return () => window.removeEventListener("auguredu:replay-tutorial", replay);
+  }, []);
+
+  if (!show || !user) return null;
+  const done = () => {
+    try {
+      localStorage.setItem(KEY, "1");
+    } catch {}
+    setShow(false);
+  };
+  const S = STEPS[step];
+  const last = step === STEPS.length - 1;
+
+  // Non-blocking bottom sheet, theme tokens only (no glass/cyan).
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex items-end justify-center p-4"
+      role="dialog"
+      aria-label="Quick tour"
+    >
+      <div className="pointer-events-auto relative w-full max-w-md rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-xl">
+        <button
+          onClick={done}
+          aria-label="Skip tour"
+          className="absolute right-4 top-4 rounded-full p-1 text-muted-foreground hover:bg-muted"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-500/25 bg-violet-500/10 text-primary">
+          <S.icon className="h-5 w-5" />
+        </div>
+        <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          Quick tour · {step + 1} of {STEPS.length}
+        </p>
+        <h2 className="mt-1 text-xl font-semibold text-foreground">{S.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{S.body}</p>
+        <div className="mt-4 flex gap-1.5">
+          {STEPS.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-muted"}`}
+            />
+          ))}
+        </div>
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <button
+            onClick={() => (step > 0 ? setStep(step - 1) : done())}
+            className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            {step > 0 && <ArrowLeft className="h-3.5 w-3.5" />}
+            {step > 0 ? "Back" : "Skip"}
+          </button>
+          {!last ? (
+            <button
+              onClick={() => setStep(step + 1)}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              Next <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <button
+              onClick={done}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              <Sparkles className="h-3.5 w-3.5" /> Got it
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
