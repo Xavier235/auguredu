@@ -44,6 +44,10 @@ import {
   Globe,
   Copy,
   Check,
+  Zap,
+  RotateCcw,
+  Wand2,
+  ChevronDown,
 } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "sonner";
@@ -127,6 +131,7 @@ function ChatPage() {
     { path: string; name: string; mimeType: string } | null
   >(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showTools, setShowTools] = useState(false);
   const [tier, setTier] = useState<string>("free");
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -154,6 +159,7 @@ function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
@@ -250,6 +256,13 @@ function ChatPage() {
     return next;
   }
 
+  function regenerateLast() {
+    if (sending) return;
+    const lastUser = [...messages].reverse().find((mm) => mm.role === "user");
+    if (!lastUser) { toast.error("Nothing to regenerate yet"); return; }
+    void submit(lastUser.content);
+  }
+
   async function deleteT(id: string) {
     await remove({ data: { threadId: id } });
     setThreads((cur) => cur.filter((t) => t.id !== id));
@@ -278,8 +291,9 @@ function ChatPage() {
     toast.success(`${file.name} attached`);
   }
 
-  async function submit() {
-    if (!input.trim() && !pendingAttachment) return;
+  async function submit(override?: string) {
+    const text = override ?? input;
+    if (!text.trim() && !pendingAttachment) return;
     if (sending) return;
     setBanner(null);
     let threadId = activeIdParam;
@@ -312,12 +326,12 @@ function ChatPage() {
     const optimistic: Message = {
       id: `tmp-${Date.now()}`,
       role: "user",
-      content: input || "(attached file)",
+      content: text || "(attached file)",
       attachments,
       created_at: new Date().toISOString(),
     };
     setMessages((cur) => [...cur, optimistic]);
-    const contentToSend = input || `I've attached ${pendingAttachment?.name}. Please summarise it and help me understand it.`;
+    const contentToSend = text || `I've attached ${pendingAttachment?.name}. Please summarise it and help me understand it.`;
     const attToSend = pendingAttachment ? [pendingAttachment] : [];
     setInput("");
     setPendingAttachment(null);
@@ -428,15 +442,10 @@ function ChatPage() {
 
   if (!user && !loading) {
     return (
-      <div className="page-enter relative bg-grid-fine min-h-screen overflow-x-hidden">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-primary/10" />
-          <div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-accent/15" />
-          <div className="absolute inset-0 bg-grid opacity-50" />
-        </div>
+      <div className="page-enter min-h-screen overflow-x-hidden bg-background">
         <SiteHeader />
         <main className="relative mx-auto max-w-3xl px-4 py-16 text-center">
-          <div className="glass mx-auto max-w-md rounded-3xl p-8 sm:p-10">
+          <div className="mx-auto max-w-md rounded-3xl border border-border bg-card p-8 shadow-sm sm:p-10">
             <p className="futuristic-label text-primary">AI study buddy</p>
             <h1 className="mt-3 font-display text-3xl font-semibold">Sign in to chat with Augur AI</h1>
             <span className="space-rule space-rule-center mt-5" aria-hidden="true" />
@@ -455,97 +464,83 @@ function ChatPage() {
   }
 
   return (
-    <div className="page-enter relative bg-grid-fine min-h-screen overflow-x-hidden">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="orb orb-float left-[-90px] top-0 h-[340px] w-[340px] bg-primary/10" />
-        <div className="orb orb-float-slow right-[-110px] top-10 h-[360px] w-[360px] bg-accent/15" />
-        <div className="absolute inset-0 bg-grid opacity-50" />
-      </div>
+    <div className="page-enter min-h-screen overflow-x-hidden bg-background">
       <SiteHeader />
       <main className="relative mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-        <div className="glass relative z-20 mb-4 flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 sm:px-4">
-          <div className="flex items-center gap-2">
+        {/* Clean header: title + usage + actions, persona tabs on their own row */}
+        <div className="relative z-20 mb-3 border-b border-border/70 pb-3">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-border/60 p-2 lg:hidden"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground lg:hidden"
               aria-label="Open chats"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-5 w-5" />
             </button>
-            <div className="flex flex-col items-start">
-              <p className="futuristic-label text-primary">AI study buddy</p>
-              <h1 className="font-display text-xl font-semibold leading-tight sm:text-2xl">
-              {isProfessor ? (
-                <>
-                  <GraduationCap className="mr-2 inline h-5 w-5 text-amber-300" />
-                  Professor Augur
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mr-2 inline h-5 w-5 text-primary" />
-                  Augur AI
-                </>
-              )}
-            </h1>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-lg font-semibold leading-tight sm:text-xl">
+                {isProfessor ? "Professor Augur" : "Augur AI"}
+              </h1>
+              <p className="truncate text-xs text-muted-foreground">
+                {isProfessor ? "JAMB \u00b7 WAEC \u00b7 NECO exam coach" : "Study Buddy \u00b7 coursework, assignments & CGPA"}
+              </p>
             </div>
-          </div>
-          <div className="relative z-20 flex items-center gap-2">
-            {/* Persona tabs — Study Buddy (fast) | Professor Augur (deep, Premium).
-                Picking a tab starts a chat in that persona; there is no model picker. */}
-            <div
-              role="tablist"
-              aria-label="Choose persona"
-              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/50 p-1 backdrop-blur-sm"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isProfessor}
-                onClick={() => {
-                  if (isProfessor) void newThread("study-buddy");
-                }}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
-                  !isProfessor
-                    ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                }`}
+            {!isPremium ? (
+              <Link
+                to="/pricing"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                aria-label={`${chatLeft} free messages left today`}
               >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                Study Buddy
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isProfessor}
-                onClick={() => {
-                  if (!isProfessor) openProfessor();
-                }}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
-                  isProfessor
-                    ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                }`}
-              >
-                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                Professor
-                {!isLecturer ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                    <Lock className="h-3 w-3" /> Premium
-                  </span>
-                ) : null}
-              </button>
-            </div>
+                <Zap className="h-3.5 w-3.5 text-amber-500" />
+                {chatLeft}/{chatLimit} left
+              </Link>
+            ) : (
+              <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary">
+                <Sparkles className="h-3.5 w-3.5" /> Unlimited
+              </span>
+            )}
             <button
               onClick={exportPdf}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border hover:bg-accent/10" aria-label="Export PDF"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-muted"
+              aria-label="Export PDF"
             >
-              <FileDown className="h-4 w-4" />
+              <FileDown className="h-5 w-5" />
             </button>
             <button
               onClick={() => newThread()}
-              className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-[0_8px_24px_-10px_var(--color-primary)] hover:bg-primary/90"
+              className="btn-press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+              aria-label="New chat"
             >
               <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New chat</span>
+            </button>
+          </div>
+          <div
+            role="tablist"
+            aria-label="Choose persona"
+            className="mt-3 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isProfessor}
+              onClick={() => { if (isProfessor) void newThread("study-buddy"); }}
+              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${!isProfessor ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" /> Study Buddy
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isProfessor}
+              onClick={() => { if (!isProfessor) openProfessor(); }}
+              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors ${isProfessor ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            >
+              <GraduationCap className="h-4 w-4 shrink-0" /> Professor
+              {!isLecturer ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  <Lock className="h-3 w-3" /> Premium
+                </span>
+              ) : null}
             </button>
           </div>
         </div>
@@ -568,7 +563,7 @@ function ChatPage() {
               </button>
             </div>
 
-            <div className="mt-3 space-y-4 lg:glass lg:mt-0 lg:rounded-2xl lg:p-4">
+            <div className="mt-3 space-y-4 lg:mt-0 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-4">
               <div>
                 <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Start a new chat
@@ -640,19 +635,22 @@ function ChatPage() {
           </aside>
 
           {/* Chat pane */}
-          <section className="glass flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
+          <section className="flex h-[calc(100dvh-13rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm sm:h-[calc(100dvh-14rem)] sm:min-h-[500px]">
             <div ref={scrollRef} className="chat-scroll min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6 sm:p-5 sm:pb-8">
               {messages.length === 0 && !sending && (
-                <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onPick={(q) => setInput(q)} onOpenPanel={(k) => setShowGrad(k)} />
+                <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onSend={(q) => void submit(q)} onOpenPanel={(k) => setShowGrad(k)} />
               )}
               {messages.map((m) => (
-                <Bubble key={m.id} m={m} />
+                <Bubble key={m.id} m={m} onRegenerate={() => regenerateLast()} />
               ))}
               {sending && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/60 py-1.5 pl-3 pr-4 backdrop-blur-sm">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" /> Augur is thinking…
+                <div className="flex items-center gap-2" aria-live="polite">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2.5">
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
                   </span>
+                  <span className="text-xs text-muted-foreground">Augur is thinking…</span>
                 </div>
               )}
             </div>
@@ -743,35 +741,49 @@ function ChatPage() {
                   )}
                 </div>
               )}
+              {messages.length > 0 && (
+                <div className="mb-2 flex gap-2 overflow-x-auto pb-1" aria-label="Quick actions">
+                  {[
+                    { label: "Explain simpler", prompt: "Explain that more simply, step by step." },
+                    { label: "Give an example", prompt: "Give me a worked Nigerian exam-style example of that." },
+                    { label: "Make a quiz", prompt: "Turn that into 5 practice questions with answers hidden until I try." },
+                    { label: "Summarize", prompt: "Summarize your last answer in 5 bullet points." },
+                  ].map((a) => (
+                    <button
+                      key={a.label}
+                      type="button"
+                      onClick={() => void submit(a.prompt)}
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-primary" /> {a.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {!isProfessor && (
-                <div className="mb-2 flex flex-wrap justify-center gap-2">
-                  <button onClick={() => setShowCite((v) => !v)} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-                    🔤 Citation · APA / Harvard
-                  </button>
-                  <button onClick={() => setShowRecorder((v) => !v)} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
-                    🎙 Lecture recorder
-                  </button>
+                <div className="mb-2 flex items-center gap-2">
                   <button
-                    onClick={() => {
-                      setInput("Career bridge: use my profile department, school and level. Which jobs fit my degree, what skills am I missing, which internships should I target, and how should I structure my CV? Be specific and practical for Nigeria.");
-                      toast.success("Career bridge prompt ready — tap send");
-                    }}
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    type="button"
+                    onClick={() => setShowTools((v) => !v)}
+                    aria-expanded={showTools}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    💼 Career bridge
+                    <Wand2 className="h-3.5 w-3.5 text-primary" /> Tools
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showTools ? "rotate-180" : ""}`} />
                   </button>
-                  <button
-                    onClick={() => {
-                      setInput("Find Nigerian and international scholarships that match my profile (school, department, level). List each programme name, sponsor, what it covers, and how to apply. Use live web sources where possible.");
-                      toast.success("Scholarship finder prompt ready — tap send");
-                    }}
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    🎓 Scholarships
-                  </button>
-                  <button onClick={() => setShowGrad((v) => (v === "thesis" ? null : "thesis"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📚 Thesis sync</button>
-                  <button onClick={() => setShowGrad((v) => (v === "code" ? null : "code"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">⌨️ Code checker</button>
-                  <button onClick={() => setShowGrad((v) => (v === "seminar" ? null : "seminar"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📊 Seminar slides</button>
+                  <ReplyStylePicker value={replyStyle} onChange={setReplyStyle} />
+                  {isProfessor ? null : null}
+                </div>
+              )}
+              {showTools && !isProfessor && (
+                <div className="mb-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-card p-2 sm:grid-cols-4">
+                  <button onClick={() => setShowCite((v) => !v)} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Citation · APA</button>
+                  <button onClick={() => setShowRecorder((v) => !v)} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Lecture recorder</button>
+                  <button onClick={() => { setInput("Career bridge: use my profile department, school and level. Which jobs fit my degree, what skills am I missing, which internships should I target, and how should I structure my CV? Be specific and practical for Nigeria."); toast.success("Career bridge prompt ready — tap send"); }} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Career bridge</button>
+                  <button onClick={() => { setInput("Find Nigerian and international scholarships that match my profile (school, department, level). List each programme name, sponsor, what it covers, and how to apply. Use live web sources where possible."); toast.success("Scholarship finder prompt ready — tap send"); }} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Scholarships</button>
+                  <button onClick={() => setShowGrad((v) => (v === "thesis" ? null : "thesis"))} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Thesis sync</button>
+                  <button onClick={() => setShowGrad((v) => (v === "code" ? null : "code"))} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Code checker</button>
+                  <button onClick={() => setShowGrad((v) => (v === "seminar" ? null : "seminar"))} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-border px-2 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">Seminar slides</button>
                 </div>
               )}
               {showCite && !isProfessor && (
@@ -799,30 +811,15 @@ function ChatPage() {
               {showGrad === "seminar" && !isProfessor && (
                 <div className="mb-2"><SeminarGenerator /></div>
               )}
-              {isProfessor ? (
-                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · JAMB · WAEC · NECO exam coach</p>
-              ) : (
-                <div className="mb-2 flex items-center justify-center gap-2">
-                  <ReplyStylePicker value={replyStyle} onChange={setReplyStyle} />
-                </div>
+              {isProfessor && (
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur \u00b7 JAMB \u00b7 WAEC \u00b7 NECO exam coach</p>
               )}
-              {!isPremium && (
+              {!isPremium && chatLeft === 0 && (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">
-                  {chatLeft > 0 ? (
-                    <>
-                      {chatLeft} of {chatLimit} free messages left today ·{" "}
-                      <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
-                        Upgrade for unlimited
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      Free messages used up —{" "}
-                      <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
-                        upgrade for unlimited
-                      </Link>
-                    </>
-                  )}
+                  Free messages used up \u2014{" "}
+                  <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
+                    upgrade for unlimited
+                  </Link>
                 </p>
               )}
               {banner && (
@@ -870,9 +867,15 @@ function ChatPage() {
                 </button>
                 <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
                 <textarea
+                  ref={textareaRef}
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask Augur…"
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    const el = e.target;
+                    el.style.height = "auto";
+                    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+                  }}
+                  placeholder="Ask Augur\u2026"
                   rows={1}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
@@ -904,7 +907,7 @@ function ChatPage() {
   );
 }
 
-function EmptyHint({ activeRoom, onPick, onOpenPanel }: { activeRoom: string; onPick?: (q: string) => void; onOpenPanel?: (k: "thesis" | "code" | "seminar") => void }) {
+function EmptyHint({ activeRoom, onSend, onOpenPanel }: { activeRoom: string; onSend?: (q: string) => void; onOpenPanel?: (k: "thesis" | "code" | "seminar") => void }) {
   const persona = personaForRoom(activeRoom);
   const room = ROOMS.find((r) => r.id === persona) ?? ROOMS[0];
   const suggestions =
@@ -914,17 +917,15 @@ function EmptyHint({ activeRoom, onPick, onOpenPanel }: { activeRoom: string; on
 
   const isProfessorPersona = persona === "professor";
   return (
-    <div className="bg-card border border-border text-card-foreground mx-auto max-w-md rounded-3xl px-4 sm:px-6 py-10 text-center shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{room.label}</p>
-      <div className={`mx-auto mb-4 mt-4 grid h-14 w-14 place-items-center rounded-2xl ${isProfessorPersona ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-primary/12 text-primary"}`}>
+    <div className="mx-auto max-w-lg px-2 py-8 text-center sm:py-12">
+      <div className={`mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl ${isProfessorPersona ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-primary/10 text-primary"}`}>
         <room.icon className="h-7 w-7" />
       </div>
-      <h2 className="font-display text-xl font-semibold">{room.label}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{room.desc}</p>
-      <span className="mx-auto mt-5 block h-px w-12 bg-border" aria-hidden="true" />
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <h2 className="font-display text-2xl font-semibold">Ask {room.label}</h2>
+      <p className="mt-1.5 text-sm text-muted-foreground">{room.desc}. Tap a question to send it.</p>
+      <div className="mt-6 grid gap-2 text-left sm:grid-cols-1">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => onPick?.(s)} className="min-h-[44px] rounded-full border border-border bg-muted px-4 py-2 text-xs text-foreground transition-colors hover:bg-primary/10 hover:text-foreground">
+          <button key={s} onClick={() => onSend?.(s)} className="min-h-[48px] rounded-2xl border border-border bg-card px-4 py-3 text-left text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5">
             {s}
           </button>
         ))}
@@ -967,7 +968,7 @@ function renderContent(text: string) {
   );
 }
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, onRegenerate }: { m: Message; onRegenerate?: () => void }) {
   const mine = m.role === "user";
   const [copied, setCopied] = useState(false);
   const clean = cleanAugurText(m.content);
@@ -1051,6 +1052,17 @@ function Bubble({ m }: { m: Message }) {
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           )}
+          {!mine && onRegenerate && (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              aria-label="Regenerate reply"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Regenerate</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -1075,7 +1087,7 @@ function MemoryPanel() {
   if (!user || !summary.trim()) return null;
 
   return (
-    <div className="glass rounded-xl p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center gap-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
