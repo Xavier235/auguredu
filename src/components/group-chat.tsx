@@ -164,6 +164,7 @@ export function GroupChat({
     if (m) return m.display_name || (m.username ? `@${m.username}` : fallback || "Student");
     return fallback || "Student";
   };
+  const memberAvatar = (uid: string) => members.find((x) => x.user_id === uid)?.avatar_url ?? null;
 
   const load = useCallback(async () => {
     try {
@@ -232,6 +233,7 @@ export function GroupChat({
           name={m.sender_name}
           body={m.body}
           time={formatMsgTime(m.created_at)}
+          avatarUrl={memberAvatar(m.user_id)}
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
@@ -312,7 +314,7 @@ export function GroupChat({
                 aria-label={`View ${memberName(m.user_id)} profile`}
                 className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/50 py-1 pl-1 pr-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
               >
-                <AvatarInitials name={memberName(m.user_id)} size="sm" />
+                <AvatarInitials name={memberName(m.user_id)} size="sm" avatarUrl={m.avatar_url} />
                 <span className="max-w-32 truncate">{memberName(m.user_id)}{m.user_id === userId ? " (You)" : ""}</span>
               </button>
             ))

@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v15";
-const RUNTIME_CACHE = "augur-runtime-v15";
+const CORE_CACHE = "augur-core-v16";
+const RUNTIME_CACHE = "augur-runtime-v16";
 
 const CORE_ASSETS = [
   "/",
@@ -71,16 +71,20 @@ self.addEventListener("fetch", (event) => {
 
   if (/\.(js|css|png|jpg|jpeg|svg|ico|woff2?|webp)$/.test(url.pathname)) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const network = fetch(request)
-          .then((response) => {
-            const copy = response.clone();
-            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-            return response;
-          })
-          .catch(() => cached);
-        return cached || network;
-      })
+      // Network-first so a new deploy's JS/CSS shows on the next load;
+      // fall back to cache only when offline. (Cache-first here kept
+      // stale bundles alive, e.g. Campus taps still running old code.)
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          return fetch(request);
+        })
     );
   }
 });

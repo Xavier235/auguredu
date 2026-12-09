@@ -148,9 +148,19 @@ function RootComponent() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     if (import.meta.env.DEV) return;
-    const register = () => navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const register = () => {
+      navigator.serviceWorker.register("/sw.js")
+        .then((reg) => { reg.update().catch(() => {}); })
+        .catch(() => {});
+    };
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
+    // Pick up a new deploy's service worker (and its fresh bundles)
+    // when the app comes back to the front, instead of serving stale.
+    const onFocus = () => {
+      navigator.serviceWorker.getRegistration().then((reg) => { reg?.update().catch(() => {}); }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") onFocus(); });
   }, []);
 
   return (

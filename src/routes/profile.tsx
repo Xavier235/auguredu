@@ -261,7 +261,7 @@ function ProfilePage() {
               <div className="group relative">
                 <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-accent text-2xl font-semibold text-primary-foreground glow-primary flex items-center justify-center">
                   {avatarSrc ? (
-                    <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
+                    <img src={avatarSrc} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
                   ) : (
                     <span className="font-display">{initials || "?"}</span>
                   )}

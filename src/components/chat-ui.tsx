@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { resolveAvatarUrl, cacheBustAvatarUrl } from "@/lib/avatar";
 import { ArrowUp, Loader2 } from "lucide-react";
 
 /** Shared Messenger-style pieces for campus chat panes. */
@@ -22,16 +23,62 @@ export function dayLabel(iso: string) {
   return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 }
 
-export function AvatarInitials({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
+const AVATAR_COLORS = ["#00A884", "#0088CC", "#A033FF", "#F15C6D", "#F5A623", "#25D366", "#6C5CE7", "#E17055"];
+export function avatarColorFor(name: string): string {
+  let hash = 0;
+  for (const ch of name || "?") hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+export function AvatarInitials({
+  name,
+  size = "md",
+  avatarUrl,
+  className = "",
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg";
+  /** Raw avatar value from profiles: full URL (Google) OR bucket path. Resolved here. */
+  avatarUrl?: string | null;
+  className?: string;
+}) {
   const initials = (name || "?")
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
-  const cls = size === "sm" ? "h-6 w-6 text-[9px]" : "h-8 w-8 text-[11px]";
+  const [resolved, setResolved] = useState<string | null>(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setBroken(false);
+    if (!avatarUrl) { setResolved(null); return; }
+    if (/^https?:\/\//i.test(avatarUrl)) {
+      setResolved(cacheBustAvatarUrl(avatarUrl, avatarUrl));
+      return;
+    }
+    resolveAvatarUrl(avatarUrl).then((u) => { if (alive) setResolved(u); });
+    return () => { alive = false; };
+  }, [avatarUrl]);
+  const cls = size === "sm" ? "h-6 w-6 text-[9px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-8 w-8 text-[11px]";
+  if (resolved && !broken) {
+    return (
+      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
+        {initials || "?"}
+        <img
+          src={resolved}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+        />
+      </span>
+    );
+  }
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-[#3a4048] font-bold text-white ${cls}`}>
+    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
       {initials || "?"}
     </span>
   );
@@ -40,10 +87,12 @@ export function AvatarInitials({ name, size = "md" }: { name: string; size?: "sm
 export function ChatHeader({
   name,
   subtitle,
+  avatarUrl,
   onProfileClick,
 }: {
   name: string;
   subtitle?: string;
+  avatarUrl?: string | null;
   onProfileClick?: () => void;
 }) {
   return (
@@ -55,7 +104,7 @@ export function ChatHeader({
           aria-label={`View ${name} profile`}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full p-0.5 text-left transition-colors hover:bg-accent/40 active:bg-accent/60"
         >
-          <AvatarInitials name={name} />
+          <AvatarInitials name={name} avatarUrl={avatarUrl} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold leading-tight">{name}</span>
             {subtitle && <span className="block truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</span>}
@@ -67,7 +116,7 @@ export function ChatHeader({
         </button>
       ) : (
         <>
-          <AvatarInitials name={name} />
+          <AvatarInitials name={name} avatarUrl={avatarUrl} />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-tight">{name}</p>
             {subtitle && <p className="truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</p>}
@@ -87,6 +136,7 @@ export function ChatBubble({
   name,
   body,
   time,
+  avatarUrl,
   groupedBefore = false,
   groupedAfter = false,
   showTime = true,
@@ -96,6 +146,7 @@ export function ChatBubble({
   name?: string;
   body: string;
   time: string;
+  avatarUrl?: string | null;
   groupedBefore?: boolean;
   groupedAfter?: boolean;
   showTime?: boolean;
@@ -115,10 +166,10 @@ export function ChatBubble({
             aria-label={name ? `View ${name} profile` : "View profile"}
             className="shrink-0 rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <AvatarInitials name={name ?? "?"} size="sm" />
+            <AvatarInitials name={name ?? "?"} size="sm" avatarUrl={avatarUrl} />
           </button>
         ) : (
-          <AvatarInitials name={name ?? "?"} size="sm" />
+          <AvatarInitials name={name ?? "?"} size="sm" avatarUrl={avatarUrl} />
         )
       ) : (
         !mine && <span className="w-6 shrink-0" />

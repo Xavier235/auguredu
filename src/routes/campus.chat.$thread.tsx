@@ -44,6 +44,8 @@ function CampusThreadPage() {
   const [senderName, setSenderName] = useState("Student");
   const [peerLabel, setPeerLabel] = useState("Campus student");
   const [peerUsername, setPeerUsername] = useState<string | undefined>();
+  const [peerAvatarUrl, setPeerAvatarUrl] = useState<string | null>(null);
+  const [myAvatarUrl, setMyAvatarUrl] = useState<string | null>(null);
   const [groupName, setGroupName] = useState<string | undefined>();
   const [groupNameMissing, setGroupNameMissing] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
@@ -63,11 +65,12 @@ function CampusThreadPage() {
       try {
         const { data: mine } = await supabase
           .from("profiles")
-          .select("id, display_name, username")
+          .select("id, display_name, username, avatar_url")
           .eq("id", user.id)
           .maybeSingle();
         const p = mine as PublicProfile | null;
         if (alive) {
+          setMyAvatarUrl(p?.avatar_url ?? null);
           setSenderName(
             p?.display_name || (p?.username ? `@${p.username}` : user.email?.split("@")[0] || "Student"),
           );
@@ -79,6 +82,7 @@ function CampusThreadPage() {
           if (alive) {
             setPeerLabel("You");
             setPeerUsername(undefined);
+            setPeerAvatarUrl(myAvatarUrl);
             setLoading(false);
           }
           return;
@@ -93,6 +97,7 @@ function CampusThreadPage() {
           if (alive) {
             setPeerLabel(p?.display_name || (p?.username ? `@${p.username}` : "Campus student"));
             setPeerUsername(p?.username ?? undefined);
+            setPeerAvatarUrl(p?.avatar_url ?? null);
             setLoading(false);
           }
         } catch {
@@ -215,13 +220,14 @@ function CampusThreadPage() {
             <p className="mt-2 text-sm text-white/55">This group was deleted or no longer exists.</p>
           </div>
         ) : parsed.kind === "dm" ? (
-          <div className="h-[calc(100dvh-170px)] min-h-[420px] w-full">
+          <div className="h-[calc(100dvh-150px)] min-h-[420px] w-full">
             <DirectChat
               key={parsed.id}
               userId={user.id}
               peerId={parsed.id}
               peerLabel={peerLabel}
               peerUsername={peerUsername}
+              peerAvatarUrl={peerAvatarUrl}
               senderName={senderName}
               fullScreen
               onClose={() => {}}
@@ -242,7 +248,7 @@ function CampusThreadPage() {
             </button>
           </div>
         ) : (
-          <div className="h-[calc(100dvh-170px)] min-h-[420px] w-full">
+          <div className="h-[calc(100dvh-150px)] min-h-[420px] w-full">
             <GroupChat
               key={parsed.id}
               groupId={parsed.id}

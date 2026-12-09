@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
+import { resolveAvatarUrls } from "@/lib/avatar";
 import {
   BookOpen,
   ChevronDown,
@@ -335,6 +336,10 @@ function CampusPage() {
   });
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [profileHits, setProfileHits] = useState<Person[]>([]);
+  // Raw avatar_url values are usually private-bucket paths — resolve them
+  // in ONE batch call so row/member photos actually load (raw paths 404).
+  const [resolvedAvatars, setResolvedAvatars] = useState<Record<string, string>>({});
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
   const [addToGroupId, setAddToGroupId] = useState<string | null>(null);
   const [groupPickerId, setGroupPickerId] = useState<string | null>(null);
 
@@ -463,6 +468,21 @@ function CampusPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    let alive = true;
+    const values = [...people, ...profileHits].map((pp) => pp.avatar_url).filter(Boolean) as string[];
+    if (!values.length) { setResolvedAvatars({}); return; }
+    resolveAvatarUrls(values).then((map) => {
+      if (!alive) return;
+      const byUser: Record<string, string> = {};
+      for (const pp of [...people, ...profileHits]) {
+        if (pp.avatar_url && map.has(pp.avatar_url)) byUser[pp.user_id] = map.get(pp.avatar_url) as string;
+      }
+      setResolvedAvatars(byUser);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [people, profileHits]);
 
   useEffect(() => {
     if (!user) return;
@@ -859,28 +879,38 @@ function CampusPage() {
                   ) : (
                     <ul className="divide-y divide-white/[0.06]">
                       {filteredChatEntries.map((entry) => {
+                        const threadParam = `${entry.kind}-${entry.id}`;
                         return (
-                          <li key={entry.key}>
+                          <li key={entry.key} className="flex items-start gap-3 px-3 py-3">
                             <button
                               type="button"
-                              onClick={() => openEntry(entry)}
-                              className="flex w-full items-start gap-3 px-3 py-3 text-left transition-colors hover:bg-[#111B21]"
+                              aria-label={entry.kind === "dm" ? `View ${entry.title} profile` : `Open ${entry.title}`}
+                              onClick={() => {
+                                if (entry.kind === "dm") setProfileUserId(entry.id);
+                                else openThread("group", entry.id);
+                              }}
+                              className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
+                              style={{ background: avatarColor(entry.title) }}
                             >
-                              <span
-                                role="button"
-                                aria-label={entry.kind === "dm" ? `View ${entry.title} profile` : `Open ${entry.title}`}
-                                onClick={(e) => {
-                                  if (entry.kind === "dm") {
-                                    e.stopPropagation();
-                                    setProfileUserId(entry.id);
-                                  }
-                                }}
-                                className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-                                style={{ background: avatarColor(entry.title) }}
-                              >
-                                {initials(entry.title)}
-                                {entry.kind === "group" && <span className="absolute inset-0 rounded-full ring-2 ring-[#00A884]/35" />}
-                              </span>
+                              {initials(entry.title)}
+                              {entry.kind === "dm" && resolvedAvatars[entry.id] && !brokenAvatars[entry.id] ? (
+                                <img
+                                  src={resolvedAvatars[entry.id]}
+                                  alt=""
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                  loading="lazy"
+                                  decoding="async"
+                                  onError={() => setBrokenAvatars((b) => ({ ...b, [entry.id]: true }))}
+                                />
+                              ) : null}
+                              {entry.kind === "group" && <span className="absolute inset-0 rounded-full ring-2 ring-[#00A884]/35" />}
+                            </button>
+                            <Link
+                              to="/campus/chat/$thread"
+                              params={{ thread: threadParam }}
+                              className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors hover:bg-[#111B21]"
+                              aria-label={`Open chat with ${entry.title}`}
+                            >
                               <span className="min-w-0 flex-1">
                                 <span className="flex items-start justify-between gap-3">
                                   <span className="truncate text-[16px] font-semibold text-white">{entry.title}</span>
@@ -895,7 +925,7 @@ function CampusPage() {
                                   {entry.unread > 99 ? "99+" : entry.unread}
                                 </span>
                               )}
-                            </button>
+                            </Link>
                           </li>
                         );
                       })}
@@ -926,10 +956,20 @@ function CampusPage() {
                     {peopleSearchMatches.map((person) => (
                       <li key={person.user_id} className="flex items-center gap-3 px-4 py-3">
                         <span
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                          className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
                           style={{ background: avatarColor(personLabel(person)) }}
                         >
                           {initials(personLabel(person))}
+                          {resolvedAvatars[person.user_id] && !brokenAvatars[person.user_id] ? (
+                            <img
+                              src={resolvedAvatars[person.user_id]}
+                              alt=""
+                              className="absolute inset-0 h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                              onError={() => setBrokenAvatars((b) => ({ ...b, [person.user_id]: true }))}
+                            />
+                          ) : null}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-semibold text-white">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>

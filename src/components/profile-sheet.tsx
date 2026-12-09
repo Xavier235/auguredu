@@ -3,6 +3,7 @@ import { Loader2, MessageCircle, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { resolveAvatarUrl } from "@/lib/avatar";
 
 type ProfileRow = {
   id: string;
@@ -25,6 +26,8 @@ export function ProfileSheet({
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [study, setStudy] = useState<StudyRow | null>(null);
   const [loading, setLoading] = useState(false);
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const [avatarBroken, setAvatarBroken] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -62,6 +65,14 @@ export function ProfileSheet({
       alive = false;
     };
   }, [userId]);
+
+  // avatar_url may be a private-bucket path — resolve to a signed URL.
+  useEffect(() => {
+    let alive = true;
+    setAvatarBroken(false);
+    resolveAvatarUrl(profile?.avatar_url).then((u) => { if (alive) setAvatarSrc(u); });
+    return () => { alive = false; };
+  }, [profile?.avatar_url]);
 
   if (!userId) return null;
 
@@ -130,12 +141,14 @@ export function ProfileSheet({
           ) : (
             <>
               <div className="flex items-center gap-4">
-                {avatarUrl ? (
+                {avatarSrc && !avatarBroken ? (
                   <img
-                    src={avatarUrl}
+                    src={avatarSrc}
                     alt={name}
                     className="h-16 w-16 shrink-0 rounded-full object-cover"
                     loading="lazy"
+                    decoding="async"
+                    onError={() => setAvatarBroken(true)}
                   />
                 ) : (
                   <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary">

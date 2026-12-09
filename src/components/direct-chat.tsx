@@ -15,6 +15,7 @@ export function DirectChat({
   peerId,
   peerLabel,
   peerUsername,
+  peerAvatarUrl,
   senderName,
   fullScreen,
   onClose,
@@ -24,6 +25,7 @@ export function DirectChat({
   peerId: string;
   peerLabel: string;
   peerUsername?: string;
+  peerAvatarUrl?: string | null;
   senderName: string;
   fullScreen?: boolean;
   onClose: () => void;
@@ -101,6 +103,7 @@ export function DirectChat({
           name={peerLabel}
           body={m.body}
           time={formatMsgTime(m.created_at)}
+          avatarUrl={m.sender_id === userId ? undefined : peerAvatarUrl}
           groupedBefore={groupedBefore}
           groupedAfter={groupedAfter}
           showTime={!groupedAfter}
@@ -156,6 +159,7 @@ export function DirectChat({
           <ChatHeader
             name={peerId === userId ? "You" : peerLabel}
             subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined}
+            avatarUrl={peerAvatarUrl}
             onProfileClick={() => setProfileOpen(true)}
           />
         </div>
