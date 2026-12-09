@@ -11,6 +11,7 @@ type ProfileRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  subscription_tier?: string | null;
 };
 
 type StudyRow = Record<string, any>;
@@ -41,7 +42,7 @@ export function ProfileSheet({
         const [{ data: publicRow }, { data: studyRow }] = await Promise.all([
           (supabase as any)
             .from("profiles")
-            .select("id, display_name, username, avatar_url")
+            .select("id, display_name, username, avatar_url, subscription_tier")
             .eq("id", userId)
             .maybeSingle(),
           (supabase as any)
@@ -78,19 +79,17 @@ export function ProfileSheet({
   if (!userId) return null;
 
   const isSelf = user?.id === userId;
-  // Role: Creator hard-set for founder email (self), else stored/study role, default Student.
-  const selfRole = resolveRole({ email: user?.email, stored: loadStoredRole(user?.id) });
-  const viewedRole =
-    (study as any)?.role === "Creator" || (study as any)?.role === "Lecturer" || (study as any)?.role === "Student"
-      ? ((study as any).role as string)
-      : selfRole;
-  const role = isSelf ? selfRole : viewedRole;
+  // Role below (Creator hard-set for founder email, else stored/study role, default Student).
   const name =
     profile?.display_name ||
     study?.display_name ||
     (profile?.username ? `@${profile.username}` : "Campus student");
   const username = profile?.username || study?.username || null;
   const avatarUrl = profile?.avatar_url || null;
+  // Creator (Debola) takes precedence over Student/Lecturer badges.
+  const role: Role = isSelf
+    ? resolveRole({ email: user?.email, stored: loadStoredRole(user?.id), subscriptionTier: (profile as any)?.subscription_tier })
+    : resolveRole({ selected: (study as any)?.role, subscriptionTier: (profile as any)?.subscription_tier });
   const hasAnything = Boolean(
     profile || study?.school || study?.department || study?.level || study?.about || study?.goal || study?.courses,
   );
@@ -164,9 +163,8 @@ export function ProfileSheet({
                   </span>
                 )}
                 <div className="min-w-0">
-                  <h2 className="truncate text-xl font-bold">
-                    {name}
-                    {isSelf ? " (You)" : ""}
+                  <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold">
+                    <span className="max-w-[14rem] truncate">{name}{isSelf ? " (You)" : ""}</span>
                   </h2>
                   <span className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${role === "Creator" ? "border-amber-500/50 bg-amber-500/15 text-amber-600 dark:text-amber-300" : "border-border bg-muted text-muted-foreground"}`}>
                     {role === "Creator" ? "Creator · Founder" : role}

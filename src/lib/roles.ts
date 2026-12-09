@@ -15,12 +15,20 @@ export function resolveRole(opts: {
   email?: string | null;
   selected?: string | null;
   stored?: string | null;
+  subscriptionTier?: string | null;
 }): Role {
   if (isCreatorEmail(opts.email)) return "Creator";
   const pick = (opts.selected || opts.stored || "").trim();
   if (pick === "Lecturer" || pick === "Student") return pick;
+  if ((opts.subscriptionTier || "").trim().toLowerCase() === "lecturer") return "Lecturer";
   return "Student";
 }
+
+export const ROLE_SUBTITLE: Record<Role, string> = {
+  Creator: "Founder of AugurEdu",
+  Lecturer: "Lecturer · AugurEdu",
+  Student: "",
+};
 
 const ROLE_KEY = (uid: string) => `auguredu_role_${uid}`;
 

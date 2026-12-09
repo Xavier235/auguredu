@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { resolveAvatarUrl, cacheBustAvatarUrl } from "@/lib/avatar";
-import { ArrowUp, Loader2 } from "lucide-react";
+import { ArrowUp, Loader2, Crown } from "lucide-react";
+import type { Role } from "@/lib/roles";
+function roleBadgeClass(role: Role): string {
+  if (role === "Creator") return "border-amber-400/50 bg-amber-400/15 text-amber-300";
+  if (role === "Lecturer") return "border-violet-400/40 bg-violet-400/10 text-violet-300";
+  return "border-white/10 bg-white/5 text-white/60";
+}
 
 /** Shared Messenger-style pieces for campus chat panes. */
 
@@ -28,6 +34,18 @@ export function avatarColorFor(name: string): string {
   let hash = 0;
   for (const ch of name || "?") hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+export function RoleBadge({ role, className = "" }: { role: Role; className?: string }) {
+  if (role === "Student") return null;
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${roleBadgeClass(role)} ${className}`}
+    >
+      {role === "Creator" ? <Crown className="h-3 w-3" /> : null}
+      {role}
+    </span>
+  );
 }
 
 export function AvatarInitials({
@@ -88,11 +106,13 @@ export function ChatHeader({
   name,
   subtitle,
   avatarUrl,
+  role,
   onProfileClick,
 }: {
   name: string;
   subtitle?: string;
   avatarUrl?: string | null;
+  role?: Role;
   onProfileClick?: () => void;
 }) {
   return (
@@ -106,8 +126,12 @@ export function ChatHeader({
         >
           <AvatarInitials name={name} avatarUrl={avatarUrl} />
           <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold leading-tight">{name}</span>
+            <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
+              <span className="truncate">{name}</span>
+              {role ? <RoleBadge role={role} /> : null}
+            </span>
             {subtitle && <span className="block truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</span>}
+            {role === "Creator" && <span className="block truncate text-[10px] font-medium leading-tight text-amber-300">Founder of AugurEdu</span>}
             <span className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
               <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
               Active now
@@ -118,8 +142,12 @@ export function ChatHeader({
         <>
           <AvatarInitials name={name} avatarUrl={avatarUrl} />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight">{name}</p>
+            <p className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
+              <span className="truncate">{name}</span>
+              {role ? <RoleBadge role={role} /> : null}
+            </p>
             {subtitle && <p className="truncate text-[11px] font-medium leading-tight text-primary">{subtitle}</p>}
+            {role === "Creator" && <p className="truncate text-[10px] font-medium leading-tight text-amber-300">Founder of AugurEdu</p>}
             <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
               <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
               Active now

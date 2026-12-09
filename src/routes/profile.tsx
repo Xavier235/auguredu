@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveAvatarUrl, uploadAvatar } from "@/lib/avatar";
+import { RoleBadge } from "@/components/chat-ui";
 import type { PredictorInput, PredictorResult } from "@/lib/predictor";
 
 export const Route = createFileRoute("/profile")({
@@ -104,6 +105,7 @@ function ProfilePage() {
   const [active, setActive] = useState<SavedPrediction | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const myRole = resolveRole({ email: user?.email, subscriptionTier: (profile as any)?.subscription_tier });
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<"overview" | "predictions" | "history">("overview");
   const [form, setForm] = useState<Partial<Profile>>({});
@@ -324,6 +326,7 @@ function ProfilePage() {
                 </div>
                 <h1 className="mt-1 font-display text-2xl font-semibold md:text-3xl truncate flex items-center gap-2 flex-wrap">
                   {profile?.display_name || user?.email?.split("@")[0] || "Your profile"}
+                  <RoleBadge role={myRole} />
                   {profile?.subscription_tier && profile.subscription_tier !== "free" && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 shadow-sm animate-pulse">
                       <Crown className="h-3 w-3" /> {tierLabel(profile.subscription_tier)}
@@ -337,6 +340,9 @@ function ProfilePage() {
                 </h1>
                 {profile?.username && (
                   <div className="mt-1 text-sm font-medium text-primary">@{profile.username}</div>
+                )}
+                {myRole === "Creator" && (
+                  <div className="mt-1 text-xs font-semibold text-amber-500">Founder of AugurEdu</div>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/40 px-2.5 py-1">

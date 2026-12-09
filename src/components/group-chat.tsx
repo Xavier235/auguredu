@@ -6,7 +6,9 @@ import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTi
 import { ProfileSheet } from "@/components/profile-sheet";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { AvatarInitials } from "@/components/chat-ui";
+import { AvatarInitials, RoleBadge } from "@/components/chat-ui";
+import { useAuth } from "@/hooks/use-auth";
+import { resolveRole, type Role } from "@/lib/roles";
 
 type Msg = {
   id: string;
@@ -92,6 +94,7 @@ type Member = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  subscription_tier?: string | null;
 };
 
 export function GroupChat({
@@ -116,6 +119,7 @@ export function GroupChat({
   const [members, setMembers] = useState<Member[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
+  const { user: meUser } = useAuth();
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
@@ -134,11 +138,11 @@ export function GroupChat({
         if (ids.length) {
           const { data: publicRows } = await (supabase as any)
             .from("profiles")
-            .select("id, display_name, username, avatar_url")
+            .select("id, display_name, username, avatar_url, subscription_tier")
             .in("id", ids);
           const byId = new Map<string, Member>();
           for (const r of ((publicRows ?? []) as any[])) {
-            byId.set(r.id, { user_id: r.id, display_name: r.display_name, username: r.username, avatar_url: r.avatar_url });
+            byId.set(r.id, { user_id: r.id, display_name: r.display_name, username: r.username, avatar_url: r.avatar_url, subscription_tier: (r as any).subscription_tier ?? null });
           }
           resolved = ids.map((id: string) => byId.get(id) ?? { user_id: id, display_name: null, username: null, avatar_url: null });
           // Self first.
@@ -165,6 +169,11 @@ export function GroupChat({
     return fallback || "Student";
   };
   const memberAvatar = (uid: string) => members.find((x) => x.user_id === uid)?.avatar_url ?? null;
+  const memberRole = (uid: string): Role => {
+    const m = members.find((x) => x.user_id === uid);
+    if (uid === userId) return resolveRole({ email: meUser?.email, subscriptionTier: m?.subscription_tier });
+    return resolveRole({ subscriptionTier: m?.subscription_tier });
+  };
 
   const load = useCallback(async () => {
     try {
@@ -316,6 +325,7 @@ export function GroupChat({
               >
                 <AvatarInitials name={memberName(m.user_id)} size="sm" avatarUrl={m.avatar_url} />
                 <span className="max-w-32 truncate">{memberName(m.user_id)}{m.user_id === userId ? " (You)" : ""}</span>
+                <RoleBadge role={memberRole(m.user_id)} />
               </button>
             ))
           )}
