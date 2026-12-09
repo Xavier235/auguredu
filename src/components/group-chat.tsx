@@ -102,6 +102,10 @@ export function GroupChat({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
+    try {
+      await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
+        .eq("user_id", userId).eq("href", `/campus#chat-group-${groupId}`).is("read_at", null);
+    } catch {}
     const { data, error } = await (supabase as any)
       .from("study_group_messages")
       .select("*")
@@ -111,7 +115,7 @@ export function GroupChat({
     if (error) toast.error(error.message);
     setMessages((data ?? []) as Msg[]);
     setLoading(false);
-  }, [groupId]);
+  }, [groupId, userId]);
 
   useEffect(() => {
     setMessages([]);
@@ -173,6 +177,27 @@ export function GroupChat({
     return out;
   }, [messages, userId]);
 
+  async function notifyMembers(body: string) {
+    try {
+      const { data: members } = await (supabase as any)
+        .from("study_group_members")
+        .select("user_id")
+        .eq("group_id", groupId)
+        .neq("user_id", userId);
+      const ids = [...new Set(((members ?? []) as any[]).map((m: any) => m.user_id))].filter(Boolean);
+      if (!ids.length) return;
+      await (supabase as any).from("notifications").insert(
+        ids.map((uid: string) => ({
+          user_id: uid,
+          kind: "chat",
+          title: groupName ? `New message in ${groupName}` : "New group message",
+          body: `${senderName}: ${body.slice(0, 100)}`,
+          href: `/campus#chat-group-${groupId}`,
+        })),
+      );
+    } catch {}
+  }
+
   async function send() {
     const body = text.trim();
     if (!body || sending) return;
@@ -184,6 +209,12 @@ export function GroupChat({
     if (error) return toast.error(error.message);
     setText("");
     scrollBottom();
+    void notifyMembers(body);
+    // Clear group notification badge for sender.
+    try {
+      await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
+        .eq("user_id", userId).eq("href", `/campus#chat-group-${groupId}`).is("read_at", null);
+    } catch {}
   }
 
   return (

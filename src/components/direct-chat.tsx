@@ -30,6 +30,8 @@ export function DirectChat({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const load = useCallback(async () => {
+    // Mark incoming messages as read so unread badges clear.
+    await supabase.from("direct_messages").update({ read_at: new Date().toISOString() } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null);
     const { data, error } = await supabase
       .from("direct_messages")
       .select("id, sender_id, recipient_id, body, created_at")
@@ -52,7 +54,8 @@ export function DirectChat({
         { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${userId}` },
         (p) => {
           const m = p.new as Msg;
-          if (m.sender_id === peerId) setMessages((prev) => [...prev, m]);
+          // Dedupe: self-DM echoes back to the sender too.
+          if (m.sender_id === peerId || peerId === userId) setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
         },
       )
       .subscribe();
@@ -113,13 +116,28 @@ export function DirectChat({
     setText("");
     setMessages((prev) => [...prev, data as Msg]);
     scrollBottom();
+    // Notify the recipient with a deep-link back to this chat.
+    // Self-DM (notes to self) sends no notification and never counts unread.
+    if (peerId !== userId) {
+      try {
+        await (supabase as any).from("notifications").insert({
+          user_id: peerId,
+          kind: "chat",
+          title: `New message from ${senderName}`,
+          body: body.slice(0, 120),
+          href: `/campus#chat-dm-${userId}`,
+        });
+      } catch {}
+    }
+    // Clear notification badge for our own view.
+    try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).eq("href", `/campus#chat-dm-${peerId}`).is("read_at", null); } catch {}
   }
 
   return (
     <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#111B21]">
       <div className="flex items-center">
         <div className="min-w-0 flex-1">
-          <ChatHeader name={peerLabel} subtitle={peerUsername ? `@${peerUsername}` : undefined} />
+          <ChatHeader name={peerId === userId ? "You" : peerLabel} subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined} />
         </div>
         <button onClick={onClose} aria-label="Close chat" className="mr-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
           <X className="h-4 w-4" />

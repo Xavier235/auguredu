@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, Check, Loader2, X } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,6 +19,15 @@ const KIND_STYLE: Record<string, string> = {
   info: "border-primary/40 bg-primary/10 text-primary",
   chat: "border-cyan-500/40 bg-cyan-500/10 text-cyan-300",
 };
+
+// Every notification deep-links to the exact place it is about.
+function hrefFor(n: Notif): string | null {
+  if (n.href) return n.href;
+  if (n.kind === "chat") return "/campus";
+  if (n.kind === "xp" || n.kind === "study") return "/study-plan";
+  if (n.kind === "payment") return "/profile";
+  return "/campus";
+}
 
 export function NotificationCenter() {
   const { user } = useAuth();
@@ -79,6 +87,12 @@ export function NotificationCenter() {
       .update({ read_at: new Date().toISOString() })
       .eq("user_id", user.id)
       .is("read_at", null);
+  }
+
+  async function markSingleRead(n: Notif) {
+    if (!user || n.read_at) return;
+    setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x)));
+    await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id).eq("user_id", user.id);
   }
 
   async function dismiss(id: string) {
@@ -152,10 +166,14 @@ export function NotificationCenter() {
                       n.read_at ? "opacity-70" : "bg-primary/5"
                     }`}
                   >
-                    {n.href ? (
-                      <Link to={n.href} onClick={() => setOpen(false)} className="block">
+                    {hrefFor(n) ? (
+                      <a
+                        href={hrefFor(n) as string}
+                        onClick={() => { setOpen(false); void markSingleRead(n); }}
+                        className="block"
+                      >
                         {inner}
-                      </Link>
+                      </a>
                     ) : (
                       inner
                     )}

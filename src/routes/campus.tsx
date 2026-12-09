@@ -335,6 +335,9 @@ function CampusPage() {
     capacity: 10,
   });
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const [profileHits, setProfileHits] = useState<Person[]>([]);
+  const [addToGroupId, setAddToGroupId] = useState<string | null>(null);
+  const [groupPickerId, setGroupPickerId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) {
@@ -365,7 +368,40 @@ function CampusPage() {
     for (const row of ((publicRows ?? []) as any[])) publicById.set(row.id, row);
 
     setMyPublic(publicById.get(user.id) ?? null);
-    setPeople(personRows.map((p) => ({ ...p, ...(publicById.get(p.user_id) ?? { display_name: null, username: null, avatar_url: null }) })));
+    // Self must always be findable as (You) even without a study-profile row:
+    // synthesise a row from profiles so searching "you" / your @username works.
+    let mergedRows: any[] = [...personRows];
+    if (!mergedRows.some((r) => r.user_id === user.id)) {
+      mergedRows = [{ ...(EMPTY_PROFILE as any), user_id: user.id }, ...mergedRows];
+    }
+    let mergedPeople: Person[] = mergedRows.map((r) => ({
+      ...(r as any),
+      ...(publicById.get(r.user_id) ?? { display_name: null, username: null, avatar_url: null }),
+    }));
+    // DM peers must stay visible even if they are not discoverable.
+    // (Direct messages are fetched below, so fetch their profiles now.)
+    const { data: earlyDMs } = await (supabase as any)
+      .from("direct_messages")
+      .select("sender_id, recipient_id")
+      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+      .limit(1000);
+    const dmPeerIds = [...new Set(((earlyDMs ?? []) as any[]).map((m: any) => (m.sender_id === user.id ? m.recipient_id : m.sender_id)))].filter((id) => id !== user.id);
+    const missingPeerIds = dmPeerIds.filter((id) => !mergedPeople.some((pp) => pp.user_id === id));
+    if (missingPeerIds.length) {
+      const { data: peerStudy } = await (supabase as any).from("study_profiles").select("*").in("user_id", missingPeerIds);
+      const { data: peerPublic } = await supabase.from("profiles").select("id, display_name, username, avatar_url").in("id", [...missingPeerIds, ...mergedPeople.map((pp) => pp.user_id)].filter(Boolean).slice(0, 301));
+      const peerPublicById = new Map<string, PublicProfile>();
+      for (const row of ((peerPublic ?? []) as any[])) { peerPublicById.set(row.id, row); publicById.set(row.id, row); }
+      const peerStudyById = new Map<string, any>();
+      for (const row of ((peerStudy ?? []) as any[])) peerStudyById.set(row.user_id, row);
+      for (const pid of missingPeerIds) {
+        const study = peerStudyById.get(pid) ?? { ...(EMPTY_PROFILE as any), user_id: pid };
+        mergedPeople.push({ ...(study as any), ...(peerPublicById.get(pid) ?? publicById.get(pid) ?? { display_name: null, username: null, avatar_url: null }) } as Person);
+      }
+    }
+    // Self first so (You) always tops People + search results.
+    mergedPeople.sort((a, b) => Number(b.user_id === user.id) - Number(a.user_id === user.id));
+    setPeople(mergedPeople);
     setGroups((groupRows ?? []) as any[]);
     setMyGroups(mineId);
     const tally: Record<string, number> = {};
@@ -401,7 +437,8 @@ function CampusPage() {
       const m = raw as DirectMessage;
       const peerId = m.sender_id === user.id ? m.recipient_id : m.sender_id;
       if (!lastByPeer[peerId]) lastByPeer[peerId] = m;
-      if (m.recipient_id === user.id && !m.read_at) unreadByPeer[peerId] = (unreadByPeer[peerId] ?? 0) + 1;
+      // Self-DM never counts as unread (notes to self).
+      if (m.recipient_id === user.id && peerId !== user.id && !m.read_at) unreadByPeer[peerId] = (unreadByPeer[peerId] ?? 0) + 1;
     }
     setLastDirectMessage(lastByPeer);
     setUnreadDirect(unreadByPeer);
@@ -437,6 +474,45 @@ function CampusPage() {
     window.addEventListener("focus", onStorage);
     return () => window.removeEventListener("focus", onStorage);
   }, [user?.id]);
+
+  // Deep-link: notifications carry /campus#chat-dm-<peerId> and
+  // /campus#chat-group-<groupId>. Open the exact thread on mount + hashchange.
+  useEffect(() => {
+    function applyHash() {
+      const h = window.location.hash || "";
+      const dm = h.match(/#chat-dm-([a-f0-9-]+)/i);
+      const grp = h.match(/#chat-group-([a-f0-9-]+)/i);
+      if (dm) {
+        setSelectedKind("dm");
+        setSelectedId(dm[1]);
+        setTab("chats");
+      } else if (grp) {
+        setSelectedKind("group");
+        setSelectedId(grp[1]);
+        setTab("chats");
+      }
+    }
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, []);
+
+  // Realtime: new DMs / group messages / notifications refresh the list live.
+  useEffect(() => {
+    if (!user) return;
+    let timer: any = null;
+    const schedule = () => {
+      if (timer) return;
+      timer = setTimeout(() => { timer = null; load(); }, 500);
+    };
+    const channel = (supabase as any)
+      .channel(`campus-live-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${user.id}` }, schedule)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `sender_id=eq.${user.id}` }, schedule)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, schedule)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); if (timer) clearTimeout(timer); };
+  }, [user?.id, load]);
 
   useEffect(() => {
     writeSet("auguredu_campus_favourites_v1", favourites);
@@ -498,13 +574,14 @@ function CampusPage() {
       };
     });
 
-    const dmEntries: ChatEntry[] = people.filter((p) => p.user_id !== user?.id).map((p) => {
+    // Self chat (notes to self): your own thread is included so you can text yourself.
+    const dmEntries: ChatEntry[] = people.map((p) => {
       const last = lastDirectMessage[p.user_id];
       return {
         key: `dm-${p.user_id}`,
         kind: "dm",
         id: p.user_id,
-        title: personLabel(p),
+        title: p.user_id === user?.id ? "You" : personLabel(p),
         username: p.username,
         snippet: last
           ? `${last.sender_id === user?.id ? "You" : last.sender_name || personLabel(p)}: ${last.body}`
@@ -541,14 +618,64 @@ function CampusPage() {
     });
   }, [chatEntries, chatFilter, chatQuery, favourites, pinned]);
 
+  // Username-first fallback: query profiles directly so @username works even
+  // when a person has no discoverable study-profile row (the old search only
+  // looked at study_profiles, so most @username searches found nothing).
+  useEffect(() => {
+    const q = normalizeQuery(chatQuery);
+    if (q.length < 2 || !user) { setProfileHits([]); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const { data: hits } = await (supabase as any)
+          .from("profiles")
+          .select("id, display_name, username, avatar_url")
+          .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
+          .limit(20);
+        const rows = (hits ?? []) as any[];
+        const hitIds = rows.map((r) => r.id).filter(Boolean);
+        if (!hitIds.length) { if (!cancelled) setProfileHits([]); return; }
+        const { data: studies } = await (supabase as any).from("study_profiles").select("*").in("user_id", hitIds);
+        const studyById = new Map<string, any>();
+        for (const r of ((studies ?? []) as any[])) studyById.set(r.user_id, r);
+        const synthesized: Person[] = rows.map((r) => ({
+          ...((studyById.get(r.id) ?? { ...(EMPTY_PROFILE as any), user_id: r.id }) as any),
+          id: r.id,
+          display_name: r.display_name,
+          username: r.username,
+          avatar_url: r.avatar_url,
+        } as Person));
+        if (!cancelled) setProfileHits(synthesized);
+      } catch {}
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [chatQuery, user?.id]);
+
   const peopleSearchMatches = useMemo(() => {
     const q = normalizeQuery(chatQuery);
-    if (!q) return people;
-    return people.filter((p) => personSearchText(p, p.user_id === user?.id).includes(q));
-  }, [people, chatQuery]);
+    // Merge canonical people list with direct profiles hits (username search).
+    const byId = new Map<string, Person>();
+    for (const p of profileHits) if (!byId.has(p.user_id)) byId.set(p.user_id, p);
+    for (const p of people) {
+      const existing = byId.get(p.user_id);
+      byId.set(p.user_id, existing ? { ...existing, ...p } as Person : p);
+    }
+    const all = [...byId.values()];
+    const filtered = !q ? all : all.filter((p) => personSearchText(p, p.user_id === user?.id).includes(q));
+    // Exact @username first, then current user (You), then everyone else.
+    if (!q) return [...all].sort((a, b) => Number(b.user_id === user?.id) - Number(a.user_id === user?.id));
+    return filtered.sort((a, b) => {
+      const exactA = a.username && normalizeQuery(a.username) === q ? 0 : 1;
+      const exactB = b.username && normalizeQuery(b.username) === q ? 0 : 1;
+      if (exactA !== exactB) return exactA - exactB;
+      const selfA = a.user_id === user?.id ? 0 : 1;
+      const selfB = b.user_id === user?.id ? 0 : 1;
+      return selfA - selfB;
+    });
+  }, [people, profileHits, chatQuery, user?.id]);
 
   const activeGroup = selectedKind === "group" ? joinedGroups.find((g) => g.id === selectedId) ?? null : null;
-  const activePerson = selectedKind === "dm" ? people.find((p) => p.user_id === selectedId) ?? null : null;
+  const activePerson = selectedKind === "dm" ? (people.find((p) => p.user_id === selectedId) ?? (selectedId ? ({ ...(EMPTY_PROFILE as any), user_id: selectedId, display_name: null, username: null, avatar_url: null } as Person) : null)) : null;
 
   useEffect(() => {
     if (activeGroup && activeGroup.id !== selectedId) {
@@ -621,6 +748,20 @@ function CampusPage() {
     load();
   }
 
+  async function addPersonToGroup(groupId: string, personUserId: string) {
+    if (!user) return toast.error("Sign in to add people.");
+    const { error } = await supabase.from("study_group_members").insert({ group_id: groupId, user_id: personUserId } as any);
+    if (error) {
+      // Already a member counts as done.
+      if (/duplicate|already|violates/i.test(error.message)) { toast.success("Already in that group."); return; }
+      return toast.error(error.message);
+    }
+    toast.success("Added to group.");
+    setAddToGroupId(null);
+    setGroupPickerId(null);
+    load();
+  }
+
   const summary = studyProfileSummary(me);
   const chatFilters: { id: ChatFilter; label: string }[] = [
     { id: "all", label: "All chats" },
@@ -667,7 +808,7 @@ function CampusPage() {
             ref={searchRef}
             value={chatQuery}
             onChange={(e) => setChatQuery(e.target.value)}
-            placeholder="Search groups or people…"
+            placeholder="Search @username, name, group…"
             className="w-full bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[#8696A0]"
           />
           {chatQuery && (
@@ -681,6 +822,15 @@ function CampusPage() {
             </button>
           )}
         </div>
+
+        {myPublic && !myPublic.username && !loading && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#00A884]/40 bg-[#00A884]/10 px-4 py-3">
+            <p className="text-sm text-white/85">Set your @username so others can find and add you.</p>
+            <Link to="/profile" className="inline-flex items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]">
+              Set your @username
+            </Link>
+          </div>
+        )}
 
         {loading ? (
           <div className="mt-8 flex items-center gap-2 rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-sm text-white/60">
@@ -834,24 +984,72 @@ function CampusPage() {
                           )}
                         </span>
                         {person.user_id === user?.id ? (
-                          <Link
-                            to="/profile"
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#202C33] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
-                          >
-                            <Sparkles className="h-3.5 w-3.5" /> View profile
-                          </Link>
+                          <div className="flex shrink-0 gap-1.5">
+                            <Link
+                              to="/profile"
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#202C33] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
+                            >
+                              <Sparkles className="h-3.5 w-3.5" /> View profile
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedKind("dm");
+                                setSelectedId(person.user_id);
+                                setTab("chats");
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" /> Text yourself
+                            </button>
+                          </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedKind("dm");
-                              setSelectedId(person.user_id);
-                              setTab("chats");
-                            }}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" /> Message
-                          </button>
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            <div className="flex gap-1.5">
+                              <Link
+                                to="/profile"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#202C33] px-3 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
+                              >
+                                <Sparkles className="h-3.5 w-3.5" /> View profile
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setAddToGroupId(addToGroupId === person.user_id ? null : person.user_id)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-2 text-xs font-bold text-[#00A884] hover:bg-[#00A884]/20"
+                              >
+                                <Users className="h-3.5 w-3.5" /> Add to group
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedKind("dm");
+                                  setSelectedId(person.user_id);
+                                  setTab("chats");
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" /> Message
+                              </button>
+                            </div>
+                            {addToGroupId === person.user_id && (
+                              <div className="w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#202C33] p-2 shadow-xl">
+                                {joinedGroups.length === 0 ? (
+                                  <p className="px-2 py-2 text-[11px] text-white/55">Join or create a group first, then add {person.username ? `@${person.username}` : "them"} there.</p>
+                                ) : (
+                                  joinedGroups.map((g) => (
+                                    <button
+                                      key={g.id}
+                                      type="button"
+                                      onClick={() => addPersonToGroup(g.id, person.user_id)}
+                                      className="block w-full truncate rounded-xl px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10"
+                                    >
+                                      {g.name}
+                                    </button>
+                                  ))
+                                )}
+                              </div>
+                            )}
+                          </div>
                         )}
                       </li>
                     ))}
@@ -926,18 +1124,46 @@ function CampusPage() {
                             {joined ? "Leave group" : "Join group"}
                           </button>
                           {joined && (
-                            <button
-                              onClick={() => {
-                                setSelectedKind("group");
-                                setSelectedId(g.id);
-                                setTab("chats");
-                              }}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
-                            >
+                            <>
+                              <button
+                                onClick={() => setGroupPickerId(groupPickerId === g.id ? null : g.id)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+                              >
+                                <Users className="h-3 w-3" /> Add people
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setSelectedKind("group");
+                                  setSelectedId(g.id);
+                                  setTab("chats");
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
+                              >
                               <MessagesSquare className="h-3 w-3" /> Open chat
-                            </button>
+                              </button>
+                            </>
                           )}
                         </div>
+                        {joined && groupPickerId === g.id && (
+                          <div className="mt-3 rounded-2xl border border-white/10 bg-[#202C33] p-3">
+                            <p className="text-[11px] font-semibold text-white/70">Add by @username — type in the top search, then tap Add.</p>
+                            <div className="mt-2 max-h-52 overflow-y-auto">
+                              {peopleSearchMatches.filter((pp) => pp.user_id !== user?.id).slice(0, 6).map((pp) => (
+                                <div key={pp.user_id} className="flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-white/5">
+                                  <span className="min-w-0 truncate text-xs text-white/85">{personLabel(pp)}{pp.username ? ` · @${pp.username}` : ""}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => addPersonToGroup(g.id, pp.user_id)}
+                                    className="shrink-0 rounded-full bg-[#00A884] px-3 py-1 text-[11px] font-bold text-[#06251F]"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              ))}
+                              {peopleSearchMatches.length === 0 && <p className="px-2 py-2 text-[11px] text-white/50">No one matches — try an @username in the top search.</p>}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
