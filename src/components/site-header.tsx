@@ -275,21 +275,6 @@ export function SiteHeader() {
               </nav>
             )}
 
-            <div className="mt-3 border-t border-border pt-3">
-              {user ? (
-                <div className="flex items-center gap-2">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-semibold text-primary-foreground">{initial}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs text-muted-foreground">{user.email}</div>
-                    <button type="button" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-primary" onClick={async () => { setOpen(false); await signOut(); navigate({ to: "/" }); }}>
-                      <LogOut className="mr-1.5 h-3.5 w-3.5" /> Sign out
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <Link to="/auth" onClick={() => setOpen(false)} className="pill-glossy pill-glossy-sm block min-h-[44px] px-5 py-2 text-center text-sm font-medium">Sign in</Link>
-              )}
-            </div>
           </div>
         </div>
       )}
