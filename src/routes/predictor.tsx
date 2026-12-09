@@ -303,7 +303,7 @@ function PredictorPage() {
                 <button
                   key={t.id}
                   onClick={() => update("subjectCombo", t.id)}
-                  className={`rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
+                  className={`min-h-[44px] min-w-0 rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
                     input.subjectCombo === t.id
                       ? "border-primary bg-primary/15 text-foreground glow-primary"
                       : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
@@ -324,7 +324,7 @@ function PredictorPage() {
                   (+{uni.indigeneBonus} bonus marks for indigenes)
                 </span>
               </label>
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
                 {[
                   { id: true, label: `Yes — ${uni.state} indigene` },
                   { id: false, label: "No / other state" },
@@ -332,7 +332,7 @@ function PredictorPage() {
                   <button
                     key={String(t.id)}
                     onClick={() => update("isIndigene", t.id)}
-                    className={`rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
+                    className={`min-h-[44px] min-w-0 rounded-xl border px-4 py-3 text-sm font-medium transition-all ${
                       input.isIndigene === t.id
                         ? "border-primary bg-primary/15 text-foreground glow-primary"
                         : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"

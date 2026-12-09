@@ -85,7 +85,7 @@ function CourseworkBoard() {
       <h2 className="flex items-center gap-2 font-semibold"><Calendar className="h-4 w-4 text-primary" /> Coursework board</h2>
       <p className="mt-1 text-xs text-muted-foreground">Assignments, labs and group projects with deadlines — saved on your device.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Assignment title e.g. Q3 lab report" className="min-w-[180px] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Assignment title e.g. Q3 lab report" className="min-w-0 w-full flex-1 rounded-lg sm:min-w-[180px] border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
         <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm">
           {["Assignment", "Lab report", "Group project", "Seminar", "Other"].map((k) => (
             <option key={k}>{k}</option>
@@ -168,7 +168,7 @@ function CrashPlan() {
       <p className="mt-1 text-xs text-muted-foreground">Drop in your exam date and subjects — get a day-by-day plan, saved on your device.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} className="rounded-lg border border-border bg-background/60 px-3 py-2 text-sm" />
-        <input value={topicsText} onChange={(e) => setTopicsText(e.target.value)} placeholder="Subjects e.g. Physics, Maths, Chemistry" className="min-w-[220px] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
+        <input value={topicsText} onChange={(e) => setTopicsText(e.target.value)} placeholder="Subjects e.g. Physics, Maths, Chemistry" className="min-w-0 w-full flex-1 rounded-lg sm:min-w-[220px] border border-border bg-background/60 px-3 py-2 text-sm outline-none" />
         <button onClick={build} className="inline-flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
           <Sparkles className="h-4 w-4" /> Build plan
         </button>

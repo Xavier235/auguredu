@@ -48,16 +48,16 @@ function TimetablePage() {
       <main className="mx-auto max-w-5xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><CalendarDays className="h-3 w-3 text-primary" /> Weekly planner · saved on your device</div>
-          <h1 className="font-display text-4xl font-semibold md:text-5xl">Study <span className="text-gradient">timetable</span></h1>
+          <h1 className="break-words font-display text-[clamp(1.9rem,7vw,3rem)] font-semibold leading-tight">Study <span className="text-gradient">timetable</span></h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Add subjects and times per day. Pair blocks with the Quiz and course notes for exam prep.</p>
         </div>
 
         <div className="glass mt-10 rounded-3xl p-6">
           <div className="flex flex-wrap gap-3 items-end">
-            <select aria-label="Day" value={day} onChange={e => setDay(Number(e.target.value))} className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm">{DAYS.map((d,i) => <option key={d} value={i}>{d}</option>)}</select>
-            <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject e.g. Mathematics" className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
-            <input type="time" value={time} onChange={e => setTime(e.target.value)} className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm" />
-            <input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Goal e.g. Past questions" className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
+            <select aria-label="Day" value={day} onChange={e => setDay(Number(e.target.value))} className="min-h-[44px] rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm">{DAYS.map((d,i) => <option key={d} value={i}>{d}</option>)}</select>
+            <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject e.g. Mathematics" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
+            <input type="time" value={time} onChange={e => setTime(e.target.value)} className="min-h-[44px] rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm" />
+            <input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Goal e.g. Past questions" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
             <button onClick={add} className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> Add</button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -66,7 +66,7 @@ function TimetablePage() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {DAYS.map((d, di) => (
             <div key={d} className="glass rounded-3xl p-5">
               <h2 className="font-display text-lg font-semibold">{d}</h2>

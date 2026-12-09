@@ -195,12 +195,12 @@ function CgpaPage() {
               <span className="mb-1 block text-xs uppercase tracking-widest text-muted-foreground">
                 Gender
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid min-w-0 grid-cols-2 gap-2">
                 {(["M", "F"] as const).map((g) => (
                   <button
                     key={g}
                     onClick={() => setGender(g)}
-                    className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
+                    className={`min-h-[44px] min-w-0 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
                       gender === g
                         ? "border-primary bg-primary/15 text-foreground"
                         : "border-border text-muted-foreground hover:border-primary/50"

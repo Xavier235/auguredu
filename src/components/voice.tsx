@@ -82,7 +82,7 @@ export function MicButton({
       onClick={() => (recording ? stop() : start())}
       disabled={disabled || busy}
       aria-label={recording ? "Stop recording and send audio" : "Record audio message for Augur"}
-      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50 ${
         recording
           ? "border-rose-500/60 bg-rose-500/15 text-rose-300 animate-pulse"
           : "border-border bg-muted text-foreground hover:bg-muted/80"
@@ -146,7 +146,7 @@ export function SpeakButton({ text, label = "Listen to this reply" }: { text: st
       type="button"
       onClick={toggle}
       aria-label={state === "playing" ? "Stop audio" : label}
-      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+      className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
     >
       {state === "loading" ? (
         <Loader2 className="h-3 w-3 animate-spin" />

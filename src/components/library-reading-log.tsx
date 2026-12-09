@@ -41,7 +41,7 @@ export function LibraryReadingLog() {
   }, [reads]);
 
   return (
-    <section className="glass mb-8 rounded-3xl p-6 md:p-8">
+    <section className="glass mb-8 min-w-0 rounded-3xl p-4 sm:p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -66,7 +66,7 @@ export function LibraryReadingLog() {
         </div>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 text-center md:grid-cols-4">
+          <div className="mt-6 grid min-w-0 grid-cols-2 gap-3 text-center md:grid-cols-4">
             <Stat label="Verified reads" value={stats.verified} />
             <Stat label="Minutes read" value={stats.minutes} />
             <Stat label="Avg check score" value={`${stats.avg}%`} />

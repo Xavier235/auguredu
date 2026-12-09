@@ -198,7 +198,7 @@ function ProjectsPage() {
               value={chosen}
               onChange={(e) => setChosen(e.target.value)}
               placeholder="Paste or type your project topic"
-              className="min-w-[16rem] flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+              className="min-w-0 w-full flex-1 rounded-lg sm:min-w-[16rem] border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
             />
             <button
               onClick={() => outlineFor(chosen)}

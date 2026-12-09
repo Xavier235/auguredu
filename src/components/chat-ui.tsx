@@ -80,7 +80,7 @@ export function AvatarInitials({
     resolveAvatarUrl(avatarUrl).then((u) => { if (alive) setResolved(u); });
     return () => { alive = false; };
   }, [avatarUrl]);
-  const cls = size === "sm" ? "h-7 w-7 text-[10px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-9 w-9 text-[11px]";
+  const cls = size === "sm" ? "h-8 w-8 text-[10px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-11 w-11 text-[11px]";
   if (resolved && !broken) {
     return (
       <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
@@ -123,7 +123,7 @@ export function ChatHeader({
           type="button"
           onClick={onProfileClick}
           aria-label={`View ${name} profile`}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full p-0.5 text-left transition-colors hover:bg-accent/40 active:bg-accent/60"
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 rounded-full p-0.5 text-left transition-colors hover:bg-accent/40 active:bg-accent/60"
         >
           <AvatarInitials name={name} avatarUrl={avatarUrl} />
           <span className="min-w-0">

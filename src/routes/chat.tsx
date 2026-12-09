@@ -504,7 +504,7 @@ function ChatPage() {
                 onClick={() => {
                   if (isProfessor) void newThread("study-buddy");
                 }}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
                   !isProfessor
                     ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
                     : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
@@ -520,7 +520,7 @@ function ChatPage() {
                 onClick={() => {
                   if (!isProfessor) openProfessor();
                 }}
-                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
                   isProfessor
                     ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_var(--color-primary)]"
                     : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
@@ -543,7 +543,7 @@ function ChatPage() {
             </button>
             <button
               onClick={() => newThread()}
-              className="btn-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-[0_8px_24px_-10px_var(--color-primary)] hover:bg-primary/90"
+              className="btn-press inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground shadow-[0_8px_24px_-10px_var(--color-primary)] hover:bg-primary/90"
             >
               <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New chat</span>
             </button>
@@ -660,7 +660,7 @@ function ChatPage() {
             {/* Composer */}
             <div className="border-t border-border/50 bg-background/40 p-3 backdrop-blur-xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {pendingAttachment && (
-                <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/60 px-3 py-2 text-xs backdrop-blur-sm">
+                <div className="mb-2 flex w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/60 px-3 py-2 text-xs backdrop-blur-sm">
                   <div className="flex min-w-0 items-center gap-2">
                     {pendingAttachment.mimeType.startsWith("image/") ? (
                       <ImageIcon className="h-3.5 w-3.5 shrink-0" />
@@ -690,7 +690,7 @@ function ChatPage() {
                     </button>
                     <button
                       onClick={() => setPendingAttachment(null)}
-                      className="text-muted-foreground hover:text-destructive"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-destructive"
                       aria-label="Remove"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -745,10 +745,10 @@ function ChatPage() {
               )}
               {!isProfessor && (
                 <div className="mb-2 flex flex-wrap justify-center gap-2">
-                  <button onClick={() => setShowCite((v) => !v)} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+                  <button onClick={() => setShowCite((v) => !v)} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
                     🔤 Citation · APA / Harvard
                   </button>
-                  <button onClick={() => setShowRecorder((v) => !v)} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+                  <button onClick={() => setShowRecorder((v) => !v)} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
                     🎙 Lecture recorder
                   </button>
                   <button
@@ -756,7 +756,7 @@ function ChatPage() {
                       setInput("Career bridge: use my profile department, school and level. Which jobs fit my degree, what skills am I missing, which internships should I target, and how should I structure my CV? Be specific and practical for Nigeria.");
                       toast.success("Career bridge prompt ready — tap send");
                     }}
-                    className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                   >
                     💼 Career bridge
                   </button>
@@ -765,13 +765,13 @@ function ChatPage() {
                       setInput("Find Nigerian and international scholarships that match my profile (school, department, level). List each programme name, sponsor, what it covers, and how to apply. Use live web sources where possible.");
                       toast.success("Scholarship finder prompt ready — tap send");
                     }}
-                    className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                   >
                     🎓 Scholarships
                   </button>
-                  <button onClick={() => setShowGrad((v) => (v === "thesis" ? null : "thesis"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📚 Thesis sync</button>
-                  <button onClick={() => setShowGrad((v) => (v === "code" ? null : "code"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">⌨️ Code checker</button>
-                  <button onClick={() => setShowGrad((v) => (v === "seminar" ? null : "seminar"))} className="rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📊 Seminar slides</button>
+                  <button onClick={() => setShowGrad((v) => (v === "thesis" ? null : "thesis"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📚 Thesis sync</button>
+                  <button onClick={() => setShowGrad((v) => (v === "code" ? null : "code"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">⌨️ Code checker</button>
+                  <button onClick={() => setShowGrad((v) => (v === "seminar" ? null : "seminar"))} className="inline-flex min-h-[44px] items-center rounded-full border border-border/70 bg-card/50 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">📊 Seminar slides</button>
                 </div>
               )}
               {showCite && !isProfessor && (
@@ -880,7 +880,7 @@ function ChatPage() {
                       submit();
                     }
                   }}
-                  className="max-h-[120px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                  className="max-h-[120px] min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 />
                 <MicButton
                   disabled={sending}
@@ -924,7 +924,7 @@ function EmptyHint({ activeRoom, onPick, onOpenPanel }: { activeRoom: string; on
       <span className="mx-auto mt-5 block h-px w-12 bg-border" aria-hidden="true" />
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => onPick?.(s)} className="min-h-[40px] rounded-full border border-border bg-muted px-4 py-2 text-xs text-foreground transition-colors hover:bg-primary/10 hover:text-foreground">
+          <button key={s} onClick={() => onPick?.(s)} className="min-h-[44px] rounded-full border border-border bg-muted px-4 py-2 text-xs text-foreground transition-colors hover:bg-primary/10 hover:text-foreground">
             {s}
           </button>
         ))}

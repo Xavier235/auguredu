@@ -1270,14 +1270,14 @@ function CampusPage() {
         </button>
 
         <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0B141A]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
-          <div className="mx-auto grid max-w-3xl grid-cols-4 px-2 py-2">
+          <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-4 px-2 py-2">
             {TABS.map((t) => {
               const active = tab === t.id;
               const badge = t.id === "chats" ? totalUnread : t.id === "people" ? people.length : t.id === "groups" ? groups.length : matches.length;
               return (
-                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`relative flex flex-col items-center gap-0.5 rounded-full px-2 py-2 text-[11px] font-semibold ${active ? "bg-[#005C4B] text-white" : "text-[#8696A0] hover:text-white"}`}>
+                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`relative flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold ${active ? "bg-[#005C4B] text-white" : "text-[#8696A0] hover:text-white"}`}>
                   <t.icon className="h-5 w-5" />
-                  <span>{t.label}</span>
+                  <span className="max-w-full truncate">{t.label}</span>
                   {badge > 0 && <span className="absolute right-6 top-1 rounded-full bg-[#00A884] px-1.5 text-[10px] font-bold text-[#06251F]">{badge > 99 ? "99+" : badge}</span>}
                 </button>
               );

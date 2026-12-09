@@ -133,7 +133,7 @@ export function SiteHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`nav-link-glow gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-primary/10 text-cyan-100 shadow-[inset_0_-3px_0_var(--color-primary)]" : "text-white/70 hover:text-white"}`}
+                  className={`nav-link-glow min-h-[44px] gap-1 rounded-full px-3 ${section.links.some((link) => isActive(link.to)) ? "bg-primary/10 text-cyan-100 shadow-[inset_0_-3px_0_var(--color-primary)]" : "text-white/70 hover:text-white"}`}
                 >
                   {section.label}
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -259,14 +259,14 @@ export function SiteHeader() {
                   <h2 className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {section.label}
                   </h2>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid min-w-0 grid-cols-2 gap-1">
                     {section.links.map((link) => (
                       <Link
                         key={link.to}
                         to={link.to}
                         onClick={() => setOpen(false)}
                         aria-current={isActive(link.to) ? "page" : undefined}
-                        className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        className={`inline-flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                           isActive(link.to)
                             ? "bg-primary text-primary-foreground"
                             : "text-popover-foreground hover:bg-muted"

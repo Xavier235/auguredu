@@ -58,7 +58,7 @@ export function CodeChecker() {
             {result.lines.map((l) => (
               <li key={l.line} className="min-w-0 rounded-xl border border-border/70 bg-background/50 p-3">
                 <p className="min-w-0 break-words text-[11px] font-semibold text-muted-foreground">Line {l.line}</p>
-                <code className="mt-1 block min-w-0 break-words font-mono text-[11px] leading-relaxed">{l.code}</code>
+                <code className="mt-1 block min-w-0 break-words [overflow-wrap:anywhere] font-mono text-[11px] leading-relaxed">{l.code}</code>
                 <p className="mt-1 min-w-0 select-text break-words text-xs leading-relaxed" style={{ WebkitTouchCallout: "default" } as React.CSSProperties}>{l.issues.join("; ")}</p>
                 <p className="mt-0.5 min-w-0 break-words text-xs text-muted-foreground">{l.suggestion}</p>
               </li>

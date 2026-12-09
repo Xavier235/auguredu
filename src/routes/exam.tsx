@@ -438,7 +438,7 @@ function ExamPage() {
                 <button
                   key={i}
                   onClick={() => setIndex(i)}
-                  className={`h-7 w-7 rounded-md border text-[11px] font-semibold ${
+                  className={`min-h-[44px] min-w-[44px] rounded-md border text-[11px] font-semibold ${
                     i === index
                       ? "border-primary bg-primary text-primary-foreground"
                       : answers[i] !== undefined
@@ -460,7 +460,7 @@ function ExamPage() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">Answered</p>
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {questions.map((_, i) => (
                   <button
                     key={i}

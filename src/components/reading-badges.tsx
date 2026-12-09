@@ -28,7 +28,7 @@ export function ReadingBadges({ premiumActive }: { premiumActive: boolean }) {
   const pct = Math.min(100, Math.round((stats.verifiedCount / target) * 100));
 
   return (
-    <section className="glass mt-6 rounded-3xl p-6">
+    <section className="glass mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
@@ -43,7 +43,7 @@ export function ReadingBadges({ premiumActive }: { premiumActive: boolean }) {
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mt-5 grid min-w-0 grid-cols-2 gap-3 md:grid-cols-4">
         <Mini label="Verified reads" value={stats.verifiedCount} />
         <Mini label="Minutes read" value={stats.minutes} />
         <Mini label="Avg check" value={`${stats.avgScore}%`} />
@@ -65,7 +65,7 @@ export function ReadingBadges({ premiumActive }: { premiumActive: boolean }) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <div className="mt-6 grid min-w-0 gap-3 sm:grid-cols-2">
         {badges.map((b) => {
           const done = isBadgeEarned(b, premiumActive);
           const locked = b.premium && !premiumActive;

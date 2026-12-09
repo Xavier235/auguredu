@@ -302,7 +302,7 @@ function ProfilePage() {
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="absolute -bottom-1 -right-1 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm hover:bg-accent/20 disabled:opacity-60"
+                  className="absolute -bottom-1 -right-1 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm hover:bg-accent/20 disabled:opacity-60"
                   aria-label="Change avatar"
                   title="Upload from device"
                 >
@@ -324,7 +324,7 @@ function ProfilePage() {
                 <div className="text-xs font-medium uppercase tracking-widest text-primary">
                   Academic profile
                 </div>
-                <h1 className="mt-1 font-display text-2xl font-semibold md:text-3xl truncate flex items-center gap-2 flex-wrap">
+                <h1 className="mt-1 flex flex-wrap items-center gap-2 break-words font-display text-[clamp(1.3rem,5vw,1.875rem)] font-semibold leading-tight">
                   {profile?.display_name || user?.email?.split("@")[0] || "Your profile"}
                   <RoleBadge role={myRole} />
                   {profile?.subscription_tier && profile.subscription_tier !== "free" && (
@@ -345,11 +345,11 @@ function ProfilePage() {
                   <div className="mt-1 text-xs font-semibold text-amber-500">Founder of AugurEdu</div>
                 )}
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/40 px-2.5 py-1">
+                  <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 break-words rounded-full border border-border/60 bg-surface/40 px-2.5 py-1 [overflow-wrap:anywhere]">
                     <Mail className="h-3 w-3" /> {user?.email}
                   </span>
                   {profile?.school && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-surface/40 px-2.5 py-1">
+                    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 break-words rounded-full border border-border/60 bg-surface/40 px-2.5 py-1 [overflow-wrap:anywhere]">
                       <School className="h-3 w-3" /> {profile.school}
                     </span>
                   )}
@@ -458,7 +458,7 @@ function ProfilePage() {
                   // Persist for others to see in Campus (best-effort if column exists)
                   (supabase as any).from("study_profiles").update({ role: r }).eq("user_id", user?.id).then(() => {}).catch(() => {});
                 }}
-                className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="flex min-h-[44px] min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="Student">Student</option>
                 <option value="Lecturer">Lecturer</option>
@@ -534,7 +534,7 @@ function ProfilePage() {
                   id="lvl"
                   value={form.level || ""}
                   onChange={(e) => setForm({ ...form, level: e.target.value })}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex min-h-[44px] w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <option value="">Select level…</option>
                   {LEVELS.map((l) => (

@@ -207,8 +207,8 @@ export function AugurBubble() {
                   <div
                     className={
                       t.role === "user"
-                        ? "max-w-[85%] rounded-2xl bg-primary px-3 py-2 text-xs text-primary-foreground"
-                        : "whitespace-pre-wrap text-xs leading-relaxed text-foreground"
+                        ? "max-w-[85%] break-words [overflow-wrap:anywhere] rounded-2xl bg-primary px-3 py-2 text-xs text-primary-foreground"
+                        : "whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-foreground"
                     }
                   >
                     {t.content}
@@ -237,20 +237,20 @@ export function AugurBubble() {
                   }
                 }}
                 placeholder="Ask Augur anything"
-                className="flex-1 rounded-full border border-border bg-background/60 px-3 py-2 text-xs outline-none focus:border-primary"
+                className="min-w-0 flex-1 rounded-full border border-border bg-background/60 px-3 py-2 text-xs outline-none focus:border-primary"
               />
               <button
                 onClick={() => send(text)}
                 disabled={busy || !text.trim()}
                 aria-label="Send to Augur"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {QUICK_ACTIONS.map(a => (
-                <Link key={a.href} to={a.href} className="rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground hover:border-primary hover:text-primary">{a.label}</Link>
+                <Link key={a.href} to={a.href} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground hover:border-primary hover:text-primary">{a.label}</Link>
               ))}
             </div>
             <p className="mt-2 text-center text-[10px] text-muted-foreground">{isQuiz ? "Tip: finish the quiz for your score, then ask Augur about any explanation." : isPredictor ? "Tip: after your result, ask me how to improve your chances." : "Augur AI study buddy · offline tips always on"}</p>

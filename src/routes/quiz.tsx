@@ -90,15 +90,15 @@ function QuizPage() {
           <div className="mt-10 space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-semibold">{set.subject}</h2>
-              <button onClick={() => setSetId(null)} className="text-sm text-muted-foreground hover:text-foreground">Choose another</button>
+              <button onClick={() => setSetId(null)} className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground hover:text-foreground">Choose another</button>
             </div>
             {set.questions.map((q, qi) => (
               <div key={qi} className="rounded-3xl border border-border bg-card p-6">
                 <div className="flex gap-2 text-[11px] text-muted-foreground"><span>{qi + 1}/{set.questions.length}</span><span>·</span><span>{q.topic}</span><span>·</span><span>{q.difficulty}</span></div>
                 <p className="mt-2 font-medium">{q.q}</p>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2">
                   {q.options.map((o, oi) => (
-                    <button key={oi} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`rounded-2xl border px-4 py-3 text-left text-sm ${picked[qi] === oi ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}>
+                    <button key={oi} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`min-h-[44px] min-w-0 rounded-2xl border px-4 py-3 text-left text-sm break-words [overflow-wrap:anywhere] ${picked[qi] === oi ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}>
                       <span className="mr-2 font-semibold text-muted-foreground">{String.fromCharCode(65 + oi)}.</span>{o}
                     </button>
                   ))}
@@ -115,9 +115,9 @@ function QuizPage() {
               <div className="font-display text-6xl font-bold text-primary">{score}/{set.questions.length}</div>
               <p className="mt-2 text-muted-foreground">{Math.round(score / set.questions.length * 100)}% — {score / set.questions.length >= 0.7 ? "Strong. Keep this momentum." : score / set.questions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button onClick={() => start(set.id)} className="inline-flex items-center gap-2 rounded-full border border-primary/40 px-5 py-2.5 text-sm"><RotateCcw className="h-4 w-4" /> Retry</button>
-                <button onClick={() => { setSetId(null); setSubmitted(false); }} className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Try another subject</button>
-                <Link to="/predictor" className="inline-flex items-center gap-2 rounded-full bg-muted px-5 py-2.5 text-sm"><Sparkles className="h-4 w-4" /> Run admission predictor</Link>
+                <button onClick={() => start(set.id)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-primary/40 px-5 py-2.5 text-sm"><RotateCcw className="h-4 w-4" /> Retry</button>
+                <button onClick={() => { setSetId(null); setSubmitted(false); }} className="inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Try another subject</button>
+                <Link to="/predictor" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-muted px-5 py-2.5 text-sm"><Sparkles className="h-4 w-4" /> Run admission predictor</Link>
               </div>
             </div>
             {set.questions.map((q, qi) => {
