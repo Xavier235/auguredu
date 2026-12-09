@@ -43,20 +43,50 @@ export function DirectChat({
   const [uploadingImage, setUploadingImage] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const imageColumnRef = useRef<boolean | null>(null);
+  const imageWarnedRef = useRef(false);
+  const warnPhotoFallbackOnce = () => {
+    if (!imageWarnedRef.current) {
+      imageWarnedRef.current = true;
+      toast.warning("Photos need one DB update — message sent as text");
+    }
+  };
+  const isImageColumnError = (msg?: string | null) => /image_url|does not exist|schema cache|column/i.test(msg ?? "");
+  const probeImageColumn = async (): Promise<boolean> => {
+    if (imageColumnRef.current !== null) return imageColumnRef.current;
+    const { error } = await supabase.from("direct_messages").select("image_url").limit(1);
+    if (error && isImageColumnError(error.message)) {
+      imageColumnRef.current = false;
+      return false;
+    }
+    // Any other error (RLS/transient) — assume column exists, don't block photos
+    imageColumnRef.current = true;
+    return true;
+  };
 
   const load = useCallback(async () => {
     // Mark incoming messages as read so unread badges clear.
     await supabase.from("direct_messages").update({ read_at: new Date().toISOString() } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null);
-    const { data, error } = await supabase
+    const filterOr = `and(sender_id.eq.${userId},recipient_id.eq.${peerId}),and(sender_id.eq.${peerId},recipient_id.eq.${userId})`;
+    let { data, error } = await supabase
       .from("direct_messages")
       .select("id, sender_id, recipient_id, body, image_url, created_at")
-      .or(
-        `and(sender_id.eq.${userId},recipient_id.eq.${peerId}),and(sender_id.eq.${peerId},recipient_id.eq.${userId})`,
-      )
+      .or(filterOr)
       .order("created_at", { ascending: true })
       .limit(200);
+    if (error && isImageColumnError(error.message)) {
+      imageColumnRef.current = false;
+      const retry = await supabase
+        .from("direct_messages")
+        .select("id, sender_id, recipient_id, body, created_at")
+        .or(filterOr)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      data = retry.data as any;
+      error = retry.error;
+    }
     if (error) toast.error(error.message);
-    setMessages((data ?? []) as Msg[]);
+    setMessages(((data ?? []) as any[]).map((m: any) => ({ image_url: null, ...m })) as Msg[]);
     setLoading(false);
   }, [userId, peerId]);
 
@@ -163,42 +193,52 @@ export function DirectChat({
     }
     const senderId = user.id;
     setSending(true);
+    // Probe before upload: if column (or later bucket) missing, send text only, never fail the message.
+    const hasPhotoColumn = await probeImageColumn();
     let imageUrl: string | null = null;
     if (pendingImage) {
-      setUploadingImage(true);
-      try {
-        imageUrl = await uploadImage(pendingImage.file);
-      } catch (e: any) {
+      if (!hasPhotoColumn) {
+        warnPhotoFallbackOnce();
+      } else {
+        setUploadingImage(true);
+        try {
+          imageUrl = await uploadImage(pendingImage.file);
+        } catch (e: any) {
+          const msg = e?.message ?? "";
+          // Bucket missing or any upload error: fall back to text, never block send.
+          imageUrl = null;
+          warnPhotoFallbackOnce();
+        }
         setUploadingImage(false);
-        setSending(false);
-        toast.error(e?.message ?? "Photo upload failed");
-        return;
       }
-      setUploadingImage(false);
     }
-    const row = {
+    const baseRow = {
       sender_id: senderId,
       recipient_id: peerId,
       body: body.slice(0, 2000),
-      image_url: imageUrl,
       sender_name: senderName,
     } as any;
+    const row = imageUrl ? { ...baseRow, image_url: imageUrl } as any : baseRow;
+    const selectCols = imageUrl
+      ? "id, sender_id, recipient_id, body, image_url, created_at"
+      : "id, sender_id, recipient_id, body, created_at";
     let { data, error } = await supabase.from("direct_messages").insert(row)
-      .select("id, sender_id, recipient_id, body, image_url, created_at")
+      .select(selectCols)
       .single();
-    // Live DB may not have image_url yet (migration not run): send the text
-    // so the message is never lost, and tell the user to run the SQL.
-    if (error && imageUrl && /image_url|schema cache/i.test(error.message ?? "")) {
-      const fallback = { ...row, image_url: undefined, body: body ? body.slice(0, 2000) : "[Photo]" };
+    if (error && isImageColumnError(error.message)) {
+      imageColumnRef.current = false;
+      warnPhotoFallbackOnce();
+      const fallback = { ...baseRow, body: body ? body.slice(0, 2000) : "[Photo]" } as any;
       const r2 = await supabase
         .from("direct_messages")
         .insert(fallback)
-        .select("id, sender_id, recipient_id, body, image_url, created_at")
+        .select("id, sender_id, recipient_id, body, created_at")
         .single();
       if (!r2.error) {
-        data = r2.data as any;
+        data = { ...(r2.data as any), image_url: null } as any;
         error = null;
-        toast.warning("Photo sent without a link — run the campus-images SQL so photos stick");
+      } else {
+        error = r2.error;
       }
     }
     setSending(false);

@@ -125,6 +125,25 @@ export function GroupChat({
   const { user: meUser } = useAuth();
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const imageColumnRef = useRef<boolean | null>(null);
+  const imageWarnedRef = useRef(false);
+  const warnPhotoFallbackOnce = () => {
+    if (!imageWarnedRef.current) {
+      imageWarnedRef.current = true;
+      toast.warning("Photos need one DB update — message sent as text");
+    }
+  };
+  const isImageColumnError = (msg?: string | null) => /image_url|does not exist|schema cache|column/i.test(msg ?? "");
+  const probeImageColumn = async (): Promise<boolean> => {
+    if (imageColumnRef.current !== null) return imageColumnRef.current;
+    const { error } = await (supabase as any).from("study_group_messages").select("image_url").limit(1);
+    if (error && isImageColumnError(error.message)) {
+      imageColumnRef.current = false;
+      return false;
+    }
+    imageColumnRef.current = true;
+    return true;
+  };
 
   useEffect(() => {
     let alive = true;
@@ -318,30 +337,37 @@ export function GroupChat({
       return;
     }
     setSending(true);
+    const hasPhotoColumn = await probeImageColumn();
     let imageUrl: string | null = null;
     if (pendingImage) {
-      setUploadingImage(true);
-      try {
-        imageUrl = await uploadImage(pendingImage.file);
-      } catch (e: any) {
+      if (!hasPhotoColumn) {
+        warnPhotoFallbackOnce();
+      } else {
+        setUploadingImage(true);
+        try {
+          imageUrl = await uploadImage(pendingImage.file);
+        } catch (e: any) {
+          imageUrl = null;
+          warnPhotoFallbackOnce();
+        }
         setUploadingImage(false);
-        setSending(false);
-        toast.error(e?.message ?? "Photo upload failed");
-        return;
       }
-      setUploadingImage(false);
     }
-    const row = { group_id: groupId, user_id: user.id, sender_name: senderName, body, image_url: imageUrl } as any;
+    const baseRow = { group_id: groupId, user_id: user.id, sender_name: senderName, body } as any;
+    const row = imageUrl ? { ...baseRow, image_url: imageUrl } as any : baseRow;
     let { error } = await (supabase as any)
       .from("study_group_messages")
       .insert(row);
-    if (error && imageUrl && /image_url|schema cache/i.test(error.message ?? "")) {
+    if (error && isImageColumnError(error.message)) {
+      imageColumnRef.current = false;
+      warnPhotoFallbackOnce();
       const r2 = await (supabase as any)
         .from("study_group_messages")
         .insert({ group_id: groupId, user_id: user.id, sender_name: senderName, body: body || "[Photo]" });
       if (!r2.error) {
         error = null;
-        toast.warning("Photo sent without a link — run the campus-images SQL so photos stick");
+      } else {
+        error = r2.error;
       }
     }
     setSending(false);
