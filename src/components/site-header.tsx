@@ -60,6 +60,7 @@ export function SiteHeader() {
       links: alphabeticalBy(
         [
           { to: "/cgpa", label: "CGPA" },
+          { to: "/premium-tools", label: "Premium Toolbox" },
           { to: "/predictor", label: "JAMB Predictor" },
           { to: "/projects", label: "Projects" },
           ...(user ? [{ to: "/weakness", label: "Weak spots" }] : []),

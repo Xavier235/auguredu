@@ -275,3 +275,240 @@ Return ONLY JSON: {"slides":[{"title":"string","points":["string"],"notes":"stri
     if (slides.length < 6) throw new Error("Could not build a full seminar outline, please try again.");
     return { slides };
   });
+
+// ---------------- Premium Toolbox (paywalled, server-gated) ----------------
+// Tier helpers mirror src/lib/chat.functions.ts. Source of truth is
+// profiles.subscription_tier. Premium NEVER grants admin (admin is owner-only
+// in src/lib/admin.functions.ts). All checks run BEFORE any model call, and
+// usage logging is best-effort so the tools work even if the optional SQL
+// (supabase/migrations/20261209150000_premium_toolbox_quota.sql) has not been
+// run yet.
+
+const TOOLBOX_PAID_MSG = "This Premium Toolbox feature is for Basic and Professor members — upgrade to unlock";
+const TOOLBOX_LECTURER_MSG = "This Premium Toolbox feature is for Professor (Lecturer Premium) members — upgrade to unlock";
+
+async function toolboxTier(supabase: any, userId: string): Promise<string> {
+  const { data } = await supabase.from("profiles").select("subscription_tier").eq("id", userId).maybeSingle();
+  return String((data as any)?.subscription_tier ?? "free");
+}
+
+function toolboxIsPaid(tier: string) {
+  return !!tier && tier !== "free" && tier.trim().length > 0;
+}
+
+function toolboxIsLecturer(tier: string) {
+  return String(tier).trim() === "lecturer";
+}
+
+async function requirePaidToolbox(context: any, tool: string) {
+  const tier = await toolboxTier(context.supabase, context.userId);
+  if (!toolboxIsPaid(tier)) throw new Error(TOOLBOX_PAID_MSG);
+  await logToolboxUse(context, tool);
+  return { tier };
+}
+
+async function requireLecturerToolbox(context: any, tool: string) {
+  const tier = await toolboxTier(context.supabase, context.userId);
+  if (!toolboxIsLecturer(tier)) throw new Error(TOOLBOX_LECTURER_MSG);
+  await logToolboxUse(context, tool);
+  return { tier };
+}
+
+async function logToolboxUse(context: any, tool: string) {
+  try {
+    await (context.supabase as any).from("premium_tool_usage").insert({ user_id: context.userId, tool });
+  } catch {
+    // Optional table — never break the tool if the SQL has not been run.
+  }
+}
+
+const strArr = (v: unknown, max = 12): string[] =>
+  (Array.isArray(v) ? v.slice(0, max).map((x) => clean(x)).filter(Boolean) : []);
+
+// 1 — Assignment blueprint (Basic / any paid)
+export type AssignmentBlueprint = {
+  title: string;
+  overview: string;
+  structure: string[];
+  checklist: string[];
+  marksPlan: string[];
+  pitfalls: string[];
+};
+
+export const buildAssignmentBlueprint = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ title: z.string().min(3).max(300), courseCode: z.string().max(20).default("") }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<AssignmentBlueprint> => {
+    await requirePaidToolbox(context, "assignment");
+    const parsed = await askJson(
+      "You are a Nigerian university lecturer turning an assignment title into a marks-winning blueprint.",
+      `Assignment title: ${data.title}.${data.courseCode ? ` Course code: ${data.courseCode}.` : ""}
+Give the exact section order a Nigerian lecturer expects, what goes in each section, the order to submit in, and how marks are usually split.
+Return ONLY JSON: {"title":"string","overview":"2 sentence overview","structure":["section 1: what belongs there", "section 2: what belongs there", "section 3: what belongs there", "section 4: what belongs there"],"checklist":["5-7 submission checklist items"],"marksPlan":["3-5 mark allocation items, e.g. Content 40%, structure 20%"],"pitfalls":["3-5 common marks-lost pitfalls"]}`,
+    );
+    return {
+      title: clean(parsed?.title) || data.title,
+      overview: clean(parsed?.overview),
+      structure: strArr(parsed?.structure),
+      checklist: strArr(parsed?.checklist),
+      marksPlan: strArr(parsed?.marksPlan),
+      pitfalls: strArr(parsed?.pitfalls),
+    };
+  });
+
+// 2 — CGPA rescue plan (Basic / any paid)
+export type RescuePlan = {
+  requiredAverage: number;
+  feasible: boolean;
+  headline: string;
+  verdict: string;
+  steps: string[];
+  weeklyFocus: string[];
+};
+
+export const buildRescuePlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        currentCgpa: z.number().min(0).max(7),
+        targetCgpa: z.number().min(0).max(7),
+        completedUnits: z.number().int().min(1).max(300).default(50),
+        remainingUnits: z.number().int().min(1).max(300),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<RescuePlan> => {
+    await requirePaidToolbox(context, "rescue");
+    const total = data.completedUnits + data.remainingUnits;
+    const rawRequired = (data.targetCgpa * total - data.currentCgpa * data.completedUnits) / data.remainingUnits;
+    const requiredAverage = Math.round(Math.max(0, rawRequired) * 100) / 100;
+    const feasible = rawRequired <= 5 && data.targetCgpa >= data.currentCgpa;
+    const parsed = await askJson(
+      "You are a Nigerian university academic adviser building an honest CGPA rescue plan.",
+      `Current CGPA: ${data.currentCgpa}, target CGPA: ${data.targetCgpa}, completed units: ${data.completedUnits}, remaining units: ${data.remainingUnits}. The arithmetic required average per remaining unit is ${requiredAverage} (5.00 = straight A). Be honest about feasibility.
+Return ONLY JSON: {"headline":"short headline with the required average","verdict":"honest 2-3 sentence verdict","steps":["5-7 concrete step-by-step actions"],"weeklyFocus":["4 weekly focus items"]}`,
+    );
+    return {
+      requiredAverage,
+      feasible,
+      headline: clean(parsed?.headline) || `You need about ${requiredAverage.toFixed(2)} per remaining unit`,
+      verdict: clean(parsed?.verdict),
+      steps: strArr(parsed?.steps),
+      weeklyFocus: strArr(parsed?.weeklyFocus),
+    };
+  });
+
+// 3 — Semester planner (Basic / any paid)
+export type PlannerWeek = { week: string; focus: string[]; task: string };
+export type SemesterPlan = { overview: string; weeks: PlannerWeek[] };
+
+export const buildSemesterPlanner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ examDate: z.string().min(4).max(30), courses: z.string().min(2).max(500), hoursPerDay: z.number().min(1).max(12) }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<SemesterPlan> => {
+    await requirePaidToolbox(context, "semester_plan");
+    const parsed = await askJson(
+      "You are a Nigerian university study planner building a week-by-week semester plan.",
+      `Exam date: ${data.examDate}. Courses: ${data.courses}. Study time available: ${data.hoursPerDay} hours per day. Build a realistic week-by-week plan up to the exam, covering every course, with a weekly revision loop and a final-week mock strategy.
+Return ONLY JSON: {"overview":"2 sentence overview","weeks":[{"week":"Week 1","focus":["topic 1","topic 2"],"task":"concrete task for the week"}]} — at least 4 weeks, at most 10.`,
+    );
+    const weeks = (Array.isArray(parsed?.weeks) ? parsed.weeks : [])
+      .slice(0, 10)
+      .map((w: any) => ({ week: clean(w?.week) || "Week", focus: strArr(w?.focus), task: clean(w?.task) }))
+      .filter((w: PlannerWeek) => w.week);
+    if (!weeks.length) throw new Error("Could not build that plan, please try again.");
+    return { overview: clean(parsed?.overview), weeks };
+  });
+
+// 4 — Exam countdown plan (Lecturer only)
+export const buildExamCountdownPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        board: z.enum(["jamb", "waec", "neco"]),
+        subjects: z.string().min(2).max(500),
+        examDate: z.string().min(4).max(30),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<SemesterPlan> => {
+    await requireLecturerToolbox(context, "exam_plan");
+    const parsed = await askJson(
+      "You are a Nigerian exam coach (JAMB/WAEC/NECO) building a countdown drill plan.",
+      `Board: ${data.board.toUpperCase()}, subjects: ${data.subjects}, exam date: ${data.examDate}. Build a 30-day style week-by-week drill plan: past-question patterns, timed drills, theory marking practice, and what to do in the final 3 days. Use the exact syllabus topics for that board.
+Return ONLY JSON: {"overview":"2 sentence overview","weeks":[{"week":"Week 1","focus":["topic 1","topic 2"],"task":"concrete drill task"}]} — at least 4 weeks, at most 8.`,
+    );
+    const weeks = (Array.isArray(parsed?.weeks) ? parsed.weeks : [])
+      .slice(0, 8)
+      .map((w: any) => ({ week: clean(w?.week) || "Week", focus: strArr(w?.focus), task: clean(w?.task) }))
+      .filter((w: PlannerWeek) => w.week);
+    if (!weeks.length) throw new Error("Could not build that plan, please try again.");
+    return { overview: clean(parsed?.overview), weeks };
+  });
+
+// 5 — Theory answer marking (Lecturer only)
+export type TheoryPoint = { point: string; mark: string; status: string };
+export type TheoryMark = {
+  scoreEstimate: string;
+  verdict: string;
+  points: TheoryPoint[];
+  improvements: string[];
+};
+
+export const markTheoryAnswer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        board: z.enum(["jamb", "waec", "neco"]),
+        subject: z.string().min(2).max(80),
+        question: z.string().min(5).max(2000),
+        answer: z.string().min(10).max(4000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<TheoryMark> => {
+    await requireLecturerToolbox(context, "theory_mark");
+    const parsed = await askJson(
+      "You are a WAEC/NECO/JAMB examiner marking a theory answer mark by mark.",
+      `Board: ${data.board.toUpperCase()}, subject: ${data.subject}. Question: ${data.question}. Student answer: ${data.answer}.
+Mark it the way the examiner marks it: point by point, showing where marks are won and where they are lost. Do not invent marks beyond the question's allocation; estimate honestly.
+Return ONLY JSON: {"scoreEstimate":"e.g. 6/10 with the max clear","verdict":"2 sentence examiner verdict","points":[{"point":"marking point","mark":"1 mark","status":"earned or missed"}],"improvements":["3-5 specific improvements"]}`,
+    );
+    const points = (Array.isArray(parsed?.points) ? parsed.points : [])
+      .slice(0, 12)
+      .map((p: any) => ({ point: clean(p?.point), mark: clean(p?.mark) || "1 mark", status: clean(p?.status) || "missed" }))
+      .filter((p: TheoryPoint) => p.point);
+    if (!points.length) throw new Error("Could not mark that answer, please try again.");
+    return {
+      scoreEstimate: clean(parsed?.scoreEstimate) || "—",
+      verdict: clean(parsed?.verdict),
+      points,
+      improvements: strArr(parsed?.improvements),
+    };
+  });
+
+// 6 — Snap solve (Basic / any paid)
+export type SnapSolution = { answer: string; steps: string[]; checks: string[]; tip: string };
+
+export const buildSnapSolve = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ question: z.string().min(5).max(5000) }).parse(d))
+  .handler(async ({ data, context }): Promise<SnapSolution> => {
+    await requirePaidToolbox(context, "snap");
+    const parsed = await askJson(
+      "You are a Nigerian lecturer solving a pasted question with full working.",
+      `Question: ${data.question}
+Solve it completely with step-by-step working, a final answer line, and 3 quick checks the student can do to verify. Nigerian university / exam style.
+Return ONLY JSON: {"answer":"final answer","steps":["step 1","step 2","step 3","step 4","step 5"],"checks":["check 1","check 2","check 3"],"tip":"one exam tip"}`,
+    );
+    const steps = strArr(parsed?.steps);
+    if (!steps.length) throw new Error("Could not solve that question, please try again.");
+    return { answer: clean(parsed?.answer), steps, checks: strArr(parsed?.checks), tip: clean(parsed?.tip) };
+  });

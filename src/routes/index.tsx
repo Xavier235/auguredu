@@ -19,6 +19,7 @@ import {
   BellRing,
   Lightbulb,
   Check,
+  Crown,
   UserRound,
 } from "lucide-react";
 
@@ -138,6 +139,13 @@ function ToolsGrid() {
           body: "Lectures, venues and alerts.",
           to: "/timetable",
           homework: true,
+        },
+        {
+          icon: Crown,
+          title: "Premium Toolbox",
+          body: "Paywalled blueprints, rescue plans, planners, marking.",
+          to: "/premium-tools",
+          homework: false,
         },
         {
           icon: Sparkles,
