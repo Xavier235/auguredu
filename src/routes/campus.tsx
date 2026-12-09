@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import { resolveAvatarUrls } from "@/lib/avatar";
+import { RoleBadge } from "@/components/chat-ui";
+import { resolveRole } from "@/lib/roles";
 import {
   BookOpen,
   ChevronDown,
@@ -690,6 +692,8 @@ function CampusPage() {
   }, [people, profileHits, chatQuery, user?.id]);
 
   const totalUnread = chatEntries.reduce((sum, e) => sum + e.unread, 0);
+  // Debola's account shows Creator everywhere; others resolve their own badge.
+  const myRole = resolveRole({ email: user?.email, subscriptionTier: (myPublic as any)?.subscription_tier });
 
   function openThread(kind: "dm" | "group", id: string) {
     navigate({ to: "/campus/chat/$thread", params: { thread: `${kind}-${id}` } });
@@ -913,7 +917,10 @@ function CampusPage() {
                             >
                               <span className="min-w-0 flex-1">
                                 <span className="flex items-start justify-between gap-3">
-                                  <span className="truncate text-[16px] font-semibold text-white">{entry.title}</span>
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <span className="truncate text-[16px] font-semibold text-white">{entry.title}</span>
+                                    {entry.kind === "dm" && entry.id === user?.id ? <RoleBadge role={myRole} /> : null}
+                                  </span>
                                   <span className={`shrink-0 text-xs ${entry.unread ? "font-bold text-[#00A884]" : "text-[#8696A0]"}`}>
                                     {formatListTime(entry.time)}
                                   </span>
@@ -972,7 +979,10 @@ function CampusPage() {
                           ) : null}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold text-white">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>
+                          <span className="flex items-center gap-2 text-[15px] font-semibold text-white">
+                            <span className="truncate">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>
+                            {person.user_id === user?.id ? <RoleBadge role={myRole} /> : null}
+                          </span>
                           <span className="block text-xs text-[#00A884]">{person.username ? `@${person.username}` : "No username set"}</span>
                           <span className="mt-0.5 block truncate text-xs text-[#8696A0]">{personMeta(person) || "Discoverable on campus"}</span>
                           {(person.study_style || person.goal) && (

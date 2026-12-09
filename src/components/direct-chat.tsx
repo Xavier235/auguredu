@@ -5,6 +5,7 @@ import { Loader2, X } from "lucide-react";
 import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
 import { ProfileSheet } from "@/components/profile-sheet";
 import { ArrowLeft } from "lucide-react";
+import type { Role } from "@/lib/roles";
 import { Link } from "@tanstack/react-router";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; created_at: string };
@@ -16,6 +17,7 @@ export function DirectChat({
   peerLabel,
   peerUsername,
   peerAvatarUrl,
+  peerRole,
   senderName,
   fullScreen,
   onClose,
@@ -26,6 +28,7 @@ export function DirectChat({
   peerLabel: string;
   peerUsername?: string;
   peerAvatarUrl?: string | null;
+  peerRole?: Role;
   senderName: string;
   fullScreen?: boolean;
   onClose: () => void;
@@ -160,6 +163,7 @@ export function DirectChat({
             name={peerId === userId ? "You" : peerLabel}
             subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined}
             avatarUrl={peerAvatarUrl}
+            role={peerRole}
             onProfileClick={() => setProfileOpen(true)}
           />
         </div>
