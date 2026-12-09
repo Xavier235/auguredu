@@ -948,12 +948,12 @@ function CampusPage() {
 
             {tab === "people" && (
               <section className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-[#0B141A]">
-                <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
                   <div>
-                    <h2 className="font-display text-xl font-bold">People on campus</h2>
+                    <h2 className="font-display text-xl font-bold break-words">People on campus</h2>
                     <p className="mt-0.5 text-xs text-white/50">Search @username, name, department or school, then text them here.</p>
                   </div>
-                  <span className="rounded-full bg-[#202C33] px-3 py-1.5 text-xs font-semibold text-white/70">{peopleSearchMatches.length} people</span>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#202C33] px-3 py-1.5 text-xs font-semibold text-white/70">{peopleSearchMatches.length} people</span>
                 </div>
                 {peopleSearchMatches.length === 0 ? (
                   <div className="p-8 text-center text-sm text-white/55">
@@ -964,7 +964,7 @@ function CampusPage() {
                 ) : (
                   <ul className="divide-y divide-white/[0.06]">
                     {peopleSearchMatches.map((person) => (
-                      <li key={person.user_id} className="flex items-center gap-3 px-4 py-3">
+                      <li key={person.user_id} className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3" style={{ overflowWrap: "break-word" }}>
                         <span
                           className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
                           style={{ background: avatarColor(personLabel(person)) }}
@@ -986,7 +986,7 @@ function CampusPage() {
                             <span className="truncate">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>
                             {person.user_id === user?.id ? <RoleBadge role={myRole} /> : null}
                           </span>
-                          <span className="block text-xs text-[#00A884]">{person.username ? `@${person.username}` : "No username set"}</span>
+                          <span className="block truncate text-xs text-[#00A884]" title={person.username ? `@${person.username}` : "No username set"}>{person.username ? `@${person.username}` : "No username set"}</span>
                           <span className="mt-0.5 block truncate text-xs text-[#8696A0]">{personMeta(person) || "Discoverable on campus"}</span>
                           {(person.study_style || person.goal) && (
                             <span className="mt-0.5 block truncate text-[11px] text-white/45">
@@ -995,7 +995,7 @@ function CampusPage() {
                           )}
                         </span>
                         {person.user_id === user?.id ? (
-                          <div className="flex shrink-0 gap-1.5">
+                          <div className="flex min-w-0 basis-full flex-wrap gap-1.5 sm:basis-auto">
                             <Link
                               to="/profile"
                               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#202C33] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
@@ -1011,8 +1011,8 @@ function CampusPage() {
                             </button>
                           </div>
                         ) : (
-                          <div className="flex shrink-0 flex-col items-end gap-1.5">
-                            <div className="flex gap-1.5">
+                          <div className="flex min-w-0 basis-full flex-col items-stretch gap-1.5 sm:basis-auto sm:items-end">
+                            <div className="flex min-w-0 flex-wrap gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setProfileUserId(person.user_id)}
