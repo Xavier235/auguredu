@@ -5,8 +5,6 @@ import { augurAssist } from "@/lib/assist.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { useReplyStyle, ReplyStylePicker } from "@/hooks/use-reply-style";
 import { MessageCircle, X, Send, Loader2, GraduationCap } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { resolveAvatarUrl } from "@/lib/avatar";
 
 type Turn = { role: "user" | "assistant"; content: string };
 
@@ -70,8 +68,6 @@ function predictorContext(): string {
 export function AugurBubble() {
   const { location } = useRouterState();
   const { user } = useAuth();
-  const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
-  const [avatarBroken, setAvatarBroken] = useState(false);
   const assist = useServerFn(augurAssist);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -84,21 +80,6 @@ export function AugurBubble() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ id: number; startX: number; startY: number; ox: number; oy: number; moved: boolean } | null>(null);
   const fabRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (!user) { setAvatarSrc(null); setAvatarBroken(false); return; }
-    let alive = true;
-    (async () => {
-      try {
-        const { data } = await supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle();
-        const raw = (data as any)?.avatar_url as string | null;
-        if (!raw) return;
-        const url = await resolveAvatarUrl(raw);
-        if (alive && url) setAvatarSrc(url);
-      } catch {}
-    })();
-    return () => { alive = false; };
-  }, [user?.id]);
 
   useEffect(() => {
     try {
@@ -191,11 +172,9 @@ export function AugurBubble() {
           className="fixed bottom-24 right-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
-              {avatarSrc && !avatarBroken ? (
-                <img src={avatarSrc} alt="" onError={() => setAvatarBroken(true)} className="h-7 w-7 rounded-xl object-cover" />
-              ) : (
-                <img src="/icon-512.png" alt="" className="h-7 w-7 rounded-xl object-cover" />
-              )}
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground">
+                <GraduationCap className="h-4 w-4" />
+              </span>
               <div>
                 <div className="text-sm font-semibold leading-none">Ask Augur</div>
                 <div className="mt-0.5 text-[10px] text-muted-foreground">Here on every page</div>
@@ -290,9 +269,7 @@ export function AugurBubble() {
         title="Drag to move"
         className="fixed bottom-5 right-4 z-50 inline-flex h-14 w-14 shrink-0 cursor-grab items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-xl transition-transform hover:scale-105 active:cursor-grabbing touch-none select-none"
       >
-        {open ? <X className="h-5 w-5" /> : avatarSrc && !avatarBroken ? (
-          <img src={avatarSrc} alt="Your profile photo" onError={() => setAvatarBroken(true)} className="h-14 w-14 rounded-full object-cover" />
-        ) : (
+        {open ? <X className="h-5 w-5" /> : (
           <img src="/icon-512.png" alt="Augur app icon" className="h-14 w-14 rounded-full object-cover" />
         )}
       </button>
