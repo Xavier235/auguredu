@@ -75,7 +75,7 @@ export async function getAdaptContext(admin: any, userId: string) {
       .maybeSingle();
     const spRow = sp as any;
     if (spRow) {
-      if (!level && spRow.level) level = String(spRow.level);
+      if (spRow.level) level = String(spRow.level);
       department = spRow.department ?? null;
       departmentLabel = spRow.department ?? null;
       courses = spRow.courses ?? null;

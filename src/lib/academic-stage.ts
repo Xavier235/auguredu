@@ -1,7 +1,7 @@
 // Adaptive academic stage — rules-based "auto learn".
 // No self-modifying code: deterministic inference from profile, timetable
 // dates and recent performance signals. Suggestions require confirmation
-// unless the student turns on "auto-update my level" (default off).
+// Auto-update is ALWAYS ON (owner rule): stage moves apply automatically; a notice is shown.
 
 import type { TrackId } from "@/lib/track";
 
