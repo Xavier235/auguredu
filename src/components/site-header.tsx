@@ -91,13 +91,10 @@ export function SiteHeader() {
   ];
   // Menu-only tools. Account items (Profile, Insights, Settings, Pricing, Help,
   // Admin) live ONLY in the avatar/account bubble — no duplicates here.
+  // Deduped: items already in quickTiles are not repeated here.
   const allLinks = [
     { to: "/study-plan", label: "Study Plan" },
     { to: "/timetable", label: "Timetable" },
-    { to: "/cbt", label: "CBT Simulator" },
-    { to: "/snap", label: "Snap-to-solve" },
-    { to: "/scholarships", label: "Scholarships" },
-    { to: "/notes-market", label: "Notes Market" },
     { to: "/predictor", label: "Predictor" },
     { to: "/cgpa", label: "CGPA" },
     { to: "/projects", label: "Projects" },

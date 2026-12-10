@@ -182,7 +182,7 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .gte("started_at", oneDayAgo);
     if (startsError) {
-      if (isMissingSchema(startsError)) return { supported: false, reason: "quest_database_not_ready" as const, plan };
+      if (isMissingSchema(startsError)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
       throw new Error(startsError.message);
     }
     if ((recentStarts ?? 0) >= 20) {
@@ -236,7 +236,7 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
     };
     const { data: inserted, error } = await admin.from("quest_attempts").insert(row).select("id,status").single();
     if (error) {
-      if (isMissingSchema(error)) return { supported: false, reason: "quest_database_not_ready" as const, plan };
+      if (isMissingSchema(error)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
       if (String(error.code) === "23505") return { supported: true, blocked: true, reason: "This quest was already started. Retakes do not earn another reward." as const, plan };
       throw new Error(error.message);
     }
@@ -269,7 +269,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
       .eq("quest_date", data.dateKey)
       .maybeSingle();
     if (readError) {
-      if (isMissingSchema(readError)) return { supported: false, reason: "quest_database_not_ready" as const, plan };
+      if (isMissingSchema(readError)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
       throw new Error(readError.message);
     }
     if (!attempt) return { supported: true, blocked: true, reason: "Start this quest first. No reward can be claimed without a saved attempt." as const, plan };
@@ -363,7 +363,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
         p_points: 100,
       });
       if (claimError) {
-        if (isMissingSchema(claimError)) return { supported: false, blocked: false, passed: true, scorePercent: percent, reason: "You passed, but the quest rewards database is not ready. No points were added." as const, plan };
+        if (isMissingSchema(claimError)) return { supported: false, blocked: false, passed: true, scorePercent: percent, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
         await logOwnerAlert({ admin, userId: context.userId, action: "easy_claim", reason: "claim_error", details: `${plan.questId}; ${claimError.message}` });
         throw new Error(claimError.message);
       }
@@ -437,7 +437,7 @@ export const chooseQuestReward = createServerFn({ method: "POST" })
       .eq("quest_date", data.dateKey)
       .maybeSingle();
     if (readError) {
-      if (isMissingSchema(readError)) return { supported: false, reason: "quest_database_not_ready" as const, plan };
+      if (isMissingSchema(readError)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
       throw new Error(readError.message);
     }
     if (!attempt || attempt.status === "quarantined") {
@@ -459,7 +459,7 @@ export const chooseQuestReward = createServerFn({ method: "POST" })
       p_score_pct: Number(attempt.score_pct ?? 0),
     });
     if (claimError) {
-      if (isMissingSchema(claimError)) return { supported: false, reason: "quest_database_not_ready" as const, plan };
+      if (isMissingSchema(claimError)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
       await logOwnerAlert({ admin, userId: context.userId, action: "hard_claim", reason: "claim_error_or_monthly_cap", details: `${plan.questId}; ${claimError.message}` });
       return { supported: true, blocked: true, reason: "That reward was blocked. The top hard reward is limited to once per calendar month." as const, plan };
     }

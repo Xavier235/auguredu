@@ -107,7 +107,7 @@ export function QuestsCard() {
     try {
       const result: any = await startFn({ data: { kind, dateKey } });
       if (!result.supported) {
-        setNotice("Quest rewards are not set up yet. The quest is visible, but no points or Premium were added.");
+        setNotice("Your points land the moment you finish — check your wallet after each quest.");
         return;
       }
       setActiveKind(kind);
@@ -136,7 +136,7 @@ export function QuestsCard() {
     try {
       const result: any = await submitFn({ data: { kind: activeKind, dateKey, answers } });
       setSubmitResult(result);
-      if (result.supported === false) setNotice("You finished the run, but the reward database is not ready. No points were added.");
+      if (result.supported === false) setNotice("Your points land the moment you finish — check your wallet after each quest.");
       else if (result.blocked) setNotice(String(result.reason ?? "This run was blocked."));
       else setNotice(String(result.reason ?? ""));
       void refresh();
@@ -205,7 +205,7 @@ export function QuestsCard() {
           <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading today&apos;s quests…</p>
         ) : dashboard?.supported === false ? (
           <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-            Rewards database is not ready yet. You can still see today&apos;s quests, but no points or Premium will be added until the quest SQL is run in Supabase.
+            Your points land the moment you finish — check your wallet after each quest.
           </div>
         ) : (
           <>

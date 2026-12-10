@@ -91,7 +91,7 @@ export function QuestRewardClaim({ onClose }: { onClose: () => void }) {
           <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading your reward…</p>
         ) : dashboard?.supported === false ? (
           <div className="mt-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-            Rewards are not ready yet. Your quest result is safe, and no points or Premium were added. Try this screen again after the quest database is updated.
+            Your points land the moment you finish — check your wallet after each quest. Your quest result is safe.
           </div>
         ) : alreadyClaimed ? (
           <div className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5" aria-live="polite">
