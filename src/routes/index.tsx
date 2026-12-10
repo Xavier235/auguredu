@@ -116,8 +116,12 @@ function buildSlides(): Slide[] {
 function FeaturedCarousel() {
   const slides = buildSlides();
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touchPaused, setTouchPaused] = useState(false);
   const touchX = useRef<number | null>(null);
+  const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paused = hovered || focused || touchPaused;
 
   const go = (dir: 1 | -1) =>
     setIndex((i) => (i + dir + slides.length) % slides.length);
@@ -127,6 +131,10 @@ function FeaturedCarousel() {
     const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), 6000);
     return () => clearInterval(t);
   }, [paused, slides.length]);
+
+  useEffect(() => () => {
+    if (touchTimer.current) clearTimeout(touchTimer.current);
+  }, []);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowLeft") {
@@ -145,20 +153,26 @@ function FeaturedCarousel() {
         aria-roledescription="carousel"
         aria-label="Featured tools carousel"
         onKeyDown={onKeyDown}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onFocus={() => setPaused(true)}
-        onBlur={() => setPaused(false)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+        }}
         onTouchStart={(e) => {
-          setPaused(true);
+          if (touchTimer.current) clearTimeout(touchTimer.current);
+          setTouchPaused(true);
           touchX.current = e.touches[0].clientX;
         }}
         onTouchEnd={(e) => {
-          if (touchX.current === null) return;
-          const dx = e.changedTouches[0].clientX - touchX.current;
-          if (dx <= -40) go(1);
-          else if (dx >= 40) go(-1);
-          touchX.current = null;
+          if (touchX.current !== null) {
+            const dx = e.changedTouches[0].clientX - touchX.current;
+            if (dx <= -40) go(1);
+            else if (dx >= 40) go(-1);
+            touchX.current = null;
+          }
+          if (touchTimer.current) clearTimeout(touchTimer.current);
+          touchTimer.current = setTimeout(() => setTouchPaused(false), 5000);
         }}
         className="min-w-0"
       >
