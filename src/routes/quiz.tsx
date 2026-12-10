@@ -7,6 +7,10 @@ import { QUIZ_SETS, QUIZ_SUBJECTS, departmentsOf } from "@/data/examBank";
 import type { QuizDepartment } from "@/data/examBank";
 import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
 import { saveDraft, loadDraft, saveResult, loadBestMap, clearDraft } from "@/lib/quiz-progress";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
+import { resolveQuizDefault, type QuizDefault } from "@/lib/academic-stage";
 import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
 import type { GuestQuestion } from "@/data/examBank";
 
@@ -34,6 +38,32 @@ function QuizPage() {
   const [best, setBest] = useState(loadBestMap());
   const [boardFilter, setBoardFilter] = useState<"all" | "jamb" | "waec" | "neco">("all");
   const [deptFilter, setDeptFilter] = useState<"all" | QuizDepartment>("all");
+  const { user } = useAuth();
+  const [quizDefault, setQuizDefault] = useState<QuizDefault | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      try {
+        let profLevel: string | null = null;
+        try {
+          const { data: prof } = await supabase.from("profiles").select("level").eq("id", user.id).maybeSingle() as any;
+          profLevel = (prof as any)?.level ?? null;
+        } catch {}
+        let sp: any = null;
+        try {
+          const { data } = await supabase.from("study_profiles").select("track, level, department, courses").eq("user_id", user.id).maybeSingle() as any;
+          sp = data ?? null;
+        } catch {}
+        const lvl = sp?.level ?? profLevel ?? null;
+        setQuizDefault(resolveQuizDefault(
+          { studyType: sp?.track ?? null, level: lvl, department: sp?.department ?? null, courses: sp?.courses ?? null },
+          COURSES as any,
+          DEPARTMENTS as any
+        ));
+      } catch {}
+    })();
+  }, [user?.id]);
   const boardSets = QUIZ_SETS.filter((s) => boardFilter === "all" ? s.board === "jamb" || s.board === "waec" || s.board === "neco" : s.board === boardFilter);
   const deptCounts = (["arts", "commercial", "science"] as const).map((d) => ({ dept: d, count: boardSets.filter((s) => departmentsOf(s).includes(d)).length }));
   const visibleSets = deptFilter === "all" ? boardSets : boardSets.filter((s) => departmentsOf(s).includes(deptFilter));
@@ -114,6 +144,23 @@ function QuizPage() {
 
         {!set && (
           <>
+          <div className="mt-8 overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/15 via-card to-card p-5 text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary">University quizzes</p>
+            <p className="mt-1 text-sm text-foreground">
+              {quizDefault
+                ? quizDefault.hasLevelCourse
+                  ? `Your year and course are set — you will get ${quizDefault.chip}.`
+                  : quizDefault.isFresh
+                    ? "New here? You start with 100-level first-year questions."
+                    : `You will get ${quizDefault.chip}.`
+                : "In university? Your year and course set the questions — new students start at 100-level."}
+            </p>
+            <Link to="/exam" className="mt-3 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">
+              {quizDefault?.chip ?? "100-level · first year"} — start university quiz
+            </Link>
+            <p className="mt-2 text-xs text-muted-foreground">JAMB, WAEC and NECO boards below are unchanged.</p>
+          </div>
+
           <div className="mt-8 flex flex-wrap justify-center gap-2">
             {(["all", "jamb", "waec", "neco"] as const).map((b) => (
               <button key={b} onClick={() => setBoardFilter(b)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${boardFilter === b ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{b === "all" ? "All boards" : b.toUpperCase()}</button>

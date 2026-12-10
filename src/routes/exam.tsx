@@ -11,7 +11,7 @@ import { ExplainButton } from "@/components/explain-button";
 import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
 import { remixAndRemember } from "@/lib/retry-remix";
-import { levelDifficulty, levelLabel } from "@/lib/academic-stage";
+import { levelDifficulty, levelLabel, resolveQuizDefault, type QuizDefault } from "@/lib/academic-stage";
 import { supabase } from "@/integrations/supabase/client";
 
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
@@ -66,6 +66,8 @@ function ExamPage() {
   const [difficulty, setDifficulty] = useState<"easy" | "standard" | "hard">("easy");
   const [profileLevel, setProfileLevel] = useState<string | null>(null);
   const [levelAuto, setLevelAuto] = useState(true);
+  const [quizDefault, setQuizDefault] = useState<QuizDefault | null>(null);
+  const [userTouched, setUserTouched] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -73,14 +75,37 @@ function ExamPage() {
         const { data } = await supabase.auth.getUser();
         const id = data.user?.id;
         if (!id) return;
-        const { data: prof } = await supabase.from("profiles").select("level").eq("id", id).maybeSingle() as any;
-        const lvl = (prof as any)?.level ?? null;
+        // profiles.level is the display level; study_profiles holds year + course.
+        let profLevel: string | null = null;
+        try {
+          const { data: prof } = await supabase.from("profiles").select("level").eq("id", id).maybeSingle() as any;
+          profLevel = (prof as any)?.level ?? null;
+        } catch {}
+        let sp: any = null;
+        try {
+          const { data } = await supabase.from("study_profiles").select("track, level, department, courses").eq("user_id", id).maybeSingle() as any;
+          sp = data ?? null;
+        } catch {}
+        const lvl = sp?.level ?? profLevel ?? null;
         if (lvl) {
           setProfileLevel(String(lvl));
           setDifficulty(levelDifficulty(String(lvl)));
         }
+        // v59 course-aware default: year + course -> that year + that course.
+        const qd = resolveQuizDefault(
+          { studyType: sp?.track ?? null, level: lvl, department: sp?.department ?? null, courses: sp?.courses ?? null },
+          COURSES as any,
+          DEPARTMENTS as any
+        );
+        setQuizDefault(qd);
+        if (!userTouched && qd.isUniversity) {
+          setMode("course");
+          if (qd.departmentId) setCourseDepartment(qd.departmentId);
+          if (qd.courseCode) setCourseCode(qd.courseCode);
+        }
       } catch {}
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const finishNow = () => {
@@ -231,6 +256,17 @@ function ExamPage() {
 
         {!questions && (
           <div className="mt-8 space-y-5 rounded-3xl border border-border bg-card p-6">
+            {quizDefault && (
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{quizDefault.chip}</span>
+                {quizDefault.hasLevelCourse && quizDefault.courseCode && (
+                  <span className="text-xs text-muted-foreground">Your {quizDefault.level}-level {quizDefault.departmentLabel} questions are loaded first — switch the course below if you want a different one.</span>
+                )}
+                {quizDefault.isFresh && !quizDefault.departmentLabel && (
+                  <span className="text-xs text-muted-foreground">New here? You are getting first-year (100-level) questions — set your year and course in your profile to match your level.</span>
+                )}
+              </div>
+            )}
             <div>
               <h2 className="font-display text-lg font-semibold">Set up your test</h2>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -242,7 +278,7 @@ function ExamPage() {
                 ).map(([m, label]) => (
                   <button
                     key={m}
-                    onClick={() => setMode(m)}
+                    onClick={() => { setUserTouched(true); setMode(m); }}
                     className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
                       mode === m ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent/10"
                     }`}
@@ -277,6 +313,7 @@ function ExamPage() {
                     <select
                       value={courseDepartment}
                       onChange={(e) => {
+                        setUserTouched(true);
                         const nextDepartment = e.target.value;
                         setCourseDepartment(nextDepartment);
                         setCourseCode(COURSES.find((course) => course.department === nextDepartment)?.code ?? "");
@@ -294,7 +331,7 @@ function ExamPage() {
                     <span className="text-muted-foreground">Course</span>
                     <select
                       value={selectedCourse?.code ?? ""}
-                      onChange={(e) => setCourseCode(e.target.value)}
+                      onChange={(e) => { setUserTouched(true); setCourseCode(e.target.value); }}
                       className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
                     >
                       {courseOptions.map((course) => (

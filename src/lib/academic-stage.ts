@@ -226,6 +226,81 @@ export function sortQuestionsByLevel<T extends { difficulty?: string }>(qs: T[],
   return [...qs].sort((a, b) => rank(a.difficulty) - rank(b.difficulty));
 }
 
+
+/** Course-aware quiz defaulting (v59).
+ *  - Both year + course set  -> that year + that course bank.
+ *  - Year only                -> that year, generic/university difficulty.
+ *  - Course only / neither    -> 100-level (first-year questions). */
+export type QuizDefault = {
+  level: string; // "100" | "200" | "300" | "400"
+  departmentId: string | null; // catalogue department id, e.g. "csc"
+  departmentLabel: string | null;
+  courseCode: string | null;
+  isUniversity: boolean;
+  hasLevelCourse: boolean;
+  hasLevelOnly: boolean;
+  isFresh: boolean;
+  chip: string;
+};
+
+type CatalogueCourseLike = { code: string; title: string; department: string; level: string };
+type DeptLike = { id: string; name: string };
+
+function clampLevel(level?: string | null): number {
+  const n = parseLevel(level);
+  if (n === null) return 100;
+  return Math.min(600, Math.max(100, n));
+}
+
+export function resolveQuizDefault(
+  input: { studyType?: string | null; track?: string | null; level?: string | null; department?: string | null; courses?: string | null },
+  courses: CatalogueCourseLike[] = [],
+  departments: DeptLike[] = []
+): QuizDefault {
+  const levelNum = parseLevel(input.level);
+  const lvl = clampLevel(input.level);
+  const lvlStr = String(lvl);
+  const track = String(input.studyType ?? input.track ?? "").trim().toLowerCase();
+  const deptRaw = String(input.department ?? "").trim();
+  // department may be a catalogue id ("csc") or a display name ("Computer Science").
+  let departmentId: string | null = null;
+  let departmentLabel: string | null = null;
+  if (deptRaw) {
+    const byId = departments.find((d) => d.id.toLowerCase() === deptRaw.toLowerCase());
+    const byName = departments.find((d) => d.name.toLowerCase() === deptRaw.toLowerCase());
+    const hit = byId ?? byName;
+    if (hit) { departmentId = hit.id; departmentLabel = hit.name; }
+    else { departmentLabel = deptRaw; }
+  }
+  const isUniversity = track === "university" || !!departmentId || !!deptRaw;
+  // Free-text courses (comma-separated, e.g. "CSC 301, MTH 302").
+  let courseCode: string | null = null;
+  const wanted = String(input.courses ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (wanted.length && courses.length) {
+    for (const w of wanted) {
+      const hit = courses.find((c) => norm(c.code) === norm(w)) ?? courses.find((c) => w.toLowerCase().includes(c.code.toLowerCase().slice(0, 3)) && norm(c.code).startsWith(norm(w).slice(0, 3)));
+      if (hit) { courseCode = hit.code; break; }
+    }
+  }
+  // Fall back to the first course in the student's department at their level.
+  if (!courseCode && departmentId && courses.length) {
+    const inDept = courses.filter((c) => c.department === departmentId);
+    const atLevel = inDept.find((c) => c.level === lvlStr) ?? inDept.find((c) => parseLevel(c.level) === lvl);
+    courseCode = (atLevel ?? inDept[0] ?? null)?.code ?? null;
+  }
+  const hasLevel = levelNum !== null;
+  const hasLevelCourse = hasLevel && !!departmentId;
+  const hasLevelOnly = hasLevel && !departmentId;
+  const isFresh = !hasLevel;
+  let chip: string;
+  if (hasLevelCourse) chip = `${lvlStr}-level · ${departmentLabel} · auto from your profile`;
+  else if (hasLevelOnly) chip = `${lvlStr}-level · auto from your profile`;
+  else if (departmentLabel) chip = `100-level · first year · ${departmentLabel}`;
+  else chip = "100-level · first year";
+  return { level: lvlStr, departmentId, departmentLabel, courseCode, isUniversity, hasLevelCourse, hasLevelOnly, isFresh, chip };
+}
+
 /** Difficulty hint from recent scores — the "auto learn" for quests. */
 export function difficultyHint(scores: number[] = []): "easy" | "standard" | "hard" {
   if (!scores.length) return "standard";
