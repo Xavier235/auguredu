@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check, Lock } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { reviewSubmittedNote } from "@/lib/notes-review.functions";
@@ -203,7 +203,7 @@ export function isDemoListing(l: Listing): boolean {
 
 export function DemoNoteBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-500">
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-500">
       <AlertTriangle className="h-3 w-3" /> Demo — download at your risk
     </span>
   );
@@ -212,7 +212,7 @@ export function DemoNoteBadge() {
 export function DemoNoteBanner() {
   return (
     <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5">
-      <p className="flex items-start gap-2 text-xs font-semibold text-amber-600 dark:text-amber-300">
+      <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-amber-600 dark:text-amber-300">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <span>DEMO note — this is a sample listing from Augur.edu, not a real student&apos;s handout. Downloading is at your risk.</span>
       </p>
@@ -234,9 +234,9 @@ export function VerifiedSellerTick({ how }: { how?: string | null }) {
         title={`Verified seller — ${why}`}
         aria-label="Verified seller"
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        className="verified-seller-tick inline-flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-white shadow-[0_0_10px_2px_rgba(56,189,248,0.85)] animate-pulse"
+        className="verified-seller-tick inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white shadow-[0_0_6px_1px_rgba(56,189,248,0.7)]"
       >
-        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M2.5 12.5l4 4L14 9" />
           <path d="M11 16.5l1.5 1.5L20 10.5" />
         </svg>
@@ -288,25 +288,25 @@ function NoteCover({ listing, onOpen, compact = false }: { listing: Listing; onO
   const url = (listing.coverUrl || "").trim();
   if (url && isImageUrl(url)) {
     return (
-      <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className="mb-3 block h-40 w-full overflow-hidden rounded-2xl border border-border bg-card">
+      <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className="mb-3 block h-28 w-full overflow-hidden rounded-xl border border-border bg-card">
         <img src={url} alt="" className="h-full w-full object-cover opacity-90" loading="lazy" draggable={false} />
       </button>
     );
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className={`relative ${compact ? "h-32" : "h-40"} mb-3 block w-full overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-violet-500/25 via-card to-primary/10 text-left`}>
+    <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className={`relative ${compact ? "h-24" : "h-28"} mb-3 block w-full overflow-hidden rounded-xl border border-border bg-gradient-to-br from-violet-500/25 via-card to-primary/10 text-left`}>
       <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-violet-500/20 blur-xl" />
       <span aria-hidden className="pointer-events-none absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-primary/15 blur-xl" />
-      <span className="relative flex h-full flex-col justify-between p-4">
+      <span className="relative flex h-full flex-col justify-between p-3">
         <span className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Auguredu Notes</span>
           {url ? <span className="rounded-full bg-card px-2 py-0.5 text-[10px] font-semibold">PDF handout</span> : null}
           {listing.verified ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Verified</span> : null}
         </span>
         <span className="block">
-          <span className="block font-display text-2xl font-bold leading-none tracking-tight">{listing.courseCode}</span>
-          <span className="mt-1 line-clamp-2 block text-sm font-semibold leading-snug">{listing.title}</span>
-          <span className="mt-1 block text-xs text-muted-foreground">{listing.subject} · {listing.sellerName}</span>
+          <span className="block text-lg font-bold leading-none tracking-tight">{listing.courseCode}</span>
+          <span className="mt-1 line-clamp-2 block text-[13px] font-semibold leading-snug">{listing.title}</span>
+          <span className="mt-1 block truncate text-[11px] leading-tight text-muted-foreground">{listing.subject} · {listing.sellerName}</span>
         </span>
       </span>
     </button>
@@ -1327,13 +1327,13 @@ function NotesMarketPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-16 pb-20">
-        <div className="text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground">
+      <main className="mx-auto max-w-3xl px-4 sm:px-6 pt-14 pb-20">
+        <div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">
             <BookOpen className="h-3 w-3 text-primary" /> Notes marketplace — handouts for sale, lecturers verify
           </div>
-          <h1 className="font-display text-4xl font-semibold md:text-5xl">Notes Market</h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">University, JAMB, WAEC &amp; NECO notes from students. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or points (1 pt = ₦1). Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo. One purchase covers 5 people in your group.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Notes Market</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-snug text-muted-foreground">University, JAMB, WAEC &amp; NECO notes from students. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or points (1 pt = ₦1). Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo · One purchase covers 5 people in your group.</p>
           {sharedChecked && (
             <div className="mt-4">
               {usingSupabase ? (
@@ -1366,21 +1366,21 @@ function NotesMarketPage() {
         </div>
 
         {user && notesNotifs.length > 0 && (
-          <section data-testid="notes-notifications" className="mt-8 rounded-3xl border border-amber-500/30 bg-amber-500/5 p-5">
+          <section data-testid="notes-notifications" className="mt-4 rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Bell className="h-5 w-5 text-amber-400" /> Payments &amp; note activity {notesNotifs.some((n) => !n.read_at) ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">{notesNotifs.filter((n) => !n.read_at).length} new</span> : null}</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4 text-amber-400" /> Payments &amp; note activity {notesNotifs.some((n) => !n.read_at) ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">{notesNotifs.filter((n) => !n.read_at).length} new</span> : null}</h2>
               {notesNotifs.some((n) => !n.read_at) && (
                 <button onClick={async () => { setNotesNotifs((prev) => prev.map((n) => n.read_at ? n : { ...n, read_at: new Date().toISOString() })); await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Check className="h-3 w-3" /> Mark all read</button>
               )}
             </div>
             <div className="mt-3 space-y-2">
               {notesNotifs.slice(0, 6).map((n) => (
-                <div key={n.id} data-testid="notes-notification" className={`rounded-2xl border px-4 py-3 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}`}>
+                <div key={n.id} data-testid="notes-notification" className={`rounded-xl border px-3 py-2 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}`}>
                   <div className="flex items-start justify-between gap-2">
                     <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium capitalize text-amber-300">{n.kind === "security" ? "Security alert" : n.kind === "note_sale" ? "Note sale" : n.kind === "note_purchase" ? "Note purchase" : "Payment"}</span>
                     <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
                   </div>
-                  <div className="mt-1.5 text-sm font-medium leading-snug">{n.title}</div>
+                  <div className="mt-1 text-[13px] font-medium leading-snug">{n.title}</div>
                   {n.body && <div className="mt-1 text-xs text-muted-foreground">{n.body}</div>}
                 </div>
               ))}
@@ -1388,12 +1388,12 @@ function NotesMarketPage() {
           </section>
         )}
 
-        <div className="mt-8 rounded-3xl border border-border bg-card p-5">
-          <h2 className="font-display text-lg font-semibold">{"Can't find the note you're looking for?"}</h2>
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <h2 className="text-sm font-semibold">{"Can't find the note you're looking for?"}</h2>
           <p className="mt-1 text-xs text-muted-foreground">Request it once — every Campus user gets asked. If someone has it, they can add it to the market, and the requester is notified when Oga AI approves it.</p>
           {user ? (
             <>
-              <button onClick={() => setShowRequestForm((v) => !v)} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Search className="h-4 w-4" /> Request a note</button>
+              <button onClick={() => setShowRequestForm((v) => !v)} className="mt-2 inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3 py-0 text-xs font-semibold text-primary-foreground"><Search className="h-3.5 w-3.5" /> Request a note</button>
               {showRequestForm && (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div><label className={labelCls}>Note title *</label><input value={reqForm.title} onChange={(e) => setReqForm({ ...reqForm, title: e.target.value })} className={inputCls} placeholder="e.g. BIO 201 — Cell biology notes" /></div>
@@ -1412,8 +1412,8 @@ function NotesMarketPage() {
         </div>
 
         {user && noteRequests.filter((r) => r.requester_id !== user.id).length > 0 && (
-          <section className="mt-4 rounded-3xl border border-violet-500/30 bg-card p-5">
-            <h2 className="font-display text-lg font-semibold">Campus is looking for these notes</h2>
+          <section className="mt-3 rounded-2xl border border-border bg-card p-4">
+            <h2 className="text-sm font-semibold">Campus is looking for these notes</h2>
             <div className="mt-3 space-y-3">
               {noteRequests.filter((r) => r.requester_id !== user.id).slice(0, 12).map((r) => (
                 <div key={r.id} className="rounded-2xl border border-border bg-background/60 px-4 py-3">
@@ -1431,26 +1431,26 @@ function NotesMarketPage() {
           </section>
         )}
 
-        <div className="mt-8 flex flex-wrap gap-2">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, course code or subject..." className="min-h-[44px] w-full rounded-full border border-border bg-card pl-10 pr-3 py-2.5 text-sm" />
+        <div className="mt-5 flex gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, course code or subject..." className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm" />
           </div>
-          <button onClick={openSell} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Upload className="h-4 w-4" /> Sell a note</button>
+          <button onClick={openSell} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground"><Upload className="h-3.5 w-3.5" /> Sell a note</button>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter by exam board">
           {(["all", "university", "jamb", "waec", "neco"] as const).map((b) => (
-            <button key={b} role="tab" aria-selected={boardFilter === b} onClick={() => setBoardFilter(b as any)} className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-semibold ${boardFilter === b ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}>
+            <button key={b} role="tab" aria-selected={boardFilter === b} onClick={() => setBoardFilter(b as any)} className={`h-8 rounded-full px-3 py-0 text-[11px] font-semibold ${boardFilter === b ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}>
               {b === "all" ? `All (${boardCounts.all})` : `${EXAM_BOARD_LABEL[b]} (${boardCounts[b] ?? 0})`}
             </button>
           ))}
         </div>
 
         {showUpload && (
-          <div className="mt-4 rounded-3xl border border-border bg-card p-5">
+          <div className="mt-3 rounded-2xl border border-border bg-card p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-semibold">Upload a handout</h2>
+              <h2 className="text-sm font-semibold">Upload a handout</h2>
               <button onClick={() => setShowUpload(false)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold"><X className="h-3.5 w-3.5" /> Close</button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1478,22 +1478,34 @@ function NotesMarketPage() {
 
 
         {user && (
-          <section className="mt-6 rounded-3xl border border-border bg-card p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <section className="mt-3 rounded-2xl border border-border bg-card p-4">
+            <div>
               <div>
-                <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="h-5 w-5 text-primary" /> My seller wallet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo · 1 pt = ₦1 (e.g. ₦2,000 note = 2,000 pts, ₦800 note = 800 pts). One purchase covers 5 people in your group.</p>
+                <h2 className="flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-primary" /> My seller wallet</h2>
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">Earnings from note sales. Points purchases credit the cash face value in Naira.</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available (spendable) {formatNairaShort(wallet.balance)}</span>
-                {lockedGross > 0 && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-400"><Lock className="h-4 w-4" /> Locked — Processing {formatNairaShort(lockedGross)} <span className="font-normal opacity-80">(payout {formatNairaShort(lockedPayout)} + fee {formatNairaShort(lockedFee)})</span></span>
-                )}
-                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold"><Coins className="h-4 w-4 text-primary" /> Points {fmtPts(wallet.points)}{isPremium ? " · Premium" : ""} <span className="font-normal opacity-70">(for buying notes)</span></span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold">Pending {formatNairaShort(wallet.pending)}</span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Available (spendable)</p>
+                  <p className="mt-0.5 text-base font-bold leading-tight">{formatNairaShort(wallet.balance)}</p>
+                </div>
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-500">Locked — Processing</p>
+                  <p className="mt-0.5 text-base font-bold leading-tight text-amber-400">{formatNairaShort(lockedGross)}</p>
+                  {lockedGross > 0 && <p className="text-[10px] leading-tight text-muted-foreground">payout {formatNairaShort(lockedPayout)} + fee {formatNairaShort(lockedFee)}</p>}
+                </div>
+                <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Points</p>
+                  <p className="mt-0.5 text-base font-bold leading-tight">{fmtPts(wallet.points)}{isPremium ? " · Premium" : ""}</p>
+                  <p className="text-[10px] leading-tight text-muted-foreground">for buying notes</p>
+                </div>
+                <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Pending</p>
+                  <p className="mt-0.5 text-base font-bold leading-tight">{formatNairaShort(wallet.pending)}</p>
+                </div>
               </div>
               {lockedGross > 0 && (
-                <p className="mt-2 text-xs font-semibold text-amber-400">Payout locked at request — {formatNairaShort(lockedGross)} is already deducted from Available and cannot be re-spent or re-withdrawn. Available now shows only the remainder.</p>
+                <p className="mt-2 text-[11px] font-semibold leading-snug text-amber-400">Payout locked at request — already deducted from Available and cannot be re-spent or re-withdrawn.</p>
               )}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1505,20 +1517,20 @@ function NotesMarketPage() {
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-500">Locked — buy a note to unlock withdrawals</span>
               )}
               {withdrawalLocked && wallet.balance >= MIN_WITHDRAWAL_PAYOUT_NAIRA && (
-                <span className="text-xs font-semibold text-muted-foreground">You have {formatNairaShort(wallet.balance)} available but withdrawals unlock after your first purchase (buy a note or a points pack).</span>
+                <span className="text-[11px] font-semibold leading-snug text-muted-foreground">You have {formatNairaShort(wallet.balance)} available but withdrawals unlock after your first purchase (buy a note or a points pack).</span>
               )}
               {!withdrawalLocked && (withdrawalSpeed === "processing") && (
-                <span className="text-xs text-muted-foreground">Your money stays in your wallet until settlement clears to our Kuda account; bank timing varies and is never paid from pocket.</span>
+                <span className="text-[11px] leading-snug text-muted-foreground">Your money stays in your wallet until settlement clears to our Kuda account; bank timing varies and is never paid from pocket.</span>
               )}
               {isLecturerActive && (
-                <span className="text-xs text-muted-foreground">Premium (Professor/Lecturer): eligible immediately. Instant only when settled Paystack cash has landed — if the float is short, payout queues to Processing, never paid from pocket.</span>
+                <span className="text-[11px] leading-snug text-muted-foreground">Premium (Professor/Lecturer): eligible immediately. Instant only when settled Paystack cash has landed — if the float is short, payout queues to Processing, never paid from pocket.</span>
               )}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => setShowWithdraw((v) => !v)} disabled={withdrawalLocked || wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
-              <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
-              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦1,000 payout (fee added on top, deducted from Available). 15% fee (min ₦50, no cap). Status: Requested · Processing · Paid · Failed.</span>
-              <span className="w-full text-xs text-muted-foreground self-center">Payout locked at request — e.g. ₦2,000 Available, request ₦1,000 payout → ₦1,150 deducted immediately (₦1,000 + ₦150 fee), Available shows ₦850, ₦1,000 stays Locked — Processing. Buys while Processing don't change it; points buys never touch the held Naira.</span>
+              <button onClick={() => setShowWithdraw((v) => !v)} disabled={withdrawalLocked || wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Banknote className="h-3.5 w-3.5" /> Withdraw</button>
+              <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-violet-500/50 px-3 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy points</button>
+              <span className="text-[11px] leading-snug text-muted-foreground">Withdraw to your bank — min ₦1,000 payout (fee on top). 15% fee (min ₦50, no cap).</span>
+              <span className="w-full text-[11px] leading-snug text-muted-foreground">e.g. ₦2,000 → request ₦1,000: ₦1,150 deducted (₦1,000 + ₦150 fee), Available shows ₦850, ₦1,000 stays Locked — Processing. Buys don't change it.</span>
             {withdrawalLocked && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Browse notes to buy</button>
@@ -1578,14 +1590,14 @@ function NotesMarketPage() {
         )}
 
         {results.length === 0 ? (
-          <div className="mt-6 rounded-3xl border border-border bg-card p-8 text-center">
+          <div className="mt-4 rounded-2xl border border-border bg-card p-6 text-center">
             <Search className="h-8 w-8 mx-auto text-muted-foreground" />
             <h2 className="mt-3 font-display text-xl font-semibold">Nothing matched your search</h2>
             <p className="mt-1 text-sm text-muted-foreground">Try another term, or clear the search to browse everything.</p>
             <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold">Clear search</button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {results.map((l) => {
               const gShare = groupShares[l.id];
               const sharedUnlocked = !!user && !!gShare && gShare.sharedWith.includes(user.id);
@@ -1593,11 +1605,11 @@ function NotesMarketPage() {
               const gFull = !!gShare && gShare.sharedWith.length >= GROUP_SHARE_MAX;
               const isBuyer = !!user && !!gShare && gShare.buyerId === user.id;
               return (
-                <article key={l.id} className={`rounded-3xl border bg-card p-5 ${isDemoListing(l) ? "border-amber-500/40" : "border-border"}`}>
+                <article key={l.id} className={`rounded-2xl border bg-card p-4 ${isDemoListing(l) ? "border-amber-500/40" : "border-border"}`}>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-semibold text-violet-400">{l.courseCode}</span>
-                    <span className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">{EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}</span>
-                    <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{l.priceNaira > 0 ? `${formatNairaShort(l.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(l.priceNaira))}` : "Free"}</span>
+                    <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-400">{l.courseCode}</span>
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}</span>
+                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-400">{l.priceNaira > 0 ? `${formatNairaShort(l.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(l.priceNaira))}` : "Free"}</span>
                     {isDemoListing(l) && <DemoNoteBadge />}
                     {l.verified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Lecturer verified</span>}
                   </div>
@@ -1605,12 +1617,12 @@ function NotesMarketPage() {
                     {isDemoListing(l) && (<div className="mt-3"><DemoNoteBanner /></div>)}
                     <NoteCover listing={l} onOpen={() => setSelected(l)} />
                   </div>
-                  <h2 className="mt-3 font-display text-lg font-semibold">{l.title}</h2>
-                  <p className="text-xs text-muted-foreground">by {l.sellerName}{" "}{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />} · {l.subject}</p>
+                  <h2 className="mt-2 text-base font-semibold leading-snug">{l.title}</h2>
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight text-muted-foreground"><span className="truncate">by {l.sellerName}</span>{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />}<span className="shrink-0">· {l.subject}</span></p>
                   {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "pending_review" && (<p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{reviewing === l.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Oga AI reviewing — up to ~30 min. Not on the market board yet.</p>)}
                   {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "rejected" && (<p className="mt-1 text-[11px] font-semibold text-rose-400">Needs changes: {l.reviewNote || "Oga AI could not approve this note."} Fix it and resubmit.</p>)}
                   {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "approved" && (<p className="mt-1 text-[11px] text-muted-foreground">Your note — published notes cannot be deleted. Only an admin can remove a note.</p>)}
-                  <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
+                  <p className="mt-1 text-[13px] leading-snug text-muted-foreground line-clamp-2">{l.description}</p>
                   {l.priceNaira > 0 && isOwned && (
                     <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
                       {gFull && !isBuyer ? (
@@ -1631,7 +1643,7 @@ function NotesMarketPage() {
                     </div>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button onClick={() => setSelected(l)} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">View note</button>
+                    <button onClick={() => setSelected(l)} className="inline-flex h-9 items-center rounded-xl border border-border px-3 text-xs font-semibold">View note</button>
                     {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "rejected" && (
                       <button onClick={() => { setForm({ title: l.title, courseCode: l.courseCode, subject: l.subject, examBoard: (l.examBoard ?? "university") as ExamBoard, department: "all", description: l.description, content: l.content, price: String(l.priceNaira) }); setShowUpload(true); }} className="inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold">Fix &amp; resubmit</button>
                     )}
@@ -1641,12 +1653,12 @@ function NotesMarketPage() {
                     {(l.reviewStatus ?? "approved") !== "approved" ? (
                       <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-muted-foreground">{(l.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI" : "Not live — needs changes"}</span>
                     ) : isOwned ? (
-                      <button onClick={() => void downloadText(l)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold"><Download className="h-3.5 w-3.5" /> Download</button>
+                      <button onClick={() => void downloadText(l)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
                       <>
-                        <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
+                        <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
                         {user ? (
-                          <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < pointsForNaira(l.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(pointsForNaira(l.priceNaira))}</button>
+                          <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < pointsForNaira(l.priceNaira)} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-violet-500/50 px-3 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(pointsForNaira(l.priceNaira))}</button>
                         ) : (
                           <Link to="/auth" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Sign in to buy with points</Link>
                         )}
