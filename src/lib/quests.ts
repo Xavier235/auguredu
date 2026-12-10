@@ -24,7 +24,26 @@ export type QuestPlan = {
   reward: "points" | "choice";
   pointsReward: number;
   premiumReward: boolean;
+  difficultyLabel: string;
+  stageLabel: string;
+  adaptationNote: string;
   message: string;
+};
+
+/**
+ * Per-student context for adaptive quests (v57).
+ * Built server-side from the profile stage + recent quest performance:
+ *  - University 100 -> foundation questions, fewer questions.
+ *  - University 200+ -> harder, course-specific questions, more questions.
+ *  - JAMB / WAEC / NECO -> exam-hard past-question style.
+ *  - Weak subjects are prioritised; strong students get very-hard sets.
+ */
+export type QuestAdaptContext = {
+  track?: string | null;
+  level?: string | null;
+  difficultyHint?: "easy" | "standard" | "hard";
+  avgScore?: number | null;
+  weakSubjects?: string[];
 };
 
 export const EASY_THRESHOLD_PERCENT = 70;
@@ -87,21 +106,76 @@ function setPool(kind: QuestKind): GuestSet[] {
   return valid.toSorted((a, b) => a.id.localeCompare(b.id));
 }
 
-function chooseSet(kind: QuestKind, dateKey: string): GuestSet {
-  const pool = setPool(kind);
+function stageLabelFor(adapt?: QuestAdaptContext): string {
+  const track = String(adapt?.track || "university").toLowerCase();
+  const level = String(adapt?.level || "").trim();
+  if (track === "jamb") return "JAMB / UTME";
+  if (track === "waec") return "WAEC";
+  if (track === "neco") return "NECO";
+  return level ? `University \u00b7 ${level} level` : "University";
+}
+
+function levelNumber(adapt?: QuestAdaptContext): number | null {
+  const n = parseInt(String(adapt?.level ?? "").replace(/[^0-9]/g, ""), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function isFoundation(adapt?: QuestAdaptContext): boolean {
+  const level = levelNumber(adapt);
+  if (level != null) return level <= 100;
+  return adapt?.difficultyHint === "easy";
+}
+
+function isStrong(adapt?: QuestAdaptContext): boolean {
+  return adapt?.avgScore != null && adapt.avgScore >= 80;
+}
+
+/** Difficulty and question count adapt to stage and recent performance. */
+function questionCountFor(kind: QuestKind, adapt?: QuestAdaptContext): number {
+  const avg = adapt?.avgScore ?? null;
+  if (kind === "easy") {
+    if (avg != null && avg < 50) return 5;
+    if (avg != null && avg >= 80) return 10;
+    return 8;
+  }
+  if (avg != null && avg >= 80) return 12;
+  if (avg != null && avg < 50) return 8;
+  if (isFoundation(adapt)) return 8;
+  return 10;
+}
+
+function difficultyLabelFor(kind: QuestKind, adapt?: QuestAdaptContext): string {
+  if (isStrong(adapt)) return "Very hard";
+  if (isFoundation(adapt)) return "Foundation";
+  if (adapt?.difficultyHint === "hard") return "Challenging";
+  return "Standard";
+}
+
+function chooseSet(kind: QuestKind, dateKey: string, adapt?: QuestAdaptContext): GuestSet {
+  let pool = setPool(kind);
+  const weak = (adapt?.weakSubjects ?? []).map((s) => s.toLowerCase().trim()).filter(Boolean);
+  if (weak.length) {
+    const matches = pool.filter((s) =>
+      weak.some((w) => s.subject.toLowerCase().includes(w) || w.includes(s.subject.toLowerCase()))
+    );
+    if (matches.length) pool = matches;
+  }
   const seed = fnv1a(`${kind}:${dateKey}`);
   return pool[seed % pool.length];
 }
 
-function pickQuestions(set: GuestSet, kind: QuestKind, dateKey: string): GuestQuestion[] {
+function pickQuestions(set: GuestSet, kind: QuestKind, dateKey: string, count: number, adapt?: QuestAdaptContext): GuestQuestion[] {
   const seed = fnv1a(`${questIdFor(kind, dateKey)}:${set.id}`);
+  const standardEasy = [...set.questions.filter((q) => q.difficulty === "easy"), ...set.questions.filter((q) => q.difficulty === "standard")];
   const preferred =
     kind === "hard"
       ? [...set.questions.filter((q) => q.difficulty === "hard"), ...set.questions.filter((q) => q.difficulty === "standard")]
-      : [...set.questions.filter((q) => q.difficulty === "easy"), ...set.questions.filter((q) => q.difficulty === "standard")];
+      : isStrong(adapt)
+        ? [...set.questions.filter((q) => q.difficulty === "standard"), ...set.questions.filter((q) => q.difficulty === "hard")]
+        : standardEasy;
   const fallback = set.questions.filter((q) => !preferred.includes(q));
-  const selected = seeded([...preferred, ...fallback], seed, "questions").slice(0, QUESTION_COUNT[kind]);
-  return selected.length >= QUESTION_COUNT[kind] ? selected : seeded(set.questions, seed, "all").slice(0, QUESTION_COUNT[kind]);
+  const selected = seeded([...preferred, ...fallback], seed, "questions").slice(0, count);
+  return selected.length >= count ? selected : seeded(set.questions, seed, "all").slice(0, count);
 }
 
 /**
@@ -112,16 +186,19 @@ function pickQuestions(set: GuestSet, kind: QuestKind, dateKey: string): GuestQu
 export function buildAttempt({
   kind,
   dateKey,
+  adapt,
 }: {
   kind: QuestKind;
   dateKey: string;
+  adapt?: QuestAdaptContext;
 }): {
   plan: QuestPlan;
   questions: QuestQuestionView[];
   correctIndexes: number[];
 } {
-  const set = chooseSet(kind, dateKey);
-  const selected = pickQuestions(set, kind, dateKey);
+  const set = chooseSet(kind, dateKey, adapt);
+  const count = questionCountFor(kind, adapt);
+  const selected = pickQuestions(set, kind, dateKey, count, adapt);
   const seed = fnv1a(`${questIdFor(kind, dateKey)}:${set.id}:options`);
   const questions: QuestQuestionView[] = [];
   const correctIndexes: number[] = [];
@@ -152,6 +229,9 @@ export function buildAttempt({
     reward: kind === "hard" ? "choice" : "points",
     pointsReward: kind === "hard" ? HARD_QUEST_POINTS : EASY_QUEST_POINTS,
     premiumReward: kind === "hard",
+    difficultyLabel: difficultyLabelFor(kind, adapt),
+    stageLabel: stageLabelFor(adapt),
+    adaptationNote: `Built for ${stageLabelFor(adapt)} \u2014 ${difficultyLabelFor(kind, adapt).toLowerCase()} questions \u00b7 ${count} questions${adapt?.weakSubjects?.length ? " \u00b7 focusing on your weaker topics" : ""}.`,
     message:
       kind === "hard"
         ? "Very hard daily quest. Score 90% or more to unlock your choice: 5,000 note points or Premium for one month. Note points are for notes only and cannot be withdrawn as cash."

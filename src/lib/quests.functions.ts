@@ -14,6 +14,8 @@ import {
   type QuestPlan,
   type QuestQuestionView,
 } from "@/lib/quests";
+import { QUIZ_SETS } from "@/data/examBank";
+import { difficultyHint } from "@/lib/academic-stage";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const dashboardSchema = z.object({ dateKey: z.string().regex(DATE_RE) });
@@ -36,7 +38,85 @@ function adminClient() {
 
 function isMissingSchema(error: any): boolean {
   const message = String(error?.message ?? "").toLowerCase();
-  return /does not exist|schema|quest_attempts|quest_completions|quest_progress|claim_easy|claim_hard|rpc/i.test(message);
+  return /does not exist|schema|quest_attempts|quest_completions|quest_progress|claim_easy|claim_hard|claim_leaderboard|quest_leaderboard|rpc/i.test(message);
+}
+
+/**
+ * Per-student adaptation context (v57): the profile stage
+ * (study_type/track + level) plus recent quest performance.
+ * University 100 gets foundation questions; University 200+ gets harder,
+ * course-specific questions; JAMB/WAEC/NECO gets exam-hard sets.
+ * Weak subjects are prioritised; strong students get very-hard sets.
+ * Everything is data-driven — no self-modifying code.
+ */
+export async function getAdaptContext(admin: any, userId: string) {
+  let track = "university";
+  let level: string | null = null;
+  try {
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("study_type,track,level")
+      .eq("id", userId)
+      .maybeSingle();
+    track = String((profile as any)?.study_type || (profile as any)?.track || "university");
+    level = ((profile as any)?.level ?? null) as string | null;
+  } catch {
+    // Profile read failed — fall back to university defaults.
+  }
+  let scores: number[] = [];
+  let weakSubjects: string[] = [];
+  try {
+    const { data: recent } = await admin
+      .from("quest_attempts")
+      .select("score_pct,set_id")
+      .eq("user_id", userId)
+      .not("score_pct", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(10);
+    const rows = (recent ?? []) as any[];
+    scores = rows.map((r) => Number(r.score_pct)).filter((n) => Number.isFinite(n));
+    const subjectById = new Map(QUIZ_SETS.map((s) => [s.id, s.subject]));
+    const weak = new Set<string>();
+    for (const r of rows) {
+      if (Number(r.score_pct) < 60 && r.set_id && subjectById.has(String(r.set_id))) {
+        weak.add(String(subjectById.get(String(r.set_id))));
+        if (weak.size >= 3) break;
+      }
+    }
+    weakSubjects = [...weak];
+  } catch {
+    // No history yet — first quests are standard difficulty.
+  }
+  const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  return { track, level, difficultyHint: difficultyHint(scores), avgScore, weakSubjects };
+}
+
+/** Rank quest completions in a month window: most quests, then most points. */
+async function rankMonth(admin: any, startISO: string, endISO: string) {
+  const { data: completions } = await admin
+    .from("quest_completions")
+    .select("user_id,points_awarded,created_at")
+    .gte("created_at", startISO)
+    .lt("created_at", endISO)
+    .limit(2000);
+  const aggregate = new Map<string, { completedQuests: number; points: number }>();
+  for (const row of (completions ?? []) as any[]) {
+    const id = String(row.user_id);
+    const current = aggregate.get(id) ?? { completedQuests: 0, points: 0 };
+    current.completedQuests += 1;
+    current.points += Math.max(0, Number(row.points_awarded) || 0);
+    aggregate.set(id, current);
+  }
+  const ranked = [...aggregate.entries()]
+    .sort((a, b) => b[1].completedQuests - a[1].completedQuests || b[1].points - a[1].points)
+    .map(([id, stats], i) => ({ rank: i + 1, userId: id, completedQuests: stats.completedQuests, points: stats.points }));
+  const ids = ranked.slice(0, 10).map((r) => r.userId);
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: profiles } = await admin.from("profiles").select("id,display_name,username").in("id", ids);
+    for (const p of (profiles ?? []) as any[]) names.set(String(p.id), String(p.display_name || p.username || "Student"));
+  }
+  return ranked.map((r) => ({ ...r, name: names.get(r.userId) ?? "Student" }));
 }
 
 async function logOwnerAlert({
@@ -152,10 +232,19 @@ export const getMyQuestDashboard = createServerFn({ method: "GET" })
 
     const attemptsByKind = Object.fromEntries((attempts ?? []).map((row: any) => [row.quest_kind, row]));
 
+    const adapt = await getAdaptContext(admin, context.userId);
+    const dashboardPlans = {
+      easy: buildAttempt({ kind: "easy", dateKey, adapt }).plan,
+      hard: buildAttempt({ kind: "hard", dateKey, adapt }).plan,
+    };
+
     return {
       supported: true,
       dateKey,
       attempts: attemptsByKind,
+      stageLabel: dashboardPlans.easy.stageLabel,
+      adaptationNote: `Quests adapt to you: ${dashboardPlans.easy.adaptationNote} ${dashboardPlans.hard.adaptationNote}`,
+      plans: dashboardPlans,
       streak: {
         currentDays: Number(progress?.current_streak ?? 0),
         bestDays: Number(progress?.best_streak ?? 0),
@@ -173,7 +262,8 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
     const today = dateKeyForLagos(new Date());
     if (data.dateKey !== today) throw new Error("That quest is no longer today's quest.");
     const kind = data.kind as QuestKind;
-    const { plan, questions, correctIndexes } = buildAttempt({ kind, dateKey: data.dateKey });
+    const adapt = await getAdaptContext(admin, context.userId);
+    const { plan, questions, correctIndexes } = buildAttempt({ kind, dateKey: data.dateKey, adapt });
 
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { count: recentStarts, error: startsError } = await admin
@@ -405,8 +495,8 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
       user_id: context.userId,
       kind: "quest_reward",
       title: "You won the very hard quest reward",
-      body: `You scored ${percent}%. Tap to claim your reward: 5,000 note points or Premium for one month. One choice only.`,
-      href: "/?claim=hard",
+      body: `You scored ${percent}%. Tap to claim your reward: 5,000 note points or Premium for one month. One choice only. Points for notes \u2014 use them in the Notes Marketplace.`,
+      href: "/quests",
     });
     if (rewardNotificationError) {
       await logOwnerAlert({
@@ -486,5 +576,94 @@ export const chooseQuestReward = createServerFn({ method: "POST" })
       bonusAwarded: Boolean(claimRow?.bonus_awarded),
       reason: data.choice === "points" ? "5,000 note points added to your wallet. They cannot be withdrawn as cash." : "Premium for one month is active on your account." as const,
       plan,
+    };
+  });
+
+/**
+ * Weekly top-5 leaderboard monthly bonus (v57).
+ * Rule: the top 5 earners keep 5,000 NOTE points per month ONLY if they
+ * stay in the top 5 at the month-end snapshot. Points go to points_balance
+ * (Notes Marketplace only, never withdrawable cash). One payout per user
+ * per calendar month, enforced by the claim_leaderboard_bonus RPC
+ * (unique user+month, service-role only, idempotent).
+ */
+
+export const getLeaderboardBonusStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = adminClient();
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+    const ranked = await rankMonth(admin, monthStart.toISOString(), nextMonth.toISOString());
+    const top5 = ranked.slice(0, 5).map((r) => ({ ...r, isYou: r.userId === context.userId }));
+    const mine = ranked.find((r) => r.userId === context.userId) ?? null;
+    const fifth = ranked[4] ?? null;
+    const neededPoints = !mine || !fifth ? 0 : Math.max(0, fifth.points - mine.points);
+    const { data: lastPayout } = await admin
+      .from("quest_leaderboard_payouts")
+      .select("month_key,points_awarded")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return {
+      monthKey,
+      top5,
+      myRank: mine?.rank ?? null,
+      myPoints: mine?.points ?? 0,
+      myQuests: mine?.completedQuests ?? 0,
+      neededPoints,
+      inTop5: Boolean(mine && mine.rank <= 5),
+      lastPayout: lastPayout
+        ? { monthKey: String((lastPayout as any).month_key), points: Number((lastPayout as any).points_awarded) }
+        : null,
+      bonusPoints: 5000,
+    };
+  });
+
+export const claimLeaderboardBonus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = adminClient();
+    const now = new Date();
+    const prevMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    const curMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const prevMonthKey = `${prevMonth.getUTCFullYear()}-${String(prevMonth.getUTCMonth() + 1).padStart(2, "0")}`;
+    const ranked = await rankMonth(admin, prevMonth.toISOString(), curMonth.toISOString());
+    const mine = ranked.find((r) => r.userId === context.userId) ?? null;
+    if (!mine || mine.rank > 5) {
+      return { paid: false, reason: "You were not in the top 5 last month, so there is no bonus to claim yet." as const };
+    }
+    const { data: claim, error } = await admin.rpc("claim_leaderboard_bonus", {
+      p_user_id: context.userId,
+      p_month_key: prevMonthKey,
+      p_rank: mine.rank,
+      p_points: 5000,
+    });
+    if (error) {
+      if (isMissingSchema(error)) return { paid: false, reason: "Your points land the moment you finish \u2014 check your wallet after each quest." as const };
+      throw new Error(error.message);
+    }
+    const row = Array.isArray(claim) ? claim[0] : claim;
+    const idempotent = Boolean(row?.idempotent);
+    if (!idempotent) {
+      await admin.from("notifications").insert({
+        user_id: context.userId,
+        kind: "quest_reward",
+        title: "You stayed in Top 5 \u2014 5,000 points added",
+        body: "Points for notes \u2014 use them in the Notes Marketplace. They are note points only, never cash.",
+        href: "/quests",
+      });
+    }
+    return {
+      paid: true,
+      points: Number(row?.points_awarded ?? 5000),
+      idempotent,
+      monthKey: prevMonthKey,
+      reason: idempotent
+        ? "Already paid once for that month. No duplicate payout."
+        : "5,000 note points added to your wallet." as const,
     };
   });

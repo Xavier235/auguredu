@@ -15,6 +15,7 @@ import {
   type QuestKind,
   type QuestQuestionView,
 } from "@/lib/quests";
+import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Crown, Flame, Loader2, Lock, Medal, Coins, RotateCcw, X } from "lucide-react";
 
 type Dashboard = {
@@ -22,6 +23,9 @@ type Dashboard = {
   dateKey: string;
   attempts?: Record<string, any>;
   streak?: { currentDays: number; bestDays: number; bonusPoints: number };
+  stageLabel?: string;
+  adaptationNote?: string;
+  plans?: { easy?: any; hard?: any };
   leaderboard?: Array<{
     rank: number;
     name: string;
@@ -73,8 +77,8 @@ export function QuestsCard() {
   const [submitResult, setSubmitResult] = useState<any>(null);
   const [rewardResult, setRewardResult] = useState("");
 
-  const easyPlan = useMemo(() => getQuestPlan("easy", dateKey), [dateKey]);
-  const hardPlan = useMemo(() => getQuestPlan("hard", dateKey), [dateKey]);
+  const easyPlan = (dashboard?.plans?.easy ?? getQuestPlan("easy", dateKey)) as ReturnType<typeof getQuestPlan>;
+  const hardPlan = (dashboard?.plans?.hard ?? getQuestPlan("hard", dateKey)) as ReturnType<typeof getQuestPlan>;
 
   const refresh = async () => {
     if (!user) return;
@@ -199,6 +203,7 @@ export function QuestsCard() {
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{streakBonusNote()} {lockedWalletText()}</p>
+          {dashboard?.adaptationNote && <p className="mt-2 text-xs font-semibold text-primary">{dashboard.adaptationNote}</p>}
         </div>
 
         {loading ? (
@@ -302,6 +307,15 @@ export function QuestsCard() {
         )}
 
         {notice && <p className="mt-3 rounded-2xl bg-muted px-4 py-3 text-sm font-semibold text-foreground">{notice}</p>}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link to="/quests" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-bold text-primary">
+            Open your full quest page <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link to="/beat-augur" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground">
+            Beat Augur AI \u2014 You can\u2019t beat me <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
 
         {activeKind && attempt && (
           <div className="mt-4 rounded-2xl border border-primary/30 bg-background/80 p-4 sm:p-5" role="dialog" aria-label={`${activeKind} quest`}>

@@ -1,5 +1,5 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
-import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid, Timer, Camera, GraduationCap, Store } from "lucide-react";
+import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid, Timer, Camera, GraduationCap, Store, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +54,7 @@ export function SiteHeader() {
   const studyLinks = [
     { to: "/courses", label: "Course notes" },
     { to: "/quiz", label: "Quiz" },
+    { to: "/quests", label: "Quests" },
     { to: "/exam", label: "Exams" },
     { to: "/study-plan", label: "Study Plan" },
     { to: "/timetable", label: "Timetable" },
@@ -80,6 +81,7 @@ export function SiteHeader() {
   const quickTiles = [
     { to: "/courses", label: "Course notes", icon: BookOpen },
     { to: "/quiz", label: "Quiz", icon: HelpCircle },
+    { to: "/quests", label: "Quests", icon: Trophy },
     { to: "/exam", label: "Exams", icon: FileText },
     { to: "/campus", label: "Campus", icon: Users },
     { to: "/chat", label: "Chat", icon: MessageCircle },

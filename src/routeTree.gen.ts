@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BeatAugurRouteImport } from './routes/beat-augur'
 import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CbtRouteImport } from './routes/cbt'
 import { Route as CgpaRouteImport } from './routes/cgpa'
@@ -30,6 +31,7 @@ import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ScholarshipsRouteImport } from './routes/scholarships'
 import { Route as SearchRouteImport } from './routes/search'
@@ -70,6 +72,11 @@ const AdminRoute = AdminRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BeatAugurRoute = BeatAugurRouteImport.update({
+  id: '/beat-augur',
+  path: '/beat-augur',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CampusRoute = CampusRouteImport.update({
@@ -155,6 +162,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const ProjectsRoute = ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuestsRoute = QuestsRouteImport.update({
+  id: '/quests',
+  path: '/quests',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuizRoute = QuizRouteImport.update({
@@ -268,6 +280,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
+  '/beat-augur': typeof BeatAugurRoute
   '/campus': typeof CampusRouteWithChildren
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
@@ -285,6 +298,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quests': typeof QuestsRoute
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -312,6 +326,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
+  '/beat-augur': typeof BeatAugurRoute
   '/campus': typeof CampusRouteWithChildren
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
@@ -329,6 +344,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quests': typeof QuestsRoute
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -357,6 +373,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRouteWithChildren
+  '/beat-augur': typeof BeatAugurRoute
   '/campus': typeof CampusRouteWithChildren
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
@@ -374,6 +391,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
+  '/quests': typeof QuestsRoute
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -403,6 +421,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/auth'
+    | '/beat-augur'
     | '/campus'
     | '/cbt'
     | '/cgpa'
@@ -420,6 +439,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/projects'
+    | '/quests'
     | '/quiz'
     | '/scholarships'
     | '/search'
@@ -447,6 +467,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/auth'
+    | '/beat-augur'
     | '/campus'
     | '/cbt'
     | '/cgpa'
@@ -464,6 +485,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/projects'
+    | '/quests'
     | '/quiz'
     | '/scholarships'
     | '/search'
@@ -491,6 +513,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/auth'
+    | '/beat-augur'
     | '/campus'
     | '/cbt'
     | '/cgpa'
@@ -508,6 +531,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/profile'
     | '/projects'
+    | '/quests'
     | '/quiz'
     | '/scholarships'
     | '/search'
@@ -536,6 +560,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRouteWithChildren
+  BeatAugurRoute: typeof BeatAugurRoute
   CampusRoute: typeof CampusRouteWithChildren
   CbtRoute: typeof CbtRoute
   CgpaRoute: typeof CgpaRoute
@@ -553,6 +578,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
+  QuestsRoute: typeof QuestsRoute
   QuizRoute: typeof QuizRoute
   ScholarshipsRoute: typeof ScholarshipsRoute
   SearchRoute: typeof SearchRoute
@@ -601,6 +627,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/beat-augur': {
+      id: '/beat-augur'
+      path: '/beat-augur'
+      fullPath: '/beat-augur'
+      preLoaderRoute: typeof BeatAugurRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/campus': {
@@ -720,6 +753,13 @@ declare module '@tanstack/react-router' {
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quests': {
+      id: '/quests'
+      path: '/quests'
+      fullPath: '/quests'
+      preLoaderRoute: typeof QuestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quiz': {
@@ -908,6 +948,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
+  BeatAugurRoute: BeatAugurRoute,
   CampusRoute: CampusRouteWithChildren,
   CbtRoute: CbtRoute,
   CgpaRoute: CgpaRoute,
@@ -925,6 +966,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
+  QuestsRoute: QuestsRoute,
   QuizRoute: QuizRoute,
   ScholarshipsRoute: ScholarshipsRoute,
   SearchRoute: SearchRoute,
