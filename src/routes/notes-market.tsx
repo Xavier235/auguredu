@@ -75,7 +75,27 @@ type Listing = {
   reviewNote?: string | null;
   createdAt: number;
   coverUrl?: string | null;
+  attachmentPath?: string | null;
+  attachmentName?: string | null;
+  contentHash?: string | null;
+  fileHash?: string | null;
 };
+
+// Duplicate-note check: literally identical (same title + same content, or
+// same attached file) is blocked as "already on the market". Same topic with
+// genuinely different explanation/examples stays allowed.
+function fnvHash(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return ("00000000" + (h >>> 0).toString(16)).slice(-8);
+}
+function normText(t: string): string { return t.toLowerCase().replace(/\s+/g, " ").trim(); }
+function contentFingerprint(title: string, content: string): string {
+  return fnvHash(normText(title) + "\n" + normText(content));
+}
+function isSeedOrDemo(l: Listing): boolean {
+  return l.id.startsWith("seed-") || /^(a0000000-)/.test(l.id) || /\(demo\)/i.test(l.sellerName || "");
+}
 
 const LS_KEY = "auguredu_notes_market_v1";
 const OWN_KEY = "auguredu_notes_market_owned_v1";
@@ -138,7 +158,7 @@ export function qualityGateError(priceNaira: number, content: string): string | 
 
 type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
-type Withdrawal = { id: string; amountNaira: number; feeNaira?: number; payoutNaira?: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
+type Withdrawal = { id: string; amountNaira: number; feeNaira?: number; payoutNaira?: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number; speed?: string };
 type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
 type NoteNotif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
 type NoteRequestRow = { id: string; requester_id: string; requester_name: string | null; title: string; subject: string; course_code: string | null; exam_board: string; department: string | null; details: string | null; status: string; created_at: string };
@@ -339,7 +359,21 @@ function saveOwned(o: Record<string, boolean>) {
   try { localStorage.setItem(OWN_KEY, JSON.stringify(o)); } catch { /* ignore */ }
 }
 
-function downloadText(l: Listing) {
+async function downloadText(l: Listing) {
+  if (l.attachmentPath) {
+    try {
+      const { data, error } = await supabase.storage.from("note-attachments").createSignedUrl(l.attachmentPath, 300);
+      if (!error && data?.signedUrl) {
+        const a = document.createElement("a");
+        a.href = data.signedUrl;
+        a.download = l.attachmentName ?? l.title;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.click();
+        return;
+      }
+    } catch { /* fall through to text download */ }
+  }
   const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -362,6 +396,10 @@ function rowToListing(r: any): Listing {
     reviewNote: r.review_note ?? null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : 0,
     coverUrl: (r.cover_url ?? r.coverUrl ?? null) as string | null,
+    attachmentPath: (r.attachment_path ?? null) as string | null,
+    attachmentName: (r.attachment_name ?? null) as string | null,
+    contentHash: (r.content_hash ?? null) as string | null,
+    fileHash: (r.file_hash ?? null) as string | null,
   };
 }
 
@@ -370,6 +408,8 @@ function listingToRow(l: Listing, userId: string, sellerName: string) {
     title: l.title, course_code: l.courseCode, subject: l.subject, exam_board: l.examBoard ?? "university",
     description: l.description, content: l.content, price_naira: l.priceNaira,
     seller_id: userId, seller_name: sellerName,
+    attachment_path: l.attachmentPath ?? null, attachment_name: l.attachmentName ?? null,
+    content_hash: l.contentHash ?? null, file_hash: l.fileHash ?? null,
     verified: !!l.verified, verified_by: l.verifiedBy ?? null, review_status: (l.reviewStatus ?? "pending_review") as ReviewStatus,
   };
 }
@@ -411,13 +451,29 @@ function NotesMarketPage() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Listing | null>(null);
   const [owned, setOwned] = useState<Record<string, boolean>>({});
-  const [isLecturer, setIsLecturer] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [form, setForm] = useState({ title: "", courseCode: "", subject: "", examBoard: "university" as ExamBoard, department: "all" as "all" | "Arts" | "Commercial" | "Science", description: "", content: "", price: "" });
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [pickedFileHash, setPickedFileHash] = useState<string | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const onPickFile = async (f: File | undefined) => {
+    if (!f) return;
+    if (!(/\.pdf$/i.test(f.name) || f.type === "application/pdf" || f.type.startsWith("image/"))) { alert("Please pick a PDF or a picture (image)."); return; }
+    if (f.size > 10 * 1024 * 1024) { alert("File is too large — max 10 MB."); return; }
+    setPickedFile(f);
+    try {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      let h = 0x811c9dc5;
+      for (let i = 0; i < buf.length; i++) { h ^= buf[i]; h = Math.imul(h, 0x01000193); }
+      setPickedFileHash(("00000000" + (h >>> 0).toString(16)).slice(-8));
+    } catch { setPickedFileHash(null); }
+  };
   const [boardFilter, setBoardFilter] = useState<"all" | ExamBoard>("all");
   const [isPremium, setIsPremium] = useState(false);
+  const [myTier, setMyTier] = useState("free");
+  const [hasPriorPurchase, setHasPriorPurchase] = useState(false);
   const [wallet, setWallet] = useState<WalletState>({ balance: 0, pending: 0, points: 0 });
   const [walletTxs, setWalletTxs] = useState<WalletTx[]>([]);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
@@ -550,7 +606,7 @@ function NotesMarketPage() {
           const tier = ((prof as { subscription_tier?: string } | null)?.subscription_tier ?? "free");
           const exp = (prof as { subscription_expires_at?: string | null } | null)?.subscription_expires_at;
           const premium = tier !== "free" && (!exp || new Date(exp).getTime() > Date.now());
-          if (!cancelled) { setIsLecturer(tier.includes("lecturer")); setIsPremium(premium); }
+          if (!cancelled) { setIsPremium(premium); setMyTier(tier); }
           if (!cancelled && prof) {
             const p = prof as unknown as { username?: string | null; school?: string | null; level?: string | null; is_verified_student?: boolean };
             setMyProfile({ username: p.username ?? null, school: p.school ?? null, level: p.level ?? null, verifiedStudent: !!p.is_verified_student });
@@ -592,6 +648,20 @@ function NotesMarketPage() {
               if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
               const { data: wdrows } = await supabase.from("withdrawal_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
               if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>{ const gross = Number(r.amount_naira||0); const hasFee = r.fee_naira != null; const hasPayout = r.payout_naira != null; const feeNaira = hasFee ? Number(r.fee_naira||0) : 0; const payoutNaira = hasPayout ? Number(r.payout_naira||0) : gross; return { id:r.id, amountNaira:gross, feeNaira, payoutNaira, bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }; });
+              // Withdrawal eligibility: Premium/Lecturer instant; Basic/Free need a prior purchase (note or points pack).
+              let hasPurchase = false;
+              try {
+                const { data: buyRows } = await supabase.from("notes_market_purchases").select("amount_naira,status").eq("buyer_id", user.id).limit(20);
+                if (buyRows && (buyRows as any[]).some((b:any)=> Number(b.amount_naira||0)>0 && ["paid","approved","settled"].includes(String(b.status||"paid")))) hasPurchase = true;
+              } catch {}
+              if (!hasPurchase) {
+                try {
+                  const { data: ptRows } = await supabase.from("wallet_transactions").select("kind,amount_points").eq("user_id", user.id).in("kind", ["points_purchase","points_spend"]).limit(20);
+                  if (ptRows && (ptRows as any[]).some((t:any)=> t.kind==="points_purchase" ? Number(t.amount_points||0)>0 : Number(t.amount_points<0))) hasPurchase = true;
+                } catch {}
+              }
+              if (!hasPurchase && txs.some((t)=> (t.kind==="points_purchase" && t.amountPoints>0) || (t.kind==="points_spend" && t.amountPoints<0))) hasPurchase = true;
+              if (!cancelled) setHasPriorPurchase(hasPurchase);
             }
           } catch { /* fallback to local */ }
           if (!cancelled) { setWallet(w); saveWalletLocal(w); setWalletTxs(txs); saveTxLocal(txs); setWithdrawals(wds); saveWithdrawLocal(wds); setUsingWalletDb(dbOk); }
@@ -736,6 +806,10 @@ function NotesMarketPage() {
     return () => { cancelled = true; };
   }, [user]);
 
+  const isLecturerActive = myTier.includes("lecturer") && isPremium;
+  const withdrawalEligible = isLecturerActive || hasPriorPurchase;
+  const withdrawalSpeed = isLecturerActive ? "instant" : "processing";
+  const withdrawalLocked = !withdrawalEligible;
   const addTx = (tx: WalletTx) => { setWalletTxs((prev) => { const next = [tx, ...prev].slice(0,50); saveTxLocal(next); return next; }); };
 
   const creditSeller = async (sellerId: string | null, amountNaira: number, listingId: string, viaPoints = false, pointsCost = 0) => {
@@ -788,6 +862,7 @@ function NotesMarketPage() {
       addTx({ id: "spend-"+Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -ptsCost, listingId: l.id, createdAt: Date.now() });
       markOwned(l.id);
       await recordPurchase(l.id, l.priceNaira);
+      setHasPriorPurchase(true);
       await creditSeller(l.sellerId, l.priceNaira, l.id, true, ptsCost);
       void notifyNotes("note_purchase", "Note purchased — " + l.title, "You paid " + fmtPts(ptsCost) + " (\u20a6" + l.priceNaira + ") for this note." + (isPremium ? " Premium points helped the seller earn the cash value." : "") + " Download is ready.");
       alert("Bought with points — seller credited in Naira. Download is ready.");
@@ -804,6 +879,7 @@ function NotesMarketPage() {
     const credit = async (ref: string) => {
       const nw = { ...wallet, points: wallet.points + pts }; setWallet(nw); saveWalletLocal(nw);
       addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: 0, amountPoints: pts, createdAt: Date.now() });
+      setHasPriorPurchase(true);
       try {
         const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
         if (wrow) await supabase.from("user_wallets").update({ points_balance: nw.points, updated_at: new Date().toISOString() }).eq("user_id", user.id);
@@ -843,6 +919,7 @@ function NotesMarketPage() {
 
   const requestWithdraw = async () => {
     if (!user) { alert("Sign in to withdraw."); return; }
+    if (withdrawalLocked) { alert("Locked — buy a note to unlock withdrawals. Premium (Professor/Lecturer) withdraws instantly; Basic and Free unlock after your first purchase (buy a note or a points pack) so you don't hold points you can't cash out."); return; }
     const payoutReq = Math.floor(Number(wForm.amount) || 0);
     const acct = wForm.accountNumber.replace(/\s/g, "");
     if (payoutReq < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout. With the 15% fee (min ₦50, no cap) the total deducted from Available will be at least ₦${(MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)).toLocaleString()}.`); return; }
@@ -851,7 +928,8 @@ function NotesMarketPage() {
     if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee \u20a6" + fee + " + payout \u20a6" + payout + " = \u20a6" + amount + " deducted, you have \u20a6" + wallet.balance + "."); return; }
     if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
     const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
-    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, feeNaira: fee, payoutNaira: payout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now() };
+    const speedVal = withdrawalSpeed;
+    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, feeNaira: fee, payoutNaira: payout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: speedVal };
     setWithdrawals((prev) => { const next = [wd, ...prev]; saveWithdrawLocal(next); return next; });
     addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -amount, amountPoints: 0, createdAt: Date.now() });
     try {
@@ -859,7 +937,7 @@ function NotesMarketPage() {
       // Prefer fee columns once migration runs; fall back to the pre-fee shape if columns are missing.
       let wdInserted = false;
       try {
-        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
+        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested", speed: speedVal });
         wdInserted = !error;
       } catch { wdInserted = false; }
       if (!wdInserted) {
@@ -868,8 +946,8 @@ function NotesMarketPage() {
       await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: `Withdrawal requested — payout ${payout}, fee ${fee}, total deducted ${amount}` });
     } catch {}
     setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
-    void notifyNotes("payment", "Withdrawal requested — \u20a6" + payout, "Your payout of \u20a6" + payout + " (fee \u20a6" + fee + ", total deducted \u20a6" + amount + ") to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested. Admin will process it to your bank account.");
-    alert("Withdrawal requested — fee \u20a6" + fee + ", payout \u20a6" + payout + " to your bank, total deducted \u20a6" + amount + ". Status: Requested.");
+    void notifyNotes("payment", "Withdrawal requested — \u20a6" + payout, "Your payout of \u20a6" + payout + " (fee \u20a6" + fee + ", total deducted \u20a6" + amount + ") to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement") + "). Admin will process it to your bank account.");
+    alert("Withdrawal requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement (money stays in wallet until settlement clears; bank timing varies)") + ") — fee \u20a6" + fee + ", payout \u20a6" + payout + " to your bank, total deducted \u20a6" + amount + ". Status: Requested.");
   };
 
   const recordPurchase = async (listingId: string, amount: number) => {
@@ -963,12 +1041,15 @@ function NotesMarketPage() {
   };
 
   const upload = async () => {
-    if (!form.title.trim() || !form.courseCode.trim() || !form.content.trim()) return;
+    if (!form.title.trim() || !form.courseCode.trim() || (!form.content.trim() && !pickedFile)) return;
     const priceRaw = Math.max(0, Math.floor(Number(form.price) || 0));
     if (priceRaw > MAX_NOTE_PRICE_NAIRA) { alert(`Price is capped at \u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (max ${MAX_NOTE_POINTS.toLocaleString()} pts) per note.\nYour note must be \u20a60\u2013\u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (0\u2013${MAX_NOTE_POINTS.toLocaleString()} pts).`); return; }
     const price = Math.min(MAX_NOTE_PRICE_NAIRA, priceRaw);
-    const qErr = qualityGateError(price, form.content);
-    if (qErr) { alert(qErr); return; }
+    if (form.content.trim()) { const qErr = qualityGateError(price, form.content); if (qErr) { alert(qErr); return; } }
+    // No duplicates: literally identical title+content, or same attached file.
+    const fp = contentFingerprint(form.title, form.content);
+    const dupe = listings.find((l) => !isSeedOrDemo(l) && ((l.contentHash && l.contentHash === fp) || (pickedFileHash && l.fileHash && l.fileHash === pickedFileHash) || (normText(l.title) === normText(form.title) && l.content.trim() && normText(l.content) === normText(form.content))));
+    if (dupe) { alert(`Already on the market — "${dupe.title}" is literally the same note. Open that note from the list instead of submitting a copy. If your explanation and examples are genuinely different, change the title and wording and try again.`); setSelected(dupe); return; }
     if (price > 0 && (!user || !effectiveSellerVerified)) {
       setShowVerifyGate(true);
       return;
@@ -978,12 +1059,22 @@ function NotesMarketPage() {
       examBoard: form.examBoard,
       description: form.description.trim(), content: form.content, priceNaira: price,
       sellerId: user?.id ?? null, sellerName: user ? ((user.user_metadata as any)?.full_name ?? user.email ?? "You") : "Guest",
+      contentHash: fp, fileHash: pickedFileHash,
       verified: false, verifiedBy: null, createdAt: Date.now(), reviewStatus: "pending_review" as ReviewStatus,
     };
 
     if (usingSupabase && user) {
       try {
         const sellerName = ((user.user_metadata as any)?.full_name ?? user.email ?? "Student") as string;
+        if (pickedFile) {
+          setUploadingFile(true);
+          const safeName = pickedFile.name.replace(/[^\w.\-]+/g, "_");
+          const path = `${user.id}/${Date.now()}-${safeName}`;
+          const { error: upErr } = await supabase.storage.from("note-attachments").upload(path, pickedFile, { contentType: pickedFile.type || "application/octet-stream", upsert: false });
+          setUploadingFile(false);
+          if (upErr) { alert("Could not upload your file — the note was not submitted. Check your connection and try again."); return; }
+          mine.attachmentPath = path; mine.attachmentName = pickedFile.name;
+        }
         const { data: inserted, error } = await supabase.from("notes_market_listings")
           .insert(listingToRow(mine, user.id, sellerName)).select("*").maybeSingle();
         if (!error && inserted) {
@@ -991,7 +1082,7 @@ function NotesMarketPage() {
           const next = [row, ...listings].slice(0, 100);
           setListings(next);
           saveLocal(next);
-          setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" });
+          setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" }); setPickedFile(null); setPickedFileHash(null);
           setShowUpload(false);
           void notifyNotes("payment", "Oga AI is reviewing your note — " + mine.title, "Submitted. Oga AI reads every note before it goes live — usually a few minutes, up to about 30 minutes. You'll get a notice here when it's live or if it needs changes.");
           alert("Submitted — Oga AI is reading your note now. Usually a few minutes, up to ~30 minutes. It is NOT on the market board yet. We'll notify you here when it's live.");
@@ -1001,10 +1092,11 @@ function NotesMarketPage() {
       } catch { /* fall through to local */ }
     }
 
+    if (pickedFile) { alert("Sign in to upload a PDF or picture — files need an account so Oga AI can read them before the note goes live."); return; }
     const next = [mine, ...listings].slice(0, 100);
     setListings(next);
     saveLocal(next);
-    setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" });
+    setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" }); setPickedFile(null); setPickedFileHash(null);
     setShowUpload(false);
     if (!user) {
       alert("Saved on this device. Sign in to publish so other students can buy it.");
@@ -1082,6 +1174,7 @@ function NotesMarketPage() {
         alert(`Test mode: ${formatNairaShort(l.priceNaira)} for "${l.title}". Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
         markOwned(l.id);
         await recordPurchase(l.id, l.priceNaira);
+        setHasPriorPurchase(true);
         await creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
         void notifyNotes("note_purchase", "Note purchased — " + l.title, "You paid \u20a6" + l.priceNaira + " for this note (test mode). Download is ready.");
         return;
@@ -1101,6 +1194,7 @@ function NotesMarketPage() {
         onSuccess: () => {
           markOwned(l.id);
           void recordPurchase(l.id, l.priceNaira);
+          setHasPriorPurchase(true);
           void creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
           void notifyNotes("note_purchase", "Note purchased — " + l.title, "Your Paystack payment (\u20a6" + l.priceNaira + ") was confirmed. Download is ready.");
           alert("Payment successful — download is ready.");
@@ -1322,8 +1416,9 @@ function NotesMarketPage() {
               <div><label className={labelCls}>Price in Naira — 0 (free) to \u20a61,500 max (0\u20131,500 pts, 1 pt = \u20a61)</label><input inputMode="numeric" min={0} max={1500} value={form.price} onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ""); setForm({ ...form, price: v ? String(Math.min(1500, Number(v))) : "" }); }} className={inputCls} placeholder="0 to 1500" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Short description</label><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={inputCls} placeholder="What does it cover?" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Notes text (paste your handout text)</label><textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={6} className={inputCls} placeholder="Paste your notes here. Buyers download this as a text file." /></div>
+              <div className="sm:col-span-2"><label className={labelCls}>Attachment — PDF or picture (optional)</label><input type="file" accept=".pdf,image/*" onChange={(e) => void onPickFile(e.target.files?.[0])} className={inputCls} />{pickedFile && <p className="mt-1 text-xs text-muted-foreground">Attached: {pickedFile.name} — Oga AI will read it with your note. If it cannot be read, the note stays off the market.</p>}<p className="mt-1 text-[11px] text-muted-foreground">You can submit with pasted text, a PDF/picture, or both. Literally identical notes (same title + content, or same file) are blocked as already on the market.</p></div>
             </div>
-            <button onClick={upload} disabled={!form.title.trim() || !form.courseCode.trim() || !form.content.trim()} className="mt-4 w-full min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">Submit for Oga AI review</button>
+            <button onClick={upload} disabled={!form.title.trim() || !form.courseCode.trim() || (!form.content.trim() && !pickedFile) || uploadingFile} className="mt-4 w-full min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">Submit for Oga AI review</button>
             <p className="mt-2 text-[11px] text-muted-foreground">Oga AI reads every note — and every update — before it goes live. Usually a few minutes, up to ~30 minutes; you'll get a notice here when it's live or if it needs changes. AI checks quality and policy; it cannot prove who wrote the note.</p>
             {Number(form.price || 0) >= 1000 && (
               <p className="mt-2 text-[11px] font-semibold text-amber-500">
@@ -1349,10 +1444,35 @@ function NotesMarketPage() {
                 <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold"><Coins className="h-4 w-4 text-primary" /> {fmtPts(wallet.points)}{isPremium ? " · Premium" : ""}</span>
               </div>
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {isLecturerActive ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-400">Eligible — Instant (when settled)</span>
+              ) : withdrawalEligible ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-400">Eligible — Processing — awaiting Paystack settlement</span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-500">Locked — buy a note to unlock withdrawals</span>
+              )}
+              {withdrawalLocked && wallet.balance >= MIN_WITHDRAWAL_PAYOUT_NAIRA && (
+                <span className="text-xs font-semibold text-muted-foreground">You have {formatNairaShort(wallet.balance)} available but withdrawals unlock after your first purchase (buy a note or a points pack).</span>
+              )}
+              {!withdrawalLocked && (withdrawalSpeed === "processing") && (
+                <span className="text-xs text-muted-foreground">Your money stays in your wallet until settlement clears to our Kuda account; bank timing varies and is never paid from pocket.</span>
+              )}
+              {isLecturerActive && (
+                <span className="text-xs text-muted-foreground">Premium (Professor/Lecturer): eligible immediately. Instant only when settled Paystack cash has landed — if the float is short, payout queues to Processing, never paid from pocket.</span>
+              )}
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
+              <button onClick={() => setShowWithdraw((v) => !v)} disabled={withdrawalLocked || wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
               <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
               <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦1,000 payout (fee added on top, deducted from Available). 15% fee (min ₦50, no cap). Status: Requested · Processing · Paid · Failed.</span>
+              <span className="w-full text-xs text-muted-foreground self-center">Payout locked at request — buys while Processing don't change it. New earnings land in Available for a next request; points buys never touch the held Naira.</span>
+            {withdrawalLocked && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Browse notes to buy</button>
+                <button onClick={() => setShowBuyPoints(true)} className="inline-flex min-h-[44px] items-center rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300">Buy points to unlock</button>
+              </div>
+            )}
             </div>
             {showBuyPoints && (
               <div className="mt-3 rounded-2xl border border-violet-500/30 bg-background/60 p-4">
@@ -1380,7 +1500,7 @@ function NotesMarketPage() {
                 <div><label className={labelCls}>Bank name</label><input value={wForm.bankName} onChange={(e)=>setWForm({...wForm, bankName:e.target.value})} className={inputCls} placeholder="e.g. Opay" /></div>
                 <div><label className={labelCls}>Account number (10 digits)</label><input inputMode="numeric" value={wForm.accountNumber} onChange={(e)=>setWForm({...wForm, accountNumber:e.target.value})} className={inputCls} placeholder="0123456789" /></div>
                 <div><label className={labelCls}>Account name</label><input value={wForm.accountName} onChange={(e)=>setWForm({...wForm, accountName:e.target.value})} className={inputCls} placeholder="Full name on account" /></div>
-                <button onClick={requestWithdraw} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold">Request withdrawal</button>
+                <button onClick={requestWithdraw} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold">{withdrawalSpeed === "instant" ? "Request withdrawal — Instant" : "Request withdrawal — Processing (awaiting Paystack settlement)"}</button>
               </div>
             )}
             {(walletTxs.length > 0 || withdrawals.length > 0) && (
@@ -1395,7 +1515,7 @@ function NotesMarketPage() {
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Withdrawals</h3>
                   <ul className="mt-2 space-y-1.5">
-                    {withdrawals.slice(0,8).map((w)=>{ const bd = (w.feeNaira != null && w.payoutNaira != null) ? { fee: w.feeNaira, payout: w.payoutNaira } : { fee: 0, payout: w.amountNaira }; return (<li key={w.id} className="flex justify-between gap-2 text-xs"><span>{w.bankName} {maskAccount(w.accountNumber)}</span><span className="font-semibold">{formatNairaShort(w.amountNaira)} gross · fee {formatNairaShort(bd.fee)} · payout {formatNairaShort(bd.payout)} · {w.status}</span></li>); })}
+                    {withdrawals.slice(0,8).map((w)=>{ const bd = (w.feeNaira != null && w.payoutNaira != null) ? { fee: w.feeNaira, payout: w.payoutNaira } : { fee: 0, payout: w.amountNaira }; return (<li key={w.id} className="flex justify-between gap-2 text-xs"><span>{w.bankName} {maskAccount(w.accountNumber)}</span><span className="font-semibold">{formatNairaShort(w.amountNaira)} gross · fee {formatNairaShort(bd.fee)} · payout {formatNairaShort(bd.payout)} · {w.status}{w.speed ? " · " + (w.speed === "instant" ? "Instant" : "Processing") : ""}</span></li>); })}
                     {withdrawals.length===0 && <li className="text-xs text-muted-foreground">No withdrawals yet.</li>}
                   </ul>
                 </div>
@@ -1469,7 +1589,7 @@ function NotesMarketPage() {
                     {(l.reviewStatus ?? "approved") !== "approved" ? (
                       <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-muted-foreground">{(l.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI" : "Not live — needs changes"}</span>
                     ) : isOwned ? (
-                      <button onClick={() => downloadText(l)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold"><Download className="h-3.5 w-3.5" /> Download</button>
+                      <button onClick={() => void downloadText(l)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
                       <>
                         <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
@@ -1570,7 +1690,7 @@ function NotesMarketPage() {
                 {(selected.reviewStatus ?? "approved") !== "approved" ? (
                   <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground">{(selected.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI review" : "Not live — needs changes"}</span>
                 ) : (selected.priceNaira <= 0 || owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) ? (
-                  <button onClick={() => downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
+                  <button onClick={() => void downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
                   <>
                     <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
