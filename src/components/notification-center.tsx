@@ -25,15 +25,15 @@ const KIND_STYLE: Record<string, string> = {
 };
 
 const KIND_LABEL: Record<string, string> = {
-  payment: "Payment",
-  note_sale: "Note sale",
-  note_purchase: "Note purchase",
-  security: "Security alert",
-  note_request: "Note request",
+  payment: "Money",
+  note_sale: "Note sold",
+  note_purchase: "Note bought",
+  security: "Safety",
+  note_request: "Note wanted",
   chat: "Chat",
-  xp: "XP",
+  xp: "Points earned",
   study: "Study",
-  info: "Info",
+  info: "Update",
 };
 
 function isPaymentsActivity(n: Notif): boolean {
@@ -149,46 +149,50 @@ export function NotificationCenter() {
       <button
         onClick={() => setOpen((v) => !v)}
         data-testid="notification-bell" aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-        className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/50 transition-colors hover:bg-accent/20"
+        className="relative inline-flex h-12 w-12 items-center justify-center rounded-full border border-border bg-background/50 transition-colors hover:bg-accent/20"
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+          <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div data-testid="notification-panel" role="dialog" aria-label="Notifications" className="fixed right-4 top-[65px] z-[110] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div data-testid="notification-panel" role="dialog" aria-label="Notifications" className="fixed right-3 top-[68px] z-[110] w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div className="text-sm font-semibold">Notifications</div>
+            <div>
+              <div className="text-base font-semibold">Your updates</div>
+              <p className="text-sm text-muted-foreground">Tap any card — it takes you there.</p>
+            </div>
             <div className="flex items-center gap-3">
               <button
                 onClick={markAllRead}
                 disabled={unread === 0}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
-                <Check className="h-3 w-3" /> Mark all read
+                <Check className="h-4 w-4" /> Mark all read
               </button>
               <button
                 onClick={clearAll}
                 disabled={items.length === 0}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
-                <Trash2 className="h-3 w-3" /> Clear
+                <Trash2 className="h-4 w-4" /> Clear all
               </button>
             </div>
           </div>
 
-          <div className="max-h-[22rem] overflow-y-auto">
+          <div className="max-h-[26rem] overflow-y-auto">
             {loading && items.length === 0 ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : items.length === 0 ? (
-              <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-                Nothing yet. Payment updates and study rewards will land here.
+              <div className="px-5 py-12 text-center">
+                <p className="text-base font-semibold">All quiet here.</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">When money lands, your note sells, or you earn points, you will see it right here.</p>
               </div>
             ) : (
               <>
@@ -199,20 +203,20 @@ export function NotificationCenter() {
                     const inner = (
                       <>
                         <div className="flex items-start justify-between gap-2">
-                          <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${KIND_STYLE[n.kind] ?? KIND_STYLE.info}`}>
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${KIND_STYLE[n.kind] ?? KIND_STYLE.info}`}>
                             {KIND_LABEL[n.kind] ?? n.kind}
                           </span>
-                          <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
                         </div>
-                        <div className="mt-1.5 min-w-0 break-words text-sm font-medium leading-snug [overflow-wrap:anywhere]">{n.title}</div>
-                        {n.body && <div className="mt-1 min-w-0 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{n.body}</div>}
+                        <div className="mt-2 min-w-0 break-words text-base font-semibold leading-snug [overflow-wrap:anywhere]">{n.title}</div>
+                        {n.body && <div className="mt-1 min-w-0 break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{n.body}</div>}
                       </>
                     );
                     return (
-                      <div key={n.id} className={asCard ? `relative min-w-0 max-w-full rounded-xl border px-3 py-2 pr-9 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}` : `group relative min-w-0 max-w-full border-b border-border/60 px-4 py-3 pr-9 last:border-0 ${n.read_at ? "opacity-70" : "bg-primary/5"}`}>
+                      <div key={n.id} className={asCard ? `relative min-w-0 max-w-full rounded-2xl border px-4 py-3 pr-11 ${n.read_at ? "border-border/60 opacity-80" : "border-amber-400/50 bg-amber-500/15"}` : `group relative min-w-0 max-w-full border-b border-border/60 px-4 py-4 pr-11 last:border-0 ${n.read_at ? "opacity-80" : "bg-primary/5"}`}>
                         {hrefFor(n) ? <a href={hrefFor(n) as string} onClick={() => { setOpen(false); void markSingleRead(n); }} className="block">{inner}</a> : inner}
-                        <button onClick={() => dismiss(n.id)} aria-label="Dismiss notification" className="absolute right-2 top-2 inline-flex rounded-full p-1 text-muted-foreground hover:text-foreground">
-                          <X className="h-3 w-3" />
+                        <button onClick={() => dismiss(n.id)} aria-label="Remove this update" className="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-2 text-muted-foreground hover:text-foreground">
+                          <X className="h-4 w-4" />
                         </button>
                       </div>
                     );
@@ -221,13 +225,14 @@ export function NotificationCenter() {
                     <>
                       {payItems.length > 0 && (
                         <div className="px-4 pt-4">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-amber-300"><Bell className="h-3.5 w-3.5 text-amber-400" /> Payments &amp; note activity</div>
-                          <div className="mt-2 space-y-2">{payItems.map((n) => renderItem(n, true))}</div>
+                          <div className="flex items-center gap-2 text-sm font-semibold text-amber-300"><Bell className="h-4 w-4 text-amber-400" /> Money &amp; your notes</div>
+                          <p className="mt-0.5 text-sm text-muted-foreground">What you earned, paid and withdrew.</p>
+                          <div className="mt-3 space-y-2.5">{payItems.map((n) => renderItem(n, true))}</div>
                         </div>
                       )}
                       {otherItems.length > 0 && (
                         <div className={payItems.length > 0 ? "mt-2" : ""}>
-                          {payItems.length > 0 && <div className="border-b border-border/60 px-4 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Other notifications</div>}
+                          {payItems.length > 0 && <div className="border-b border-border/60 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Everything else</div>}
                           {otherItems.map((n) => renderItem(n, false))}
                         </div>
                       )}
