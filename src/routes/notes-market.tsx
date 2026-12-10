@@ -87,6 +87,19 @@ export const GROUP_SHARE_MAX = 5; // buyer + 4 group members per purchase
 export const GROUP_REOPEN_POINTS = 100; // minimum points to reopen after the 5-person limit
 export const MAX_NOTE_PRICE_NAIRA = 1500; // Price cap for every note: \u20a60 (free) up to \u20a61,500 max
 export const MAX_NOTE_POINTS = 1500; // at 1 pt = \u20a61, so 0\u20131,500 pts max per note
+export const WITHDRAWAL_FEE_PERCENT = 15; // 15% fee on every withdrawal so Augur covers Paystack/transfer costs
+export const WITHDRAWAL_FEE_MIN_NAIRA = 50; // minimum fee ₦50 (covers transfer cost on small payouts)
+export function withdrawalFeeNaira(payoutNaira: number): number {
+  const p = Math.floor(Number(payoutNaira) || 0);
+  if (p <= 0) return 0;
+  const raw = Math.round((p * WITHDRAWAL_FEE_PERCENT) / 100);
+  return Math.max(WITHDRAWAL_FEE_MIN_NAIRA, raw);
+}
+export function withdrawalBreakdown(payoutNaira: number): { payout: number; fee: number; gross: number } {
+  const payout = Math.floor(Number(payoutNaira) || 0);
+  const fee = withdrawalFeeNaira(payout);
+  return { payout, fee, gross: payout + fee };
+}
 export function pointsForNaira(naira: number) {
   if (!naira || naira <= 0) return 0;
   const r = Math.round((naira * POINTS_PER_NAIRA) / 10) * 10; return r <= 0 ? naira : r; // 1:1, rounded to nearest 10 pts
@@ -94,7 +107,7 @@ export function pointsForNaira(naira: number) {
 
 type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
-type Withdrawal = { id: string; amountNaira: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
+type Withdrawal = { id: string; amountNaira: number; feeNaira?: number; payoutNaira?: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
 type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
 type NoteNotif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
 const GROUP_KEY = "auguredu_notes_group_share_v1";
@@ -457,7 +470,7 @@ function NotesMarketPage() {
               const { data: txrows } = await supabase.from("wallet_transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
               if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
               const { data: wdrows } = await supabase.from("withdrawal_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
-              if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>({ id:r.id, amountNaira:Number(r.amount_naira||0), bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
+              if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>{ const gross = Number(r.amount_naira||0); const hasFee = r.fee_naira != null; const hasPayout = r.payout_naira != null; const feeNaira = hasFee ? Number(r.fee_naira||0) : 0; const payoutNaira = hasPayout ? Number(r.payout_naira||0) : gross; return { id:r.id, amountNaira:gross, feeNaira, payoutNaira, bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }; });
             }
           } catch { /* fallback to local */ }
           if (!cancelled) { setWallet(w); saveWalletLocal(w); setWalletTxs(txs); saveTxLocal(txs); setWithdrawals(wds); saveWithdrawLocal(wds); setUsingWalletDb(dbOk); }
@@ -661,23 +674,33 @@ function NotesMarketPage() {
 
   const requestWithdraw = async () => {
     if (!user) { alert("Sign in to withdraw."); return; }
-    const amount = Math.floor(Number(wForm.amount) || 0);
+    const payoutReq = Math.floor(Number(wForm.amount) || 0);
     const acct = wForm.accountNumber.replace(/\s/g, "");
-    if (amount < 100) { alert("Minimum withdrawal is \u20a6100."); return; }
-    if (amount > wallet.balance) { alert("Amount is more than your available balance."); return; }
+    if (payoutReq < 100) { alert("Minimum withdrawal is \u20a6100 payout. With the 15% fee (min \u20a650, no cap) the total deducted from Available will be at least \u20a6150."); return; }
+    const { payout, fee, gross: amount } = withdrawalBreakdown(payoutReq);
+    if (payout <= 0) { alert("Withdrawal amount is too small after the 15% fee. Use at least \u20a6100."); return; }
+    if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee \u20a6" + fee + " + payout \u20a6" + payout + " = \u20a6" + amount + " deducted, you have \u20a6" + wallet.balance + "."); return; }
     if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
     const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
-    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now() };
+    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, feeNaira: fee, payoutNaira: payout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now() };
     setWithdrawals((prev) => { const next = [wd, ...prev]; saveWithdrawLocal(next); return next; });
     addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -amount, amountPoints: 0, createdAt: Date.now() });
     try {
       await supabase.from("user_wallets").update({ naira_balance: nw.balance, bank_name: wd.bankName, bank_account_number: acct, bank_account_name: wd.accountName, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-      await supabase.from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
-      await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: "Withdrawal requested" });
+      // Prefer fee columns once migration runs; fall back to the pre-fee shape if columns are missing.
+      let wdInserted = false;
+      try {
+        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
+        wdInserted = !error;
+      } catch { wdInserted = false; }
+      if (!wdInserted) {
+        await supabase.from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
+      }
+      await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: `Withdrawal requested — payout ${payout}, fee ${fee}, total deducted ${amount}` });
     } catch {}
     setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
-    void notifyNotes("payment", "Withdrawal requested — \u20a6" + amount, "Your withdrawal of \u20a6" + amount + " to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested. Admin will process it to your bank account.");
-    alert("Withdrawal requested — status: Requested. Admin will process to your bank account.");
+    void notifyNotes("payment", "Withdrawal requested — \u20a6" + payout, "Your payout of \u20a6" + payout + " (fee \u20a6" + fee + ", total deducted \u20a6" + amount + ") to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested. Admin will process it to your bank account.");
+    alert("Withdrawal requested — fee \u20a6" + fee + ", payout \u20a6" + payout + " to your bank, total deducted \u20a6" + amount + ". Status: Requested.");
   };
 
   const recordPurchase = async (listingId: string, amount: number) => {
@@ -1103,7 +1126,7 @@ function NotesMarketPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < 100} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
               <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
-              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦100. Status: Requested · Processing · Paid · Failed.</span>
+              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦100 payout. 15% fee (min ₦50, no cap) added on top and deducted from Available balance. Status: Requested · Processing · Paid · Failed.</span>
             </div>
             {showBuyPoints && (
               <div className="mt-3 rounded-2xl border border-violet-500/30 bg-background/60 p-4">
@@ -1127,7 +1150,7 @@ function NotesMarketPage() {
 
             {showWithdraw && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div><label className={labelCls}>Amount in Naira</label><input inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /></div>
+                <div><label className={labelCls}>Amount to receive (payout)</label><input inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /><p className="mt-1 text-[11px] text-muted-foreground">Fee 15% (min ₦50, no cap) added on top: {(() => { const bd = withdrawalBreakdown(Math.floor(Number(wForm.amount) || 0)); return bd.payout > 0 ? `fee ${formatNairaShort(bd.fee)} · total deducted ${formatNairaShort(bd.gross)} · you receive ${formatNairaShort(bd.payout)}` : "enter an amount to see your payout"; })()}</p></div>
                 <div><label className={labelCls}>Bank name</label><input value={wForm.bankName} onChange={(e)=>setWForm({...wForm, bankName:e.target.value})} className={inputCls} placeholder="e.g. Opay" /></div>
                 <div><label className={labelCls}>Account number (10 digits)</label><input inputMode="numeric" value={wForm.accountNumber} onChange={(e)=>setWForm({...wForm, accountNumber:e.target.value})} className={inputCls} placeholder="0123456789" /></div>
                 <div><label className={labelCls}>Account name</label><input value={wForm.accountName} onChange={(e)=>setWForm({...wForm, accountName:e.target.value})} className={inputCls} placeholder="Full name on account" /></div>
@@ -1146,7 +1169,7 @@ function NotesMarketPage() {
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Withdrawals</h3>
                   <ul className="mt-2 space-y-1.5">
-                    {withdrawals.slice(0,8).map((w)=>(<li key={w.id} className="flex justify-between gap-2 text-xs"><span>{w.bankName} {maskAccount(w.accountNumber)}</span><span className="font-semibold">{formatNairaShort(w.amountNaira)} · {w.status}</span></li>))}
+                    {withdrawals.slice(0,8).map((w)=>{ const bd = (w.feeNaira != null && w.payoutNaira != null) ? { fee: w.feeNaira, payout: w.payoutNaira } : { fee: 0, payout: w.amountNaira }; return (<li key={w.id} className="flex justify-between gap-2 text-xs"><span>{w.bankName} {maskAccount(w.accountNumber)}</span><span className="font-semibold">{formatNairaShort(w.amountNaira)} gross · fee {formatNairaShort(bd.fee)} · payout {formatNairaShort(bd.payout)} · {w.status}</span></li>); })}
                     {withdrawals.length===0 && <li className="text-xs text-muted-foreground">No withdrawals yet.</li>}
                   </ul>
                 </div>

@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v45";
-const RUNTIME_CACHE = "augur-runtime-v45";
+const CORE_CACHE = "augur-core-v46";
+const RUNTIME_CACHE = "augur-runtime-v46";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
@@ -16,6 +16,7 @@ const RUNTIME_CACHE = "augur-runtime-v45";
 // v33: Notes Marketplace migrated off-device (shared Supabase) — v33 name forces purge of v32 caches.
 // v32: 5 new tools — CBT simulator (/cbt), Snap-to-solve (/snap), Voice tutor in /chat (already had mic), Scholarship finder (/scholarships), Notes marketplace (/notes-market) — v32 name forces purge of v31 caches.
 // v31: Full department coverage in /quiz — WAEC 20 + NECO 20 subjects x 20 Qs, JAMB 19 subjects x 10 Qs, Arts/Commercial/Science filters — v31 name forces purge of v30 caches.
+// v46: Notes Market withdrawal fee — 15% on withdrawals (min ₦50, no cap), fee added on top of payout and deducted from Available, fee + payout breakdown in UI/ledger, fee_naira/payout_naira columns — v46 name forces purge of v45 caches.
 // v30: Retry remix — failing an exam/quiz/study quiz and retrying auto-generates a new random set (subset + shuffled questions/options, never the same sequence twice) — v30 name forces purge of v29 caches.
 const CORE_ASSETS = [
   "/manifest.webmanifest",
