@@ -184,6 +184,21 @@ export const decidePaymentRequest = createServerFn({ method: "POST" })
       })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    try {
+      const { data: rows } = await (context.supabase as any).from("payment_requests").select("user_id,plan").eq("id", data.id).limit(1);
+      const row = (rows as any[])?.[0];
+      if (row?.user_id) {
+        await (context.supabase as any).from("notifications").insert({
+          user_id: row.user_id,
+          kind: "payment",
+          title: data.decision === "approved" ? "Premium activated" : "Premium request rejected",
+          body: data.decision === "approved"
+            ? `Your payment (${row.plan}) was confirmed. Premium is now active — your points help sellers earn too.`
+            : `Your payment (${row.plan}) was rejected. ${data.adminNotes ?? "Check the Pricing page."}`,
+          href: "/notes-market",
+        });
+      }
+    } catch {}
     return { ok: true };
   });
 

@@ -110,7 +110,7 @@ export const setUserTier = createServerFn({ method: "POST" })
         kind: "payment",
         title: data.tier === "free" ? "Premium revoked" : "Premium updated",
         body: data.tier === "free" ? "Your premium access has been removed." : `Your access is now ${data.tier === "lecturer" ? "Professor" : "Basic"}${update.subscription_expires_at ? " — expires " + new Date(update.subscription_expires_at).toLocaleDateString() : " (lifetime)"}.`,
-        href: "/pricing",
+        href: "/notes-market",
       });
     } catch {}
     return profile;
