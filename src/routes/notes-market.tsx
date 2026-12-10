@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
+import { reviewSubmittedNote } from "@/lib/notes-review.functions";
 import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
@@ -69,6 +71,8 @@ type Listing = {
   sellerName: string;
   verified: boolean;
   verifiedBy: string | null;
+  reviewStatus?: ReviewStatus;
+  reviewNote?: string | null;
   createdAt: number;
   coverUrl?: string | null;
 };
@@ -89,6 +93,8 @@ export const MAX_NOTE_PRICE_NAIRA = 1500; // Price cap for every note: \u20a60 (
 export const MAX_NOTE_POINTS = 1500; // at 1 pt = \u20a61, so 0\u20131,500 pts max per note
 export const WITHDRAWAL_FEE_PERCENT = 15; // 15% fee on every withdrawal so Augur covers Paystack/transfer costs
 export const WITHDRAWAL_FEE_MIN_NAIRA = 50; // minimum fee ₦50 (covers transfer cost on small payouts)
+export const MIN_WITHDRAWAL_PAYOUT_NAIRA = 1000; // minimum amount the seller must RECEIVE (payout) — fee is added on top, no maximum cap
+export type ReviewStatus = "approved" | "pending_review" | "rejected";
 export function withdrawalFeeNaira(payoutNaira: number): number {
   const p = Math.floor(Number(payoutNaira) || 0);
   if (p <= 0) return 0;
@@ -320,6 +326,8 @@ function rowToListing(r: any): Listing {
     priceNaira: Math.min(MAX_NOTE_PRICE_NAIRA, Math.max(0, Number(r.price_naira ?? 0))), sellerId: r.seller_id ?? null,
     sellerName: r.seller_name ?? "Student", verified: !!r.verified,
     verifiedBy: r.verified_by ?? null,
+    reviewStatus: ((r.review_status ?? "approved") as string) as ReviewStatus,
+    reviewNote: r.review_note ?? null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : 0,
     coverUrl: (r.cover_url ?? r.coverUrl ?? null) as string | null,
   };
@@ -330,7 +338,7 @@ function listingToRow(l: Listing, userId: string, sellerName: string) {
     title: l.title, course_code: l.courseCode, subject: l.subject, exam_board: l.examBoard ?? "university",
     description: l.description, content: l.content, price_naira: l.priceNaira,
     seller_id: userId, seller_name: sellerName,
-    verified: !!l.verified, verified_by: l.verifiedBy ?? null,
+    verified: !!l.verified, verified_by: l.verifiedBy ?? null, review_status: (l.reviewStatus ?? "pending_review") as ReviewStatus,
   };
 }
 
@@ -555,6 +563,44 @@ function NotesMarketPage() {
     return () => { cancelled = true; };
   }, [user]);
 
+  // Oga AI review runner: ask the server to read one pending note now.
+  const reviewNowFn = useServerFn(reviewSubmittedNote);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const reviewAttempted = useRef<Set<string>>(new Set());
+  const runReview = async (id: string): Promise<string> => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return "pending";
+    setReviewing(id);
+    try {
+      const r: any = await reviewNowFn({ data: { id } });
+      const shared = await fetchShared();
+      if (shared.ok) { setListings(shared.rows); setUsingSupabase(true); saveLocal(shared.rows); }
+      if (r?.status === "approved") {
+        alert("Oga AI approved your note — it is LIVE on the market board now.");
+        void notifyNotes("payment", "Your note is live — " + (r.title ?? ""), "Oga AI read your note and approved it. It is now live on the market board.");
+      } else if (r?.status === "rejected") {
+        alert("Oga AI needs changes on this note: " + (r.reason || "please fix it and resubmit."));
+      }
+      return (r?.status as string) ?? "pending";
+    } catch {
+      return "pending";
+    } finally {
+      setReviewing(null);
+    }
+  };
+
+  // Auto-check my pending notes once per page load (covers the ~30 min window).
+  useEffect(() => {
+    if (!user) return;
+    const mine = listings.filter((l) => l.sellerId === user.id && (l.reviewStatus ?? "approved") === "pending_review");
+    for (const l of mine) {
+      if (!reviewAttempted.current.has(l.id)) {
+        reviewAttempted.current.add(l.id);
+        void runReview(l.id);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, listings.length]);
+
   // Admin (owner) — unlimited: download any note free, no group limit, no reopen charge.
   useEffect(() => {
     let cancelled = false;
@@ -676,9 +722,9 @@ function NotesMarketPage() {
     if (!user) { alert("Sign in to withdraw."); return; }
     const payoutReq = Math.floor(Number(wForm.amount) || 0);
     const acct = wForm.accountNumber.replace(/\s/g, "");
-    if (payoutReq < 100) { alert("Minimum withdrawal is \u20a6100 payout. With the 15% fee (min \u20a650, no cap) the total deducted from Available will be at least \u20a6150."); return; }
+    if (payoutReq < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout. With the 15% fee (min ₦50, no cap) the total deducted from Available will be at least ₦${(MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)).toLocaleString()}.`); return; }
     const { payout, fee, gross: amount } = withdrawalBreakdown(payoutReq);
-    if (payout <= 0) { alert("Withdrawal amount is too small after the 15% fee. Use at least \u20a6100."); return; }
+    if (payout < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout.`); return; }
     if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee \u20a6" + fee + " + payout \u20a6" + payout + " = \u20a6" + amount + " deducted, you have \u20a6" + wallet.balance + "."); return; }
     if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
     const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
@@ -807,7 +853,7 @@ function NotesMarketPage() {
       examBoard: form.examBoard,
       description: form.description.trim(), content: form.content, priceNaira: price,
       sellerId: user?.id ?? null, sellerName: user ? ((user.user_metadata as any)?.full_name ?? user.email ?? "You") : "Guest",
-      verified: false, verifiedBy: null, createdAt: Date.now(),
+      verified: false, verifiedBy: null, createdAt: Date.now(), reviewStatus: "pending_review" as ReviewStatus,
     };
 
     if (usingSupabase && user) {
@@ -822,7 +868,9 @@ function NotesMarketPage() {
           saveLocal(next);
           setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" });
           setShowUpload(false);
-          alert("Published — visible on every device signed in.");
+          void notifyNotes("payment", "Oga AI is reviewing your note — " + mine.title, "Submitted. Oga AI reads every note before it goes live — usually a few minutes, up to about 30 minutes. You'll get a notice here when it's live or if it needs changes.");
+          alert("Submitted — Oga AI is reading your note now. Usually a few minutes, up to ~30 minutes. It is NOT on the market board yet. We'll notify you here when it's live.");
+          if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id)) void runReview(row.id);
           return;
         }
       } catch { /* fall through to local */ }
@@ -942,19 +990,21 @@ function NotesMarketPage() {
     }
   };
 
+  const isApproved = (l: Listing) => (l.reviewStatus ?? "approved") === "approved";
+  const visibleListings = useMemo(() => listings.filter((l) => isApproved(l) || (user && l.sellerId === user.id) || isAdminUser), [listings, user?.id, isAdminUser]);
   const boardCounts = useMemo(() => {
-    const m: Record<string, number> = { all: listings.length, university: 0, jamb: 0, waec: 0, neco: 0 };
-    listings.forEach((l) => { const b = (l.examBoard ?? "university") as string; m[b] = (m[b] || 0) + 1; });
+    const m: Record<string, number> = { all: visibleListings.filter(isApproved).length, university: 0, jamb: 0, waec: 0, neco: 0 };
+    visibleListings.filter(isApproved).forEach((l) => { const b = (l.examBoard ?? "university") as string; m[b] = (m[b] || 0) + 1; });
     return m;
-  }, [listings]);
+  }, [visibleListings]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let rows = listings;
+    let rows = visibleListings;
     if (boardFilter !== "all") rows = rows.filter((l) => (l.examBoard ?? "university") === boardFilter);
     if (q) rows = rows.filter((l) => [l.title, l.courseCode, l.subject, l.description, EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]].join(" ").toLowerCase().includes(q));
     return [...rows].sort((a, b) => Number(b.verified) - Number(a.verified) || b.createdAt - a.createdAt);
-  }, [listings, query, boardFilter]);
+  }, [visibleListings, query, boardFilter]);
 
   const gateChecks = {
     signedIn: !!user,
@@ -1105,7 +1155,8 @@ function NotesMarketPage() {
               <div className="sm:col-span-2"><label className={labelCls}>Short description</label><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={inputCls} placeholder="What does it cover?" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Notes text (paste your handout text)</label><textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={6} className={inputCls} placeholder="Paste your notes here. Buyers download this as a text file." /></div>
             </div>
-            <button onClick={upload} disabled={!form.title.trim() || !form.courseCode.trim() || !form.content.trim()} className="mt-4 w-full min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">Publish listing</button>
+            <button onClick={upload} disabled={!form.title.trim() || !form.courseCode.trim() || !form.content.trim()} className="mt-4 w-full min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">Submit for Oga AI review</button>
+            <p className="mt-2 text-[11px] text-muted-foreground">Oga AI reads every note — and every update — before it goes live. Usually a few minutes, up to ~30 minutes; you'll get a notice here when it's live or if it needs changes. AI checks quality and policy; it cannot prove who wrote the note.</p>
           </div>
         )}
 
@@ -1124,9 +1175,9 @@ function NotesMarketPage() {
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < 100} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
+              <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
               <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
-              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦100 payout. 15% fee (min ₦50, no cap) added on top and deducted from Available balance. Status: Requested · Processing · Paid · Failed.</span>
+              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦1,000 payout (fee added on top, deducted from Available). 15% fee (min ₦50, no cap). Status: Requested · Processing · Paid · Failed.</span>
             </div>
             {showBuyPoints && (
               <div className="mt-3 rounded-2xl border border-violet-500/30 bg-background/60 p-4">
@@ -1209,7 +1260,9 @@ function NotesMarketPage() {
                   </div>
                   <h2 className="mt-3 font-display text-lg font-semibold">{l.title}</h2>
                   <p className="text-xs text-muted-foreground">by {l.sellerName}{" "}{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />} · {l.subject}</p>
-                  {!!user && l.sellerId === user.id && (<p className="mt-1 text-[11px] text-muted-foreground">Your note — published notes cannot be deleted. Only an admin can remove a note.</p>)}
+                  {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "pending_review" && (<p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{reviewing === l.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null} Oga AI reviewing — up to ~30 min. Not on the market board yet.</p>)}
+                  {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "rejected" && (<p className="mt-1 text-[11px] font-semibold text-rose-400">Needs changes: {l.reviewNote || "Oga AI could not approve this note."} Fix it and resubmit.</p>)}
+                  {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "approved" && (<p className="mt-1 text-[11px] text-muted-foreground">Your note — published notes cannot be deleted. Only an admin can remove a note.</p>)}
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
                   {l.priceNaira > 0 && isOwned && (
                     <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
@@ -1232,7 +1285,15 @@ function NotesMarketPage() {
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button onClick={() => setSelected(l)} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">View note</button>
-                    {isOwned ? (
+                    {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "rejected" && (
+                      <button onClick={() => { setForm({ title: l.title, courseCode: l.courseCode, subject: l.subject, examBoard: (l.examBoard ?? "university") as ExamBoard, department: "all", description: l.description, content: l.content, price: String(l.priceNaira) }); setShowUpload(true); }} className="inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold">Fix &amp; resubmit</button>
+                    )}
+                    {!!user && l.sellerId === user.id && (l.reviewStatus ?? "approved") === "pending_review" && (
+                      <button onClick={() => void runReview(l.id)} disabled={reviewing === l.id} className="inline-flex min-h-[44px] items-center rounded-full border border-primary px-4 py-2 text-xs font-semibold disabled:opacity-50">{reviewing === l.id ? "Checking..." : "Check review status"}</button>
+                    )}
+                    {(l.reviewStatus ?? "approved") !== "approved" ? (
+                      <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-muted-foreground">{(l.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI" : "Not live — needs changes"}</span>
+                    ) : isOwned ? (
                       <button onClick={() => downloadText(l)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
                       <>
@@ -1301,6 +1362,11 @@ function NotesMarketPage() {
                 <button onClick={() => setSelected(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border"><X className="h-4 w-4" /></button>
               </div>
               {isDemoListing(selected) && (<div className="mt-3"><DemoNoteBanner /></div>)}
+              {(selected.reviewStatus ?? "approved") !== "approved" && (
+                <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5">
+                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">{(selected.reviewStatus ?? "approved") === "pending_review" ? "Oga AI is reviewing this note — usually a few minutes, up to ~30 minutes. It is not on the market board yet." : "Oga AI needs changes: " + (selected.reviewNote || "please fix it and resubmit.")}</p>
+                </div>
+              )}
               <div className="mt-3"><NoteCover listing={selected} compact /></div>
               <p className="mt-3 text-sm text-muted-foreground">{selected.description}</p>
               <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground font-sans">{selected.content}</pre>
@@ -1326,7 +1392,9 @@ function NotesMarketPage() {
                 </div>
               )}
               <div className="mt-4 flex flex-wrap gap-2">
-                {(selected.priceNaira <= 0 || owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) ? (
+                {(selected.reviewStatus ?? "approved") !== "approved" ? (
+                  <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground">{(selected.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI review" : "Not live — needs changes"}</span>
+                ) : (selected.priceNaira <= 0 || owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) ? (
                   <button onClick={() => downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
                   <>
@@ -1338,9 +1406,7 @@ function NotesMarketPage() {
                     )}
                   </>
                 )}
-                {isLecturer && !selected.verified && (
-                  <button onClick={() => verify(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald-500/50 px-5 py-2.5 text-sm font-semibold"><BadgeCheck className="h-4 w-4" /> Verify as lecturer</button>
-                )}
+
                 {!user && (
                   <Link to="/auth" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-5 py-2.5 text-sm font-semibold"><LogIn className="h-4 w-4" /> Sign in to buy</Link>
                 )}
