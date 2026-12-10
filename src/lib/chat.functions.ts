@@ -1,3 +1,4 @@
+import { inferAcademicStage, findTimetable, stagePromptBlock, timetablePromptBlock } from "@/lib/academic-stage";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -477,6 +478,16 @@ async function studentContext(supabase: any, userId: string) {
   if (memory) {
     block += `\n\nWHAT YOU ALREADY KNOW ABOUT THIS STUDENT from all your past conversations. Treat it as true, refer back to it naturally, and continue from where you both stopped.\n${memory}`;
   }
+  try {
+    const stageProfile: any = { study_type: s.track, track: s.track, level: p.level || s.level, department: s.department, school: p.school || s.school, created_at: (s as any).created_at ?? null };
+    const suggestion = inferAcademicStage(stageProfile, {});
+    let tt: any = null;
+    try {
+      const ttq: any = await supabase.from("academic_timetables").select("*").eq("body", String(s.track || "university")).limit(1).maybeSingle();
+      if (ttq?.data) tt = ttq.data;
+    } catch {}
+    block += "\n\n" + stagePromptBlock(stageProfile, suggestion) + "\n" + timetablePromptBlock(tt ?? findTimetable(String(s.track || "university"), p.school || s.school, null));
+  } catch {}
   return block;
 }
 
