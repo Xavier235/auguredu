@@ -4,6 +4,10 @@
  *
  * Public key (browser): VITE_PAYSTACK_PUBLIC_KEY
  * Secret key (server): PAYSTACK_SECRET_KEY — never expose to frontend.
+ * SETTLEMENT: every payment (notes, points, Premium plans) settles in the
+ * business Paystack account tied to this public key. There is deliberately
+ * NO split payment, subaccount or bearer to sellers — seller earnings are
+ * internal wallet credits that sellers withdraw via the wallet flow.
  * Webhook secret: PAYSTACK_WEBHOOK_SECRET
  * Inline popup: v2 CDN https://js.paystack.co/v2/inline.js defines window.PaystackPop class.
  * v2 API: const popup = new PaystackPop(); popup.newTransaction({...}).

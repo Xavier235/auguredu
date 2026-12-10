@@ -84,6 +84,8 @@ export const initializePaystackPayment = createServerFn({ method: "POST" })
           user_id: userId,
           amount_naira: amountNaira,
           medium: "auguredu_paystack",
+          // Settles in the business Paystack account — no split to any subaccount.
+          settles_to: "business_paystack_account",
         },
         callback_url:
           (process.env.PAYSTACK_CALLBACK_URL || "").trim() || undefined,

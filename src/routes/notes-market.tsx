@@ -30,20 +30,8 @@ export const EXAM_BOARD_LABEL: Record<ExamBoard, string> = {
   neco: "NECO",
 };
 
-// Where the exam notes below come from — official syllabus/topic lists, summarized
-// in our own words (no past-question text is copied).
-export const EXAM_SOURCES: Record<Exclude<ExamBoard, "university">, { name: string; url: string; note: string }> = {
-  jamb: { name: "JAMB IBASS e-syllabus", url: "https://ibass.jamb.gov.ng/e-syllabus", note: "Official UTME subject syllabuses and recommended texts." },
-  waec: { name: "WAEC WASSCE syllabuses", url: "https://www.waecnigeria.org/article/wassce-syllabuses-2017-2019", note: "Official WASSCE subject syllabuses from WAEC Nigeria." },
-  neco: { name: "NECO SSCE exams & syllabus", url: "https://neco.gov.ng/exams", note: "NECO SSCE subjects and syllabus guide (syllabus sold at \u20a62,000/copy)." },
-};
-export function examSourceFor(l: Listing): { name: string; url: string } | null {
-  if (l.sourceName && l.sourceUrl) return { name: l.sourceName, url: l.sourceUrl };
-  const b = (l.examBoard ?? "university") as ExamBoard;
-  if (b === "university") return null;
-  const src = EXAM_SOURCES[b];
-  return { name: src.name, url: src.url };
-}
+// Exam notes are original summaries written by Augur.edu for the marketplace.
+// No JAMB/WAEC/NECO site names or links are shown on the marketplace.
 // Subjects shared with the quiz bank (examBank.ts) grouped by department.
 export const EXAM_NOTES_SUBJECTS: { subject: string; departments: string[] }[] = [
   { subject: "Use of English", departments: ["Arts", "Commercial", "Science"] },
@@ -83,8 +71,6 @@ type Listing = {
   verifiedBy: string | null;
   createdAt: number;
   coverUrl?: string | null;
-  sourceName?: string | null;
-  sourceUrl?: string | null;
 };
 
 const LS_KEY = "auguredu_notes_market_v1";
@@ -264,11 +250,19 @@ const SEEDS: Listing[] = [
   { id: "seed-5", title: "JAMB Physics — Mechanics & Waves crash notes", courseCode: "JAMB/PHY", subject: "Physics", description: "Newton laws, moments and wave formulae with worked drills for JAMB.", content: "JAMB Physics crash notes:\n1. F = ma, moment = F x distance; equilibrium needs resultant force and moment zero.\n2. Work-energy: KE = 1/2 mv^2.\n3. Waves: v = f x lambda; echo time = 2d / v.\nDrill: 5 kg at 10 m/s — KE? Answer: 250 J.", priceNaira: 800, sellerId: null, sellerName: "Seyi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 5 },
   { id: "seed-6", title: "WAEC Chemistry — Acids, Bases & Salts", courseCode: "WAEC/CHEM", subject: "Chemistry", description: "pH, indicators and salt preparation in WAEC theory style.", content: "WAEC Chemistry notes:\n1. pH < 7 acidic, > 7 alkaline; indicators show the pH range.\n2. Soluble salts: precipitation method; insoluble salts: acid + metal, then filter.\n3. Neutralisation: acid + base -> salt + water.\nTip: write equations with state symbols.", priceNaira: 700, sellerId: null, sellerName: "Ngozi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 6 },
   { id: "seed-7", title: "NECO Biology — Cell & Transport summary", courseCode: "NECO/BIO", subject: "Biology", description: "Cell organelles, diffusion and active transport for NECO objective.", content: "NECO Biology notes:\n1. Organelles: nucleus (control), ribosome (protein), mitochondria (energy).\n2. Diffusion: high to low concentration; needs no energy.\n3. Active transport: low to high concentration; needs energy (ATP).\nDrill: which needs energy? Answer: active transport.", priceNaira: 600, sellerId: null, sellerName: "Emeka (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 7 },
-  { id: "seed-8", title: "JAMB Use of English — Concord & Idioms pack", courseCode: "JAMB/ENG", subject: "Use of English", description: "Grammatical concord, prepositions and idioms with past-style drills.", content: "JAMB English pack:\n1. Neither...nor / either...or: the verb agrees with the nearer subject.\n2. Prepositions: agree TO, congratulate ON, depend ON.\n3. Idioms: 'burn the candle at both ends' = work excessively hard.\nPractice: Neither the principal nor the teachers ___ present. Answer: were.", priceNaira: 500, sellerId: null, sellerName: "Halima (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 8, sourceName: "JAMB IBASS e-syllabus", sourceUrl: "https://ibass.jamb.gov.ng/e-syllabus" },
-  { id: "seed-9", title: "JAMB Biology — Cells & Nutrition drill notes", courseCode: "JAMB/BIO", subject: "Biology", description: "Cell structure, enzymes and plant/animal nutrition — mapped to the JAMB Biology syllabus topics.", content: "JAMB Biology drill notes (summarized from JAMB syllabus topics):\n1. Cell: nucleus controls the cell; chloroplast site of photosynthesis; mitochondria release energy.\n2. Enzymes: lower activation energy; pH and temperature change their rate; denatured enzymes stop working.\n3. Nutrition: photosynthesis needs light, water, CO2 and chlorophyll; animals need carbohydrates, proteins, fats, vitamins and minerals.\nTry: a leaf kept in darkness has no starch — why? Light is needed for photosynthesis.", priceNaira: 600, sellerId: null, sellerName: "Ibrahim (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 9, sourceName: "JAMB IBASS e-syllabus", sourceUrl: "https://ibass.jamb.gov.ng/e-syllabus" },
-  { id: "seed-10", title: "WAEC Mathematics — Number, Algebra & Geometry", courseCode: "WAEC/MTH", subject: "Mathematics", description: "Number bases, sequences, algebra and plane geometry — in WAEC syllabus order.", content: "WAEC Mathematics notes (summarized from the WAEC WASSCE syllabus):\n1. Number bases: convert to base 10 first, then work the operation — e.g. 1011_2 = 11_10.\n2. Sequences: AP nth term = a + (n-1)d; GP multiplies by the common ratio each step.\n3. Indices: a^m x a^n = a^(m+n); (a^m)^n = a^(mn).\n4. Geometry: angles in a triangle add to 180 degrees; alternate angles on parallel lines are equal.\nTry: 7th term of 3, 7, 11, ...? d = 4, a = 3, so 3 + 6x4 = 27.", priceNaira: 700, sellerId: null, sellerName: "Chidi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 10, sourceName: "WAEC WASSCE syllabuses", sourceUrl: "https://www.waecnigeria.org/article/wassce-syllabuses-2017-2019" },
-  { id: "seed-11", title: "NECO English Language — Comprehension & Summary tips", courseCode: "NECO/ENG", subject: "English Language", description: "Comprehension reading, summary writing and oral forms for NECO candidates.", content: "NECO English notes (summarized from the NECO SSCE subject list and syllabus guide):\n1. Comprehension: read the questions first, skim the passage, then answer in your own words.\n2. Summary: pick the main ideas of each paragraph, keep the title, write in your own words — do not copy sentences.\n3. Oral forms: know words for stress, intonation, and sounds that change at word boundaries.\nTry: your summary should be about one-third the length of the original.", priceNaira: 500, sellerId: null, sellerName: "Amina (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 11, sourceName: "NECO SSCE exams & syllabus", sourceUrl: "https://neco.gov.ng/exams" },
-  { id: "seed-12", title: "NECO Chemistry — Separation, Acids & Metals", courseCode: "NECO/CHEM", subject: "Chemistry", description: "Separation techniques, acid-base reactions and reactivity — NECO objective style.", content: "NECO Chemistry notes (summarized from the NECO SSCE syllabus guide):\n1. Separation: filtration for insoluble solids, evaporation to get salt from solution, distillation for liquids with different boiling points.\n2. Acids and bases: acid + metal -> salt + hydrogen; acid + base -> salt + water.\n3. Reactivity: potassium and sodium react fast with water; copper barely reacts — that is why copper is used for wires.\nTry: how do you get salt from seawater? Evaporate or distil — both use the boiling point difference.", priceNaira: 600, sellerId: null, sellerName: "Bello (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "neco", createdAt: 12, sourceName: "NECO SSCE exams & syllabus", sourceUrl: "https://neco.gov.ng/exams" },
+  { id: "seed-8", title: "JAMB Use of English — Concord & Idioms pack", courseCode: "JAMB/ENG", subject: "Use of English", description: "Grammatical concord, prepositions and idioms with past-style drills.", content: "JAMB English pack:\n1. Neither...nor / either...or: the verb agrees with the nearer subject.\n2. Prepositions: agree TO, congratulate ON, depend ON.\n3. Idioms: 'burn the candle at both ends' = work excessively hard.\nPractice: Neither the principal nor the teachers ___ present. Answer: were.", priceNaira: 500, sellerId: null, sellerName: "Halima (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 8 },
+  { id: "seed-9", title: "JAMB Biology — Cells & Nutrition drill notes", courseCode: "JAMB/BIO", subject: "Biology", description: "Cell structure, enzymes and plant/animal nutrition — mapped to the JAMB Biology syllabus topics.", content: "JAMB Biology drill notes:\n1. Cell: nucleus controls the cell; chloroplast site of photosynthesis; mitochondria release energy.\n2. Enzymes: lower activation energy; pH and temperature change their rate; denatured enzymes stop working.\n3. Nutrition: photosynthesis needs light, water, CO2 and chlorophyll; animals need carbohydrates, proteins, fats, vitamins and minerals.\nTry: a leaf kept in darkness has no starch — why? Light is needed for photosynthesis.", priceNaira: 600, sellerId: null, sellerName: "Ibrahim (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 9 },
+  { id: "seed-10", title: "WAEC Mathematics — Number, Algebra & Geometry", courseCode: "WAEC/MTH", subject: "Mathematics", description: "Number bases, sequences, algebra and plane geometry — in WAEC syllabus order.", content: "WAEC Mathematics notes:\n1. Number bases: convert to base 10 first, then work the operation — e.g. 1011_2 = 11_10.\n2. Sequences: AP nth term = a + (n-1)d; GP multiplies by the common ratio each step.\n3. Indices: a^m x a^n = a^(m+n); (a^m)^n = a^(mn).\n4. Geometry: angles in a triangle add to 180 degrees; alternate angles on parallel lines are equal.\nTry: 7th term of 3, 7, 11, ...? d = 4, a = 3, so 3 + 6x4 = 27.", priceNaira: 700, sellerId: null, sellerName: "Chidi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 10 },
+  { id: "seed-11", title: "NECO English Language — Comprehension & Summary tips", courseCode: "NECO/ENG", subject: "English Language", description: "Comprehension reading, summary writing and oral forms for NECO candidates.", content: "NECO English notes:\n1. Comprehension: read the questions first, skim the passage, then answer in your own words.\n2. Summary: pick the main ideas of each paragraph, keep the title, write in your own words — do not copy sentences.\n3. Oral forms: know words for stress, intonation, and sounds that change at word boundaries.\nTry: your summary should be about one-third the length of the original.", priceNaira: 500, sellerId: null, sellerName: "Amina (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 11 },
+  { id: "seed-12", title: "NECO Chemistry — Separation, Acids & Metals", courseCode: "NECO/CHEM", subject: "Chemistry", description: "Separation techniques, acid-base reactions and reactivity — NECO objective style.", content: "NECO Chemistry notes:\n1. Separation: filtration for insoluble solids, evaporation to get salt from solution, distillation for liquids with different boiling points.\n2. Acids and bases: acid + metal -> salt + hydrogen; acid + base -> salt + water.\n3. Reactivity: potassium and sodium react fast with water; copper barely reacts — that is why copper is used for wires.\nTry: how do you get salt from seawater? Evaporate or distil — both use the boiling point difference.", priceNaira: 600, sellerId: null, sellerName: "Bello (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "neco", createdAt: 12 },
+  { id: "seed-13", title: "WAEC English Language — Comprehension & Summary made simple", courseCode: "WAEC/ENG", subject: "English Language", description: "How to read comprehension passages, summarise in your own words, and avoid losing marks in the oral forms section.", content: "WAEC English pack:\n1. Comprehension: read the questions BEFORE the passage, underline keywords, then skim once and answer in short complete sentences.\n2. Summary: find the main idea of each paragraph (usually the first or last sentence), drop examples and details, and write in your own words.\n3. Oral forms: know word/letter sounds, stress patterns, and silent letters — e.g. 'knight' (k is silent), 'write' (w silent).\nTry: keep your summary to about one-third of the original passage length.", priceNaira: 600, sellerId: null, sellerName: "Funmi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 13 },
+  { id: "seed-14", title: "JAMB Mathematics — Algebra & Number Bases drills", courseCode: "JAMB/MTH", subject: "Mathematics", description: "Indices, logarithms, sequences and base conversions with step-by-step worked examples.", content: "JAMB Mathematics pack:\n1. Number bases: convert everything to base 10 first, then do the operation. 1101_2 = 13_10.\n2. Indices: x^a x^b = x^(a+b); (x^a)^b = x^(ab); x^-n = 1/x^n.\n3. Logs: log(ab) = log a + log b; log a^m = m log a.\n4. AP: nth term = a + (n-1)d. GP: nth term = ar^(n-1).\nTry: 5th term of 2, 6, 10, ...? d = 4, so 2 + 4x4 = 18.", priceNaira: 750, sellerId: null, sellerName: "Kola (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 14 },
+  { id: "seed-15", title: "NECO Physics — Motion, Force & Pressure notes", courseCode: "NECO/PHY", subject: "Physics", description: "Speed, velocity, acceleration, F = ma, density and pressure — the core NECO objective topics in plain language.", content: "NECO Physics pack:\n1. Motion: speed = distance/time; velocity = displacement/time; acceleration = change in velocity/time.\n2. Newton's second law: F = ma — double the force, double the acceleration for the same mass.\n3. Density: mass/volume. Water is 1000 kg/m3.\n4. Pressure: force/area — a sharp needle has tiny area, so pressure is huge.\nTry: a car travels 100 m in 5 s — speed? 20 m/s.", priceNaira: 650, sellerId: null, sellerName: "Yusuf (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 15 },
+  { id: "seed-16", title: "WAEC Geography — Maps, Weather & Climate", courseCode: "WAEC/GEO", subject: "Geography", description: "Map reading, weather elements and climate regions — WAEC theory and objective in one pack.", content: "WAEC Geography pack:\n1. Maps: use scale (1 cm = X km), compass bearings, and grid references (eastings before northings).\n2. Weather elements: temperature, rainfall, humidity, wind, pressure — and instruments that measure each.\n3. Climate: equatorial (hot, wet all year), savanna (wet/dry seasons), desert (very low rain).\n4. Rocks: igneous (volcanic, hard), sedimentary (layered, e.g. limestone), metamorphic (changed by heat/pressure).\nTry: which climate has two rainy peaks? Savanna — bimodal rainfall.", priceNaira: 700, sellerId: null, sellerName: "Hauwa (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 16 },
+  { id: "seed-17", title: "JAMB Literature in English — Prose, Poetry & Drama guide", courseCode: "JAMB/LIT", subject: "Literature in English", description: "Themes, characters and literary devices for the JAMB Literature syllabus — plus how to answer unseen passages.", content: "JAMB Literature pack:\n1. Prose: novels — themes (colonialism, betrayal, ambition), characters (hero, foil, protagonist), and narration (first/third person).\n2. Poetry: devices — metaphor, simile, personification, alliteration; tone and mood; imagery.\n3. Drama: playwright, acts/scenes, chorus, soliloquy (speaking alone), aside (speaking to the audience).\n4. Unseen passages: read the title and questions first, note themes, then answer in your own words.\nTry: 'He is a lion in the assembly' — what device? Metaphor.", priceNaira: 550, sellerId: null, sellerName: "Bola (demo)", verified: false, verifiedBy: null, examBoard: "jamb", createdAt: 17 },
+  { id: "seed-18", title: "NECO Economics — Demand, Supply & Market Structures", courseCode: "NECO/ECO", subject: "Economics", description: "Law of demand and supply, elasticity, and market types — written in simple exam-ready language.", content: "NECO Economics pack:\n1. Demand: the more the price, the less people buy (inverse relationship). Shifters: income, tastes, price of substitutes.\n2. Supply: the more the price, the more producers sell. Shifters: cost of inputs, technology, number of sellers.\n3. Equilibrium: demand = supply at the market price.\n4. Markets: perfect competition (many sellers, same product), monopoly (one seller), oligopoly (a few big sellers).\nTry: if the price of garri rises, what happens to demand for yam? It rises — substitutes.", priceNaira: 700, sellerId: null, sellerName: "Tunde (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "neco", createdAt: 18 },
+  { id: "seed-19", title: "WAEC Agricultural Science — Crops, Soils & Livestock", courseCode: "WAEC/AGR", subject: "Agricultural Science", description: "Soil types, crop production and livestock management — the WAEC agriculture syllabus in short notes.", content: "WAEC Agriculture pack:\n1. Soils: loam (best for crops), clay (hard, holds water), sand (loose, drains fast). Improve soil with manure and compost.\n2. Crop production: land preparation, seed selection, spacing, weeding, pest control, harvesting.\n3. Livestock: cattle (beef/dairy), poultry (broilers/layers), goats/sheep — feed, housing and disease prevention.\n4. Composting turns crop remains into manure and improves soil fertility.\nTry: why is loam ideal? It balances air, water and nutrients.", priceNaira: 600, sellerId: null, sellerName: "Efe (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 19 },
+  { id: "seed-20", title: "JAMB Chemistry — Atomic Structure & Mole Concept", courseCode: "JAMB/CHEM", subject: "Chemistry", description: "Subatomic particles, electron arrangement, and mole calculations with easy worked examples.", content: "JAMB Chemistry pack:\n1. Atom: protons + neutrons = nucleus; electrons orbit. Atomic number = protons; mass number = protons + neutrons.\n2. Electron arrangement (1-8 rule for first levels): 2, 8, 8... e.g. sodium (11) = 2,8,1.\n3. Moles: moles = mass / molar mass; moles = volume / 24 dm3 at RTP (room temperature and pressure).\n4. Avogadro constant: 1 mole = 6.02 x 10^23 particles.\nTry: 4 g of hydrogen (H2, Mr = 2) — moles? 4/2 = 2 moles.", priceNaira: 750, sellerId: null, sellerName: "Segun (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 20 },
 ];
 
 function loadLocal(): Listing[] {
@@ -294,8 +288,7 @@ function saveOwned(o: Record<string, boolean>) {
 }
 
 function downloadText(l: Listing) {
-  const src = examSourceFor(l);
-  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}${src ? `\nSource: ${src.name} — ${src.url}` : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
+  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -315,8 +308,6 @@ function rowToListing(r: any): Listing {
     verifiedBy: r.verified_by ?? null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : 0,
     coverUrl: (r.cover_url ?? r.coverUrl ?? null) as string | null,
-    sourceName: (r.source_name ?? r.sourceName ?? null) as string | null,
-    sourceUrl: (r.source_url ?? r.sourceUrl ?? null) as string | null,
   };
 }
 
@@ -354,11 +345,18 @@ async function seedOnceIfEmpty(userName: string): Promise<Listing[] | null> {
         : s.id === "seed-9" ? "a0000000-0000-4000-8000-000000000009"
         : s.id === "seed-10" ? "a0000000-0000-4000-8000-000000000010"
         : s.id === "seed-11" ? "a0000000-0000-4000-8000-000000000011"
+        : s.id === "seed-13" ? "a0000000-0000-4000-8000-000000000013"
+        : s.id === "seed-14" ? "a0000000-0000-4000-8000-000000000014"
+        : s.id === "seed-15" ? "a0000000-0000-4000-8000-000000000015"
+        : s.id === "seed-16" ? "a0000000-0000-4000-8000-000000000016"
+        : s.id === "seed-17" ? "a0000000-0000-4000-8000-000000000017"
+        : s.id === "seed-18" ? "a0000000-0000-4000-8000-000000000018"
+        : s.id === "seed-19" ? "a0000000-0000-4000-8000-000000000019"
+        : s.id === "seed-20" ? "a0000000-0000-4000-8000-000000000020"
         : "a0000000-0000-4000-8000-000000000012",
       seller_name: s.sellerName, title: s.title, course_code: s.courseCode, subject: s.subject, exam_board: s.examBoard,
       description: s.description, content: s.content, price_naira: s.priceNaira,
       verified: s.verified, verified_by: s.verifiedBy,
-      source_name: (s as Listing).sourceName ?? null, source_url: (s as Listing).sourceUrl ?? null,
     }));
     await supabase.from("notes_market_listings").insert(seedRows);
     void userName;
@@ -622,10 +620,12 @@ function NotesMarketPage() {
       const email = user.email ?? "";
       if (!email) throw new Error("Your account email is missing");
       const popup = new window.PaystackPop();
+      // Business account: points purchases also settle in the Augur.edu Paystack
+      // account. Points are an internal wallet credit only.
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(pts), currency: "NGN",
         ref: `augur-points-${Date.now()}`, reference: `augur-points-${Date.now()}`,
-        metadata: { points: pts, user_id: user.id, kind: "points_purchase" },
+        metadata: { points: pts, user_id: user.id, kind: "points_purchase", settles_to: "business_paystack_account" },
         onSuccess: () => { void credit(`points purchase ${pts}pts`); },
         onCancel: () => alert("Payment cancelled."),
         onError: () => alert("Payment failed. Try again."),
@@ -868,10 +868,13 @@ function NotesMarketPage() {
       const email = user.email ?? "";
       if (!email) throw new Error("Your account email is missing");
       const popup = new window.PaystackPop();
+      // Business account: every cash payment settles in the Augur.edu Paystack
+      // account (pk_live_* key). No split/subaccount to sellers — sellers are
+      // credited internally in their wallet and withdraw via the wallet flow.
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(l.priceNaira), currency: "NGN",
         ref: `augur-notes-${Date.now()}`, reference: `augur-notes-${Date.now()}`,
-        metadata: { listing: l.id, user_id: user.id },
+        metadata: { listing: l.id, user_id: user.id, settles_to: "business_paystack_account" },
         onSuccess: () => {
           markOwned(l.id);
           void recordPurchase(l.id, l.priceNaira);
@@ -1134,7 +1137,6 @@ function NotesMarketPage() {
                   <p className="text-xs text-muted-foreground">by {l.sellerName}{" "}{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />} · {l.subject}</p>
                   {!!user && l.sellerId === user.id && (<p className="mt-1 text-[11px] text-muted-foreground">Your note — published notes cannot be deleted. Only an admin can remove a note.</p>)}
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
-                  {(() => { const src = examSourceFor(l); return src ? (<p className="mt-2 text-[11px] text-muted-foreground">Source: <a href={src.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2" onClick={(e) => e.stopPropagation()}>{src.name}</a></p>) : null; })()}
                   {l.priceNaira > 0 && isOwned && (
                     <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
                       {gFull && !isBuyer ? (
@@ -1175,17 +1177,6 @@ function NotesMarketPage() {
           </div>
         )}
 
-
-        {/* Where the exam notes come from */}
-        <section className="mt-8 rounded-3xl border border-border bg-card p-5">
-          <h2 className="font-display text-base font-semibold">Sources for JAMB · WAEC · NECO notes</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Every exam note here is summarized in our own words from the official syllabus topic lists — no past-question or textbook text is copied.</p>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>JAMB — <a href={EXAM_SOURCES.jamb.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.jamb.name}</a> · {EXAM_SOURCES.jamb.note}</li>
-            <li>WAEC — <a href={EXAM_SOURCES.waec.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.waec.name}</a> · {EXAM_SOURCES.waec.note}</li>
-            <li>NECO — <a href={EXAM_SOURCES.neco.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.neco.name}</a> · {EXAM_SOURCES.neco.note}</li>
-          </ul>
-        </section>
 
         {showVerifyGate && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3">
@@ -1238,7 +1229,6 @@ function NotesMarketPage() {
               {isDemoListing(selected) && (<div className="mt-3"><DemoNoteBanner /></div>)}
               <div className="mt-3"><NoteCover listing={selected} compact /></div>
               <p className="mt-3 text-sm text-muted-foreground">{selected.description}</p>
-              {(() => { const src = examSourceFor(selected); return src ? (<p className="mt-2 text-xs text-muted-foreground">Source: <a href={src.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{src.name}</a> — summarized in our own words; no exam past-question text copied.</p>) : null; })()}
               <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground font-sans">{selected.content}</pre>
               {!isAdminUser && selected.priceNaira > 0 && (owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) && (
                 <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
