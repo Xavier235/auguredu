@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { reviewSubmittedNote } from "@/lib/notes-review.functions";
@@ -160,7 +160,6 @@ type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
 type Withdrawal = { id: string; amountNaira: number; feeNaira?: number; payoutNaira?: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number; speed?: string };
 type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
-type NoteNotif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
 type NoteRequestRow = { id: string; requester_id: string; requester_name: string | null; title: string; subject: string; course_code: string | null; exam_board: string; department: string | null; details: string | null; status: string; created_at: string };
 const REQ_KEY = "auguredu_note_requests_v1";
 function loadRequestsLocal(): NoteRequestRow[] { try { return JSON.parse(localStorage.getItem(REQ_KEY) || "[]"); } catch { return []; } }
@@ -488,7 +487,6 @@ function NotesMarketPage() {
   const [sellerMarks, setSellerMarks] = useState<Record<string, SellerMark>>(loadSellerMarks);
   const [myProfile, setMyProfile] = useState<{ username: string | null; school: string | null; level: string | null; verifiedStudent: boolean } | null>(null);
   const [showVerifyGate, setShowVerifyGate] = useState(false);
-  const [notesNotifs, setNotesNotifs] = useState<NoteNotif[]>([]);
   const [noteRequests, setNoteRequests] = useState<NoteRequestRow[]>([]);
   const [reqDismissed, setReqDismissed] = useState<Record<string, boolean>>(loadDismissLocal);
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -499,25 +497,9 @@ function NotesMarketPage() {
     if (!user) return;
     try {
       const row = { user_id: user.id, kind, title, body, href: "/notes-market" };
-      const { data, error } = await (supabase as any).from("notifications").insert(row).select("*").maybeSingle();
-      if (!error && data) setNotesNotifs((prev) => [data as NoteNotif, ...prev].slice(0, 30));
+      await (supabase as any).from("notifications").insert(row);
     } catch { /* toast/alert already informed the buyer; notification is best-effort */ }
   };
-  const loadNotesNotifs = async () => {
-    if (!user) { setNotesNotifs([]); return; }
-    try {
-      const { data } = await (supabase as any).from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
-      const all = ((data as NoteNotif[]) ?? []).filter((n) => n.kind === "payment" || n.kind === "note_sale" || n.kind === "note_purchase" || n.href === "/notes-market");
-      setNotesNotifs(all);
-    } catch { /* ignore */ }
-  };
-  useEffect(() => {
-    if (!user) return;
-    void loadNotesNotifs();
-    const channel = (supabase as any).channel(`notif-notes-${user.id}`).on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, () => void loadNotesNotifs()).subscribe();
-    return () => { (supabase as any).removeChannel(channel); };
-  }, [user?.id]);
-
   const loadNoteRequests = async () => {
     if (!user) return;
     try {
@@ -1364,29 +1346,6 @@ function NotesMarketPage() {
           )}
 
         </div>
-
-        {user && notesNotifs.length > 0 && (
-          <section data-testid="notes-notifications" className="mt-4 rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-sm font-semibold"><Bell className="h-4 w-4 text-amber-400" /> Payments &amp; note activity {notesNotifs.some((n) => !n.read_at) ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">{notesNotifs.filter((n) => !n.read_at).length} new</span> : null}</h2>
-              {notesNotifs.some((n) => !n.read_at) && (
-                <button onClick={async () => { setNotesNotifs((prev) => prev.map((n) => n.read_at ? n : { ...n, read_at: new Date().toISOString() })); await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Check className="h-3 w-3" /> Mark all read</button>
-              )}
-            </div>
-            <div className="mt-3 space-y-2">
-              {notesNotifs.slice(0, 6).map((n) => (
-                <div key={n.id} data-testid="notes-notification" className={`rounded-xl border px-3 py-2 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium capitalize text-amber-300">{n.kind === "security" ? "Security alert" : n.kind === "note_sale" ? "Note sale" : n.kind === "note_purchase" ? "Note purchase" : "Payment"}</span>
-                    <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
-                  </div>
-                  <div className="mt-1 text-[13px] font-medium leading-snug">{n.title}</div>
-                  {n.body && <div className="mt-1 text-xs text-muted-foreground">{n.body}</div>}
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
 
         <div className="mt-4 rounded-2xl border border-border bg-card p-4">
           <h2 className="text-sm font-semibold">{"Can't find the note you're looking for?"}</h2>

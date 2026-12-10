@@ -1,8 +1,9 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v51";
+const CORE_CACHE = "augur-core-v52";
+// v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v51";
+const RUNTIME_CACHE = "augur-runtime-v52";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
