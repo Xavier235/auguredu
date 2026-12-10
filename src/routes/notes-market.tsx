@@ -41,8 +41,12 @@ const MIG_KEY = "auguredu_notes_market_migrated_v1";
 const WALLET_KEY = "auguredu_wallet_v1";
 const WALLET_TX_KEY = "auguredu_wallet_tx_v1";
 const WITHDRAW_KEY = "auguredu_withdrawals_v1";
-export const POINTS_PER_NAIRA = 1; // 1 point = \u20a61 — seller credited cash face value in Naira
-export const PREMIUM_MONTHLY_POINTS = 500; // Premium grant: 500 points per month
+export const POINTS_PER_NAIRA = 1.5; // 1.5 points per \u20a61 \u2014 seller still credited cash face value in Naira
+export const PREMIUM_MONTHLY_POINTS = 2500; // Premium grant: 2,500 points per month
+export function pointsForNaira(naira: number) {
+  if (!naira || naira <= 0) return 0;
+  return Math.ceil((naira * POINTS_PER_NAIRA) / 10) * 10; // round up to nearest 10 pts
+}
 
 type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
@@ -198,7 +202,7 @@ function NotesMarketPage() {
                 w = { balance: 0, pending: 0, points: startPoints };
                 if (premium) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
               }
-              // Monthly Premium grant: ensure at least 500 if balance is 0 (documented grant)
+              // Monthly Premium grant: ensure at least 2,500 if balance is 0 (documented grant)
               if (premium && w.points === 0 && (wrow as any)?.points_balance === 0) {
                 w = { ...w, points: PREMIUM_MONTHLY_POINTS };
                 await supabase.from("user_wallets").update({ points_balance: PREMIUM_MONTHLY_POINTS, updated_at: new Date().toISOString() }).eq("user_id", user.id);
@@ -302,20 +306,21 @@ function NotesMarketPage() {
     if (!isPremium) { alert("Upgrade to Premium to buy with points."); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
     if (owned[l.id]) { downloadText(l); return; }
-    if (wallet.points < l.priceNaira) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(l.priceNaira)}. Premium gets 500 points a month.`); return; }
+    const ptsCost = pointsForNaira(l.priceNaira);
+    if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1.5 pts per ₦1). Premium gets 2,500 points a month.`); return; }
     setPaying(l.id);
     try {
-      const newPoints = wallet.points - l.priceNaira;
+      const newPoints = wallet.points - ptsCost;
       const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
       try {
         const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
         if (wrow) await supabase.from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_spend", amount_naira: -l.priceNaira, amount_points: -l.priceNaira, listing_id: l.id, reference: "Buy with points" });
+        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_spend", amount_naira: -l.priceNaira, amount_points: -ptsCost, listing_id: l.id, reference: `Buy with points ${fmtPts(ptsCost)}` });
       } catch {}
-      addTx({ id: "spend-"+Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -l.priceNaira, listingId: l.id, createdAt: Date.now() });
+      addTx({ id: "spend-"+Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -ptsCost, listingId: l.id, createdAt: Date.now() });
       markOwned(l.id);
       await recordPurchase(l.id, l.priceNaira);
-      await creditSeller(l.sellerId, l.priceNaira, l.id, true, l.priceNaira);
+      await creditSeller(l.sellerId, l.priceNaira, l.id, true, ptsCost);
       alert("Bought with points — seller credited in Naira. Download is ready.");
       if (selected?.id === l.id) setSelected(l);
     } finally { setPaying(null); }
@@ -506,7 +511,7 @@ function NotesMarketPage() {
             <BookOpen className="h-3 w-3 text-primary" /> Notes marketplace — handouts for sale, lecturers verify
           </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Notes Market</h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Students sell handouts. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack payment.</p>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Students sell handouts. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or Premium points (2,500 pts/month, 1.5 pts per ₦1).</p>
           {sharedChecked && (
             <div className="mt-4">
               {usingSupabase ? (
@@ -570,7 +575,7 @@ function NotesMarketPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="h-5 w-5 text-primary" /> My seller wallet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira (1 point = ₦1).</p>
+                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Premium gets 2,500 pts/month — notes cost 1.5 pts per ₦1 (e.g. ₦2,000 note = 3,000 pts, ₦1,500 note = 2,250 pts).</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available {formatNairaShort(wallet.balance)}</span>
@@ -642,7 +647,7 @@ function NotesMarketPage() {
                       <>
                         <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
                         {isPremium ? (
-                          <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < l.priceNaira} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(l.priceNaira)}</button>
+                          <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < pointsForNaira(l.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(pointsForNaira(l.priceNaira))}</button>
                         ) : (
                           <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Upgrade to Premium to buy with points</Link>
                         )}
@@ -678,7 +683,7 @@ function NotesMarketPage() {
                   <>
                     <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
                     {isPremium ? (
-                      <button onClick={() => buyWithPoints(selected)} disabled={paying === selected.id || wallet.points < selected.priceNaira} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy with {fmtPts(selected.priceNaira)}</button>
+                      <button onClick={() => buyWithPoints(selected)} disabled={paying === selected.id || wallet.points < pointsForNaira(selected.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy with {fmtPts(pointsForNaira(selected.priceNaira))}</button>
                     ) : (
                       <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold">Upgrade to Premium to buy with points</Link>
                     )}

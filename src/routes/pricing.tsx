@@ -198,6 +198,7 @@ function PricingPage() {
           <span className="rounded-full border border-border px-3 py-1.5">Nigeria-first: Paystack instant or Opay bank transfer</span>
           <span className="rounded-full border border-border px-3 py-1.5">Instant activation</span>
           <span className="rounded-full border border-border px-3 py-1.5">Naira pricing · Nigeria-first</span>
+          <span className="rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-primary">Premium: 2,500 pts/month for Notes Market — 1.5 pts per ₦1 (₦2,000 note = 3,000 pts, ₦1,500 note = 2,250 pts), sellers paid in Naira</span>
         </div>
       </main>
       <SiteFooter />
