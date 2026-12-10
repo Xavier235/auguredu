@@ -243,7 +243,7 @@ begin
     if NEW.fee_naira <> v_expected_fee or NEW.amount_naira <> NEW.payout_naira + NEW.fee_naira then
       perform public.log_wallet_block(NEW.user_id, 'withdraw_insert', 'amount_tamper',
         'payout=' || NEW.payout_naira || ' fee=' || NEW.fee_naira || ' amount=' || NEW.amount_naira);
-      raise exception 'Blocked: withdrawal amounts failed server check (payout + fee must equal deducted, fee 15% min ₦50).';
+      raise exception 'Blocked: withdrawal amounts failed server check (payout + fee must equal deducted, fee 15%% min ₦50).';
     end if;
   end if;
   return NEW;
