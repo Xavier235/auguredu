@@ -44,6 +44,9 @@ export type QuestAdaptContext = {
   difficultyHint?: "easy" | "standard" | "hard";
   avgScore?: number | null;
   weakSubjects?: string[];
+  department?: string | null;
+  departmentLabel?: string | null;
+  courses?: string | null;
 };
 
 export const EASY_THRESHOLD_PERCENT = 70;

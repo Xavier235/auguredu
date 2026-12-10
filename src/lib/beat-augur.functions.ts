@@ -9,8 +9,10 @@ import {
   BATTLE_MAX_ATTEMPTS_PER_DAY,
   BATTLE_MAX_REWARDED_WINS_PER_DAY,
   BATTLE_QUESTIONS,
+  aiStageLabel,
   buildBattle,
   computeAiTarget,
+  difficultyNameFor,
   hallForAdapt,
   hallLabelFor,
   scoreBattle,
@@ -126,27 +128,33 @@ export const getBeatAugurStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const admin = adminClient();
     const dateKey = dateKeyForLagos(new Date());
-    const adapt = await getAdaptContext(admin, context.userId);
-    const suggestedHall = hallForAdapt(adapt);
     const hall = data.hall as BattleHall;
-    const daily = await getDailyRow(admin, context.userId, dateKey, hall).catch(() => null);
-    const nextTarget = computeAiTarget(adapt, daily?.rewardedWins ?? 0);
-    if (!daily) {
-      return { supported: false, dateKey, hall, suggestedHall, suggestedHallLabel: hallLabelFor(suggestedHall), stageLabel: (adapt as any).stageLabel ?? null, attemptsLeft: BATTLE_MAX_ATTEMPTS_PER_DAY, winsToday: 0, aiTarget: nextTarget };
+    try {
+      const adapt = await getAdaptContext(admin, context.userId);
+      const suggestedHall = hallForAdapt(adapt);
+      const daily = await getDailyRow(admin, context.userId, dateKey, hall).catch(() => null);
+      const nextTarget = computeAiTarget(adapt, daily?.rewardedWins ?? 0);
+      const stageLabel = aiStageLabel(adapt);
+      if (!daily) {
+        return { supported: false, dateKey, hall, suggestedHall, suggestedHallLabel: hallLabelFor(suggestedHall), stageLabel, attemptsLeft: BATTLE_MAX_ATTEMPTS_PER_DAY, winsToday: 0, aiTarget: nextTarget, reason: "The reward table is not ready yet " + E + " you can still play: your points land the moment you finish." as const };
+      }
+      return {
+        supported: true,
+        dateKey,
+        hall,
+        suggestedHall,
+        suggestedHallLabel: hallLabelFor(suggestedHall),
+        stageLabel,
+        attemptsLeft: Math.max(0, BATTLE_MAX_ATTEMPTS_PER_DAY - daily.battlesPlayed),
+        winsToday: daily.rewardedWins,
+        bestScorePct: daily.bestScorePct,
+        consolationUsed: daily.consolationAwarded,
+        aiTarget: nextTarget,
+      };
+    } catch {
+      // Never blank-screen: the hall shows retry instead of hanging.
+      return { supported: false, dateKey, hall, suggestedHall: hall, suggestedHallLabel: hallLabelFor(hall), stageLabel: null, attemptsLeft: 0, winsToday: 0, aiTarget: 80, reason: "This hall could not load just now. Tap retry " + E + " your battles are safe." as const, retryable: true as const };
     }
-    return {
-      supported: true,
-      dateKey,
-      hall,
-      suggestedHall,
-      suggestedHallLabel: hallLabelFor(suggestedHall),
-      stageLabel: (adapt as any).stageLabel ?? null,
-      attemptsLeft: Math.max(0, BATTLE_MAX_ATTEMPTS_PER_DAY - daily.battlesPlayed),
-      winsToday: daily.rewardedWins,
-      bestScorePct: daily.bestScorePct,
-      consolationUsed: daily.consolationAwarded,
-      aiTarget: nextTarget,
-    };
   });
 
 export const startBeatAugur = createServerFn({ method: "POST" })
@@ -167,10 +175,42 @@ export const startBeatAugur = createServerFn({ method: "POST" })
       await logBattleAlert(admin, context.userId, "beat_augur_start", "daily_limit", `${hall}: ${daily.battlesPlayed} battles already played today.`);
       return { supported: true, blocked: true, reason: "You've used all 10 battles for today in this hall. Come back tomorrow — the AI waits." as const };
     }
+    // Resume an unfinished battle instead of creating a duplicate row.
+    const { data: open } = await admin
+      .from("beat_augur_attempts")
+      .select("id,set_id,questions,ai_target")
+      .eq("user_id", context.userId)
+      .eq("battle_date", data.dateKey)
+      .eq("hall", hall)
+      .eq("status", "in_progress")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (open) {
+      const adapt0 = await getAdaptContext(admin, context.userId);
+      const savedQuestions = Array.isArray(open.questions) ? open.questions : [];
+      return {
+        supported: true,
+        resumed: true,
+        attemptId: open.id,
+        battleId: "battle-" + data.dateKey + "-" + (daily.battlesPlayed + 1),
+        round: daily.battlesPlayed + 1,
+        aiTarget: Number(open.ai_target ?? 80),
+        difficultyName: difficultyNameFor(Number(open.ai_target ?? 80)),
+        stageLabel: aiStageLabel(adapt0),
+        hall,
+        hallLabel: hallLabelFor(hall),
+        subject: String((open as any).set_id ?? "Your course"),
+        questions: savedQuestions,
+      };
+    }
     const adapt = await getAdaptContext(admin, context.userId);
     const round = daily.battlesPlayed + 1;
     const aiTarget = computeAiTarget(adapt, daily.rewardedWins);
     const battle = buildBattle({ dateKey: data.dateKey, round, adapt, aiTarget, hall });
+    if (!battle || !battle.questions?.length) {
+      return { supported: false, reason: "No battle questions are ready for this hall yet. Try another hall, or come back soon." as const };
+    }
     const { data: inserted, error } = await admin
       .from("beat_augur_attempts")
       .insert({
@@ -189,6 +229,9 @@ export const startBeatAugur = createServerFn({ method: "POST" })
       .select("id,status")
       .single();
     if (error) {
+      if (String((error as any).code) === "23505") {
+        return { supported: false, reason: "You already have a battle open in this hall " + E + " finish it or refresh the page first." as const };
+      }
       if (isMissingSchema(error)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each battle." as const };
       throw new Error(error.message);
     }

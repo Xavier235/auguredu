@@ -118,15 +118,19 @@ function BeatAugurPage() {
   const [result, setResult] = useState<any>(null);
   const [boardRefresh, setBoardRefresh] = useState(0);
 
+  const [loadError, setLoadError] = useState("");
   const refresh = async (h: BattleHall) => {
     if (!user) return;
     setLoading(true);
+    setLoadError("");
     try {
       const next: any = await statusFn({ data: { hall: h } });
       setStatus(next);
+      if (next?.reason && next?.supported === false) setLoadError(String(next.reason));
       if (next?.suggestedHall && !battle) setHall(next.suggestedHall as BattleHall);
     } catch {
       setStatus({ supported: false, attemptsLeft: 0 });
+      setLoadError("This hall could not load just now. Tap retry " + E + " your battles are safe.");
     } finally {
       setLoading(false);
     }
@@ -290,9 +294,12 @@ function BeatAugurPage() {
 
           {loading ? (
             <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading today&apos;s battle…</p>
-          ) : status?.supported === false ? (
+          ) : loadError || status?.supported === false ? (
             <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-              Your points land the moment you finish — check your wallet after each battle.
+              <p>{loadError || "Your points land the moment you finish — check your wallet after each battle."}</p>
+              <button type="button" onClick={() => void refresh(hall)} className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-600/40 bg-background px-4 py-2 text-sm font-bold">
+                <RotateCcw className="h-4 w-4" /> Retry
+              </button>
             </div>
           ) : !battle ? (
             <button
@@ -313,7 +320,10 @@ function BeatAugurPage() {
               <p className="text-sm font-bold">
                 Round {battle.round} · {battle.hallLabel} · {battle.subject} · {battle.stageLabel} · AI wants {battle.aiTarget}%
               </p>
-              {battle.questions.map((question, qi) => (
+              {battle.stageLabel && <p className="text-xs font-semibold text-primary">{battle.stageLabel} · auto from your profile</p>}
+              {battle.questions.length === 0 ? (
+                <p className="rounded-2xl bg-muted px-4 py-3 text-sm font-semibold">No questions are ready for this round yet. Pick another hall or try again in a minute.</p>
+              ) : battle.questions.map((question, qi) => (
                 <fieldset key={qi} className="rounded-2xl border border-border p-4">
                   <legend className="px-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">Question {qi + 1} · {question.topic}</legend>
                   <p className="font-semibold leading-relaxed">{question.q}</p>
@@ -332,6 +342,7 @@ function BeatAugurPage() {
                   </div>
                 </fieldset>
               ))}
+              {battle.questions.length > 0 && (
               <button
                 type="button"
                 disabled={working || answers.length !== battle.questions.length}
@@ -341,6 +352,7 @@ function BeatAugurPage() {
                 {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                 Submit battle ({answers.length}/{battle.questions.length})
               </button>
+              )}
             </div>
           )}
 
@@ -353,6 +365,7 @@ function BeatAugurPage() {
                 {result.pointsAwarded ? ` · +${Number(result.pointsAwarded).toLocaleString()} note points` : ""}
                 {result.nextAiTarget ? ` · Next AI target: ${result.nextAiTarget}%` : ""}
               </p>
+              <p className="mt-1 text-xs font-semibold text-primary">Marked instantly on submit · Auto-marked</p>
               {result.reason && <p className="mt-2 text-sm font-semibold text-foreground">{result.reason}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => { setBattle(null); setResult(null); setAnswers([]); }} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold">

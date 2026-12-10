@@ -51,10 +51,54 @@ export function hallLabelFor(hall: BattleHall): string {
 export function aiStageLabel(adapt?: QuestAdaptContext): string {
   const track = String(adapt?.track || "university").toLowerCase();
   const level = String(adapt?.level || "").trim();
+  const dept = String(adapt?.departmentLabel || adapt?.department || "").trim();
   if (track === "jamb") return "JAMB / UTME";
   if (track === "waec") return "WAEC";
   if (track === "neco") return "NECO";
+  if (level && dept) return `University · ${dept} · ${level} level`;
   return level ? `University · ${level} level` : "University";
+}
+
+/** Study-profiles department (catalogue id like "csc" or a display name) -> bank subjects. */
+const DEPARTMENT_SUBJECTS: Record<string, string[]> = {
+  csc: ["computer studies", "computer studies / ict", "computer", "ict"],
+  mth: ["mathematics", "further mathematics"],
+  phy: ["physics"],
+  chm: ["chemistry"],
+  bio: ["biology"],
+  bch: ["biology", "chemistry"],
+  mcb: ["biology", "chemistry"],
+  eee: ["physics", "mathematics", "further mathematics"],
+  mee: ["physics", "mathematics", "further mathematics"],
+  cve: ["physics", "mathematics", "further mathematics"],
+  che: ["chemistry", "physics", "mathematics"],
+  acc: ["financial accounting", "principles of accounts", "commerce"],
+  bus: ["commerce", "marketing", "economics", "financial accounting"],
+  eco: ["economics", "commerce", "financial accounting"],
+  mac: ["literature in english", "english language"],
+  pol: ["government", "history", "civic education"],
+  psy: ["biology", "government"],
+  law: ["government", "civic education", "history"],
+  mbbs: ["biology", "chemistry", "physics"],
+  nsc: ["biology", "chemistry"],
+  pht: ["biology", "physics"],
+  pha: ["chemistry", "biology"],
+  arc: ["geography", "mathematics"],
+  eng: ["literature in english", "english language"],
+  his: ["history", "government"],
+  edu: ["english language", "literature in english"],
+};
+
+function deptKeys(adapt?: QuestAdaptContext): string[] {
+  const raw = String(adapt?.department || adapt?.departmentLabel || "").trim().toLowerCase();
+  if (!raw) return [];
+  const found = Object.entries(DEPARTMENT_SUBJECTS)
+    .filter(([id]) => raw.includes(id) || id.includes(raw.split(" ")[0]))
+    .flatMap(([, subs]) => subs);
+  if (found.length) return [...new Set(found)];
+  // Free-text department names, e.g. "Computer Science".
+  const words = raw.split(/\s+/).filter((w) => w.length > 3);
+  return words;
 }
 
 function levelNumber(adapt?: QuestAdaptContext): number | null {
@@ -113,10 +157,22 @@ function seeded<T>(items: T[], seed: number, salt: string): T[] {
 }
 
 function battlePool(hall: BattleHall, adapt?: QuestAdaptContext): GuestSet[] {
-  const pool = QUIZ_SETS.filter((s) => s.questions.length >= 8).toSorted((a, b) => a.id.localeCompare(b.id));
+  // Battles always need 10 questions — sets with fewer can never be submitted.
+  const pool = QUIZ_SETS.filter((s) => s.questions.length >= BATTLE_QUESTIONS).toSorted((a, b) => a.id.localeCompare(b.id));
   if (hall !== "university") {
     const boardPool = pool.filter((s) => s.board === hall);
     if (boardPool.length >= 2) return boardPool;
+  } else {
+    // University hall: match the student's course (department) first,
+    // then fall back to weak subjects, then the whole bank.
+    const keys = deptKeys(adapt);
+    if (keys.length) {
+      const matches = pool.filter((s) => {
+        const subject = s.subject.toLowerCase();
+        return keys.some((k) => subject.includes(k) || k.includes(subject));
+      });
+      if (matches.length) return matches;
+    }
   }
   const weak = (adapt?.weakSubjects ?? []).map((s) => s.toLowerCase().trim()).filter(Boolean);
   if (weak.length) {
@@ -160,14 +216,25 @@ export function buildBattle({
 } {
   const resolvedHall = hall ?? hallForAdapt(adapt);
   const pool = battlePool(resolvedHall, adapt);
+  if (!pool.length) return null as any;
   const seed = fnv1a(`battle:${dateKey}:${round}`);
   const set = pool[seed % pool.length];
-  const hardPick = difficultyNameFor(aiTarget) !== "Pilot";
-  const preferred = hardPick
-    ? [...set.questions.filter((q) => q.difficulty === "hard"), ...set.questions.filter((q) => q.difficulty === "standard")]
-    : [...set.questions.filter((q) => q.difficulty === "standard"), ...set.questions.filter((q) => q.difficulty === "easy")];
-  const fallback = set.questions.filter((q) => !preferred.includes(q));
-  const selected = seeded([...preferred, ...fallback], seed, "questions").slice(0, BATTLE_QUESTIONS);
+  // Difficulty preference: university 300/400 wants hard first, university
+  // 100/200 wants foundation first; exam halls follow the AI target.
+  const rankOf = (d?: string) => (d === "easy" ? 0 : d === "hard" ? 2 : 1);
+  const level = levelNumber(adapt);
+  const hardFirst =
+    resolvedHall === "university"
+      ? (level ?? 100) >= 300
+      : difficultyNameFor(aiTarget) !== "Pilot";
+  // Shuffle first for round-to-round variety, then stably prefer the
+  // level's difficulty tier (stable sort keeps the shuffle within a tier).
+  const shuffled = seeded([...set.questions], seed, "questions");
+  const ranked = shuffled.toSorted((a, b) =>
+    hardFirst ? rankOf(b.difficulty) - rankOf(a.difficulty) : rankOf(a.difficulty) - rankOf(b.difficulty)
+  );
+  const selected = ranked.slice(0, BATTLE_QUESTIONS);
+  if (selected.length < BATTLE_QUESTIONS) return null as any;
   const optionSeed = fnv1a(`battle-options:${dateKey}:${round}:${set.id}`);
   const questions: BattleQuestionView[] = [];
   const correctIndexes: number[] = [];

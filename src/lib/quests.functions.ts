@@ -63,6 +63,28 @@ export async function getAdaptContext(admin: any, userId: string) {
   } catch {
     // Profile read failed — fall back to university defaults.
   }
+  // study_profiles holds year + course (v59) — enrich university adaptation.
+  let department: string | null = null;
+  let departmentLabel: string | null = null;
+  let courses: string | null = null;
+  try {
+    const { data: sp } = await admin
+      .from("study_profiles")
+      .select("track,level,department,courses")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const spRow = sp as any;
+    if (spRow) {
+      if (!level && spRow.level) level = String(spRow.level);
+      department = spRow.department ?? null;
+      departmentLabel = spRow.department ?? null;
+      courses = spRow.courses ?? null;
+      const spTrack = String(spRow.track || "").toLowerCase();
+      if (spTrack) track = spTrack;
+    }
+  } catch {
+    // No study profile yet — defaults stay as-is.
+  }
   let scores: number[] = [];
   let weakSubjects: string[] = [];
   try {
@@ -88,7 +110,7 @@ export async function getAdaptContext(admin: any, userId: string) {
     // No history yet — first quests are standard difficulty.
   }
   const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
-  return { track, level, difficultyHint: difficultyHint(scores), avgScore, weakSubjects };
+  return { track, level, difficultyHint: difficultyHint(scores), avgScore, weakSubjects, department, departmentLabel, courses };
 }
 
 /** Rank quest completions in a month window: most quests, then most points. */
