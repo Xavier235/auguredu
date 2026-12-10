@@ -21,6 +21,7 @@ const KIND_STYLE: Record<string, string> = {
   note_sale: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   note_purchase: "border-violet-500/40 bg-violet-500/10 text-violet-300",
   security: "border-red-500/40 bg-red-500/10 text-red-300",
+  quest_reward: "border-violet-500/40 bg-violet-500/10 text-violet-300",
   note_request: "border-amber-500/40 bg-amber-500/10 text-amber-300",
 };
 
@@ -29,6 +30,7 @@ const KIND_LABEL: Record<string, string> = {
   note_sale: "Note sold",
   note_purchase: "Note bought",
   security: "Safety",
+  quest_reward: "Quest reward",
   note_request: "Note wanted",
   chat: "Chat",
   xp: "Points earned",
@@ -54,6 +56,7 @@ function hrefFor(n: Notif): string | null {
   if (n.kind === "chat") return "/campus";
   if (n.kind === "xp" || n.kind === "study") return "/study-plan";
   if (n.kind === "payment") return "/notes-market";
+  if (n.kind === "quest_reward") return "/?claim=hard";
   if (n.kind === "note_sale" || n.kind === "note_purchase") return "/notes-market";
   return "/campus";
 }

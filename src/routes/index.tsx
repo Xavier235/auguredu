@@ -4,6 +4,8 @@ import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WelcomeBack } from "@/components/welcome-back";
+import { QuestsCard } from "@/components/quests-card";
+import { QuestRewardClaim } from "@/components/quest-reward-claim";
 import { DashboardContinue } from "@/components/dashboard-continue";
 import { useAuth } from "@/hooks/use-auth";
 import { getSeasonalTheme, seasonalContent } from "@/lib/seasonal";
@@ -493,10 +495,23 @@ function GuestHome() {
 }
 
 function DashboardHome() {
+  const [claimOpen, setClaimOpen] = useState(false);
+
+  useEffect(() => {
+    setClaimOpen(new URLSearchParams(window.location.search).get("claim") === "hard");
+  }, []);
+
+  if (claimOpen) {
+    return <QuestRewardClaim onClose={() => { setClaimOpen(false); window.history.replaceState(null, "", "/"); }} />;
+  }
+
   return (
     <>
       {/* Greeting tab — signed-in only (full greeting preserved) */}
       <WelcomeBack />
+
+      {/* Quests sit directly under the greeting, by design, for daily engagement. */}
+      <QuestsCard />
 
       {/* Continue — what to do next, what you missed (personalized, kept working) */}
       <DashboardContinue />
