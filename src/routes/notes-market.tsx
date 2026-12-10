@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { CREATOR_EMAIL } from "@/lib/roles";
@@ -96,6 +96,7 @@ type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
 type Withdrawal = { id: string; amountNaira: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
 type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
+type NoteNotif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
 const GROUP_KEY = "auguredu_notes_group_share_v1";
 const GRANT_KEY = "auguredu_points_grants_v1";
 function loadGroupShares(): Record<string, GroupShare> {
@@ -378,6 +379,30 @@ function NotesMarketPage() {
   const [sellerMarks, setSellerMarks] = useState<Record<string, SellerMark>>(loadSellerMarks);
   const [myProfile, setMyProfile] = useState<{ username: string | null; school: string | null; level: string | null; verifiedStudent: boolean } | null>(null);
   const [showVerifyGate, setShowVerifyGate] = useState(false);
+  const [notesNotifs, setNotesNotifs] = useState<NoteNotif[]>([]);
+  // Notes-tab notifications: payment, Premium activation, note purchase/sale.
+  const notifyNotes = async (kind: string, title: string, body: string) => {
+    if (!user) return;
+    try {
+      const row = { user_id: user.id, kind, title, body, href: "/notes-market" };
+      const { data, error } = await (supabase as any).from("notifications").insert(row).select("*").maybeSingle();
+      if (!error && data) setNotesNotifs((prev) => [data as NoteNotif, ...prev].slice(0, 30));
+    } catch { /* toast/alert already informed the buyer; notification is best-effort */ }
+  };
+  const loadNotesNotifs = async () => {
+    if (!user) { setNotesNotifs([]); return; }
+    try {
+      const { data } = await (supabase as any).from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
+      const all = ((data as NoteNotif[]) ?? []).filter((n) => n.kind === "payment" || n.kind === "note_sale" || n.kind === "note_purchase" || n.href === "/notes-market");
+      setNotesNotifs(all);
+    } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    if (!user) return;
+    void loadNotesNotifs();
+    const channel = (supabase as any).channel(`notif-notes-${user.id}`).on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, () => void loadNotesNotifs()).subscribe();
+    return () => { (supabase as any).removeChannel(channel); };
+  }, [user?.id]);
 
   // Shared-first boot: try Supabase (signed in or guest read), fall back to localStorage.
   useEffect(() => {
@@ -542,6 +567,18 @@ function NotesMarketPage() {
         await supabase.from("user_wallets").insert({ user_id: sellerId, naira_balance: amountNaira, pending_naira: 0, points_balance: 0 });
       }
       await supabase.from("wallet_transactions").insert({ user_id: sellerId, kind, amount_naira: amountNaira, amount_points: pointsCost, listing_id: listingId, reference: viaPoints ? "points sale" : "Paystack sale" });
+      if (sellerId !== user?.id) {
+        try {
+          await (supabase as any).from("notifications").insert({
+            user_id: sellerId, kind: "note_sale",
+            title: "Your note sold — \u20a6" + amountNaira,
+            body: viaPoints
+              ? "A Premium buyer paid with points (\u20a6" + amountNaira + " credited in cash to your wallet). Premium points helped the seller earn."
+              : "Your note was paid for via Paystack — \u20a6" + amountNaira + " credited to your seller wallet.",
+            href: "/notes-market",
+          });
+        } catch { /* best-effort */ }
+      }
     } catch { /* local fallback below */ }
     // If seller is me, mirror to local wallet UI instantly
     if (user && sellerId === user.id) {
@@ -570,6 +607,7 @@ function NotesMarketPage() {
       markOwned(l.id);
       await recordPurchase(l.id, l.priceNaira);
       await creditSeller(l.sellerId, l.priceNaira, l.id, true, ptsCost);
+      void notifyNotes("note_purchase", "Note purchased — " + l.title, "You paid " + fmtPts(ptsCost) + " (\u20a6" + l.priceNaira + ") for this note." + (isPremium ? " Premium points helped the seller earn the cash value." : "") + " Download is ready.");
       alert("Bought with points — seller credited in Naira. Download is ready.");
       if (selected?.id === l.id) setSelected(l);
     } finally { setPaying(null); }
@@ -591,6 +629,7 @@ function NotesMarketPage() {
         await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_purchase", amount_naira: pts, amount_points: pts, reference: ref });
       } catch {}
       setShowBuyPoints(false);
+      void notifyNotes("payment", "Points credited — " + fmtPts(pts), "Your points payment was confirmed. Balance is now " + fmtPts(nw.points) + ".");
       alert(`${fmtPts(pts)} credited to your wallet.`);
     };
     try {
@@ -637,6 +676,7 @@ function NotesMarketPage() {
       await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: "Withdrawal requested" });
     } catch {}
     setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
+    void notifyNotes("payment", "Withdrawal requested — \u20a6" + amount, "Your withdrawal of \u20a6" + amount + " to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested. Admin will process it to your bank account.");
     alert("Withdrawal requested — status: Requested. Admin will process to your bank account.");
   };
 
@@ -721,6 +761,7 @@ function NotesMarketPage() {
       const gs2 = { ...gs, [l.id]: fresh }; saveGroupShares(gs2); setGroupShares(gs2);
       await syncShareDb(fresh);
       await creditSeller(l.sellerId, l.priceNaira, l.id, true, GROUP_REOPEN_POINTS);
+      void notifyNotes("payment", "Group reopened — " + l.title, "You paid 100 pts to reopen group access. The seller was credited again in Naira.");
       alert("Reopened. The next 5 people in the group can use it now.");
     } finally { setPaying(null); }
   };
@@ -846,6 +887,7 @@ function NotesMarketPage() {
         markOwned(l.id);
         await recordPurchase(l.id, l.priceNaira);
         await creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
+        void notifyNotes("note_purchase", "Note purchased — " + l.title, "You paid \u20a6" + l.priceNaira + " for this note (test mode). Download is ready.");
         return;
       }
       const loaded = await loadPaystackScript();
@@ -864,6 +906,7 @@ function NotesMarketPage() {
           markOwned(l.id);
           void recordPurchase(l.id, l.priceNaira);
           void creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
+          void notifyNotes("note_purchase", "Note purchased — " + l.title, "Your Paystack payment (\u20a6" + l.priceNaira + ") was confirmed. Download is ready.");
           alert("Payment successful — download is ready.");
         },
         onCancel: () => alert("Payment cancelled."),
@@ -983,6 +1026,29 @@ function NotesMarketPage() {
           )}
 
         </div>
+
+        {user && notesNotifs.length > 0 && (
+          <section data-testid="notes-notifications" className="mt-8 rounded-3xl border border-amber-500/30 bg-amber-500/5 p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Bell className="h-5 w-5 text-amber-400" /> Payments &amp; note activity {notesNotifs.some((n) => !n.read_at) ? <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">{notesNotifs.filter((n) => !n.read_at).length} new</span> : null}</h2>
+              {notesNotifs.some((n) => !n.read_at) && (
+                <button onClick={async () => { setNotesNotifs((prev) => prev.map((n) => n.read_at ? n : { ...n, read_at: new Date().toISOString() })); await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Check className="h-3 w-3" /> Mark all read</button>
+              )}
+            </div>
+            <div className="mt-3 space-y-2">
+              {notesNotifs.slice(0, 6).map((n) => (
+                <div key={n.id} data-testid="notes-notification" className={`rounded-2xl border px-4 py-3 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium capitalize text-amber-300">{n.kind === "note_sale" ? "Note sale" : n.kind === "note_purchase" ? "Note purchase" : "Payment"}</span>
+                    <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
+                  </div>
+                  <div className="mt-1.5 text-sm font-medium leading-snug">{n.title}</div>
+                  {n.body && <div className="mt-1 text-xs text-muted-foreground">{n.body}</div>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-8 flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-[220px]">

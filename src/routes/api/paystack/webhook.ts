@@ -143,7 +143,7 @@ export const Route = createFileRoute("/api/paystack/webhook")({
                   await admin.from("profiles").update({ subscription_tier: tier, subscription_expires_at: exp }).eq("id", row.user_id);
                 } catch (e) { console.error("[paystack webhook] profiles update failed", e); }
                 try {
-                  await admin.from("notifications").insert({ user_id: row.user_id, kind: "payment", title: "Premium activated", body: `Your payment (${plan}) was confirmed. Premium is now active.`, href: "/pricing" });
+                  await admin.from("notifications").insert({ user_id: row.user_id, kind: "payment", title: "Premium activated", body: `Your payment (${plan}) was confirmed. Premium is now active.`, href: "/notes-market" });
                 } catch (e) { console.error("[paystack webhook] notification insert failed", e); }
               }
             }

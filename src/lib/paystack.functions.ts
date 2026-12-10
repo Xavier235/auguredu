@@ -287,7 +287,7 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
           kind: "payment",
           title: "Premium activated",
           body: `Your Paystack payment for ${plan.name} was confirmed. Premium is now active.`,
-          href: "/pricing",
+          href: "/notes-market",
         });
       } catch (notificationError) {
         console.error("[paystack verify] notification insert failed", notificationError);

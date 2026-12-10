@@ -80,7 +80,7 @@ export const submitPaymentRequest = createServerFn({ method: "POST" })
       kind: "payment",
       title: "Receipt submitted",
       body: `Reference ${reference} is now pending review. You'll be notified once it's approved.`,
-      href: "/upgrade",
+      href: "/notes-market",
     });
 
     return row;

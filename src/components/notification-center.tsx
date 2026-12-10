@@ -18,6 +18,8 @@ const KIND_STYLE: Record<string, string> = {
   xp: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   info: "border-primary/40 bg-primary/10 text-primary",
   chat: "border-cyan-500/40 bg-cyan-500/10 text-cyan-300",
+  note_sale: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+  note_purchase: "border-violet-500/40 bg-violet-500/10 text-violet-300",
 };
 
 // Every notification deep-links to the exact place it is about.
@@ -33,7 +35,8 @@ function hrefFor(n: Notif): string | null {
   }
   if (n.kind === "chat") return "/campus";
   if (n.kind === "xp" || n.kind === "study") return "/study-plan";
-  if (n.kind === "payment") return "/profile";
+  if (n.kind === "payment") return "/notes-market";
+  if (n.kind === "note_sale" || n.kind === "note_purchase") return "/notes-market";
   return "/campus";
 }
 
