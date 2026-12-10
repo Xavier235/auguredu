@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck, Bell, Check, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { reviewSubmittedNote } from "@/lib/notes-review.functions";
@@ -810,6 +810,12 @@ function NotesMarketPage() {
   const withdrawalEligible = isLecturerActive || hasPriorPurchase;
   const withdrawalSpeed = isLecturerActive ? "instant" : "processing";
   const withdrawalLocked = !withdrawalEligible;
+  // v50: Locked bucket = withdrawals still in flight (Requested/Processing). Their gross was already
+  // deducted from Available at request time, so this money cannot be re-spent or re-withdrawn.
+  const lockedProcessing = withdrawals.filter((w) => ["requested", "processing"].includes(String(w.status || "").toLowerCase()));
+  const lockedGross = lockedProcessing.reduce((sum, w) => sum + Number(w.amountNaira || 0), 0);
+  const lockedPayout = lockedProcessing.reduce((sum, w) => sum + Number(w.payoutNaira ?? w.amountNaira ?? 0), 0);
+  const lockedFee = lockedProcessing.reduce((sum, w) => sum + Number(w.feeNaira ?? 0), 0);
   const addTx = (tx: WalletTx) => { setWalletTxs((prev) => { const next = [tx, ...prev].slice(0,50); saveTxLocal(next); return next; }); };
 
   const creditSeller = async (sellerId: string | null, amountNaira: number, listingId: string, viaPoints = false, pointsCost = 0) => {
@@ -927,6 +933,40 @@ function NotesMarketPage() {
     if (payout < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout.`); return; }
     if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee \u20a6" + fee + " + payout \u20a6" + payout + " = \u20a6" + amount + " deducted, you have \u20a6" + wallet.balance + "."); return; }
     if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
+    // v50: Server-first atomic path — ONLY payout + bank details go to the server; fee/gross/eligibility
+    // are recomputed there from ledger rows. Local state mutates ONLY after the server succeeds, so a
+    // blocked attempt (locked / insufficient / tampered / rate-limited) never deducts anything.
+    const idemKey = (window.crypto && (window.crypto as any).randomUUID) ? (window.crypto as any).randomUUID() : `wd-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const { data: rpcData, error: rpcError } = await (supabase as any).rpc("request_withdrawal", {
+        p_user_id: user.id, p_payout_naira: payout, p_bank_name: wForm.bankName.trim(),
+        p_account_number: acct, p_account_name: wForm.accountName.trim(), p_idempotency_key: idemKey,
+      });
+      if (rpcError) {
+        const msg: string = rpcError.message || "";
+        const missingFn = /request_withdrawal|function.*does not exist|schema cache|PGRST202|Could not find the function/i.test(msg);
+        if (!missingFn) {
+          alert(`Blocked: ${msg} Nothing was deducted.`);
+          return;
+        }
+      } else if (rpcData) {
+        const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+        const serverGross = Number(row?.amount_naira ?? amount);
+        const serverFee = Number(row?.fee_naira ?? fee);
+        const serverPayout = Number(row?.payout_naira ?? payout);
+        const serverSpeed = String(row?.speed ?? withdrawalSpeed);
+        const newBalance = Number(row?.new_balance ?? (wallet.balance - serverGross));
+        const nw2 = { ...wallet, balance: newBalance }; setWallet(nw2); saveWalletLocal(nw2);
+        const wd2: Withdrawal = { id: String(row?.id ?? `wd-${Date.now()}`), amountNaira: serverGross, feeNaira: serverFee, payoutNaira: serverPayout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: serverSpeed };
+        setWithdrawals((prev) => { const next = [wd2, ...prev]; saveWithdrawLocal(next); return next; });
+        addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -serverGross, amountPoints: 0, createdAt: Date.now() });
+        setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
+        void notifyNotes("payment", "Withdrawal requested — ₦" + serverPayout, `Payout locked at request — ₦${serverPayout} to ${wd2.bankName} (****${acct.slice(-4)}), fee ₦${serverFee}, total deducted ₦${serverGross}. Available is now ₦${newBalance.toLocaleString()}. Status: Requested (${serverSpeed === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement"}).`);
+        alert(`Withdrawal requested (${serverSpeed === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement"}) — payout locked at request: ₦${serverPayout} to your bank (fee ₦${serverFee}, total deducted ₦${serverGross}). Available is now ₦${newBalance.toLocaleString()} — the locked amount cannot be re-spent. Status: Requested.`);
+        return;
+      }
+    } catch { /* rpc threw (e.g. function missing) — fall through to legacy path */ }
+    // Legacy fallback ONLY when the v50 function is not installed yet (migration pending).
     const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
     const speedVal = withdrawalSpeed;
     const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, feeNaira: fee, payoutNaira: payout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: speedVal };
@@ -934,10 +974,9 @@ function NotesMarketPage() {
     addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -amount, amountPoints: 0, createdAt: Date.now() });
     try {
       await supabase.from("user_wallets").update({ naira_balance: nw.balance, bank_name: wd.bankName, bank_account_number: acct, bank_account_name: wd.accountName, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-      // Prefer fee columns once migration runs; fall back to the pre-fee shape if columns are missing.
       let wdInserted = false;
       try {
-        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested", speed: speedVal });
+        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested", speed: speedVal, idempotency_key: idemKey });
         wdInserted = !error;
       } catch { wdInserted = false; }
       if (!wdInserted) {
@@ -946,8 +985,8 @@ function NotesMarketPage() {
       await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: `Withdrawal requested — payout ${payout}, fee ${fee}, total deducted ${amount}` });
     } catch {}
     setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
-    void notifyNotes("payment", "Withdrawal requested — \u20a6" + payout, "Your payout of \u20a6" + payout + " (fee \u20a6" + fee + ", total deducted \u20a6" + amount + ") to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement") + "). Admin will process it to your bank account.");
-    alert("Withdrawal requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement (money stays in wallet until settlement clears; bank timing varies)") + ") — fee \u20a6" + fee + ", payout \u20a6" + payout + " to your bank, total deducted \u20a6" + amount + ". Status: Requested.");
+    void notifyNotes("payment", "Withdrawal requested — ₦" + payout, "Your payout of ₦" + payout + " (fee ₦" + fee + ", total deducted ₦" + amount + ") to " + wd.bankName + " (****" + acct.slice(-4) + ") is Requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement") + "). Admin will process it to your bank account.");
+    alert("Withdrawal requested (" + (speedVal === "instant" ? "Instant — Premium (settled cash permitting)" : "Processing — awaiting Paystack settlement (money stays in wallet until settlement clears; bank timing varies)") + ") — fee ₦" + fee + ", payout ₦" + payout + " to your bank, total deducted ₦" + amount + ". Status: Requested.");
   };
 
   const recordPurchase = async (listingId: string, amount: number) => {
@@ -960,8 +999,15 @@ function NotesMarketPage() {
       }
     }
     if (!usingSupabase || !user) return;
+    // v50: stable idempotency key per buyer+listing — a replayed/double-clicked insert is blocked server-side.
+    const idemKey = `buy-${user.id}-${listingId}`;
     try {
-      await supabase.from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid" });
+      const { error } = await (supabase as any).from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid", idempotency_key: idemKey });
+      if (error && /idempotency_key|column/i.test(error.message || "")) {
+        await supabase.from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid" });
+      } else if (error && /duplicate|replay|Blocked/i.test(error.message || "")) {
+        return;
+      }
     } catch { /* local owned set still unlocks on this device */ }
     try {
       // Supabase columns arrive with the group-share migration; ignore errors until then.
@@ -1331,7 +1377,7 @@ function NotesMarketPage() {
               {notesNotifs.slice(0, 6).map((n) => (
                 <div key={n.id} data-testid="notes-notification" className={`rounded-2xl border px-4 py-3 ${n.read_at ? "border-border/60 opacity-70" : "border-amber-500/30 bg-amber-500/10"}`}>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium capitalize text-amber-300">{n.kind === "note_sale" ? "Note sale" : n.kind === "note_purchase" ? "Note purchase" : "Payment"}</span>
+                    <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium capitalize text-amber-300">{n.kind === "security" ? "Security alert" : n.kind === "note_sale" ? "Note sale" : n.kind === "note_purchase" ? "Note purchase" : "Payment"}</span>
                     <span className="text-[10px] text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
                   </div>
                   <div className="mt-1.5 text-sm font-medium leading-snug">{n.title}</div>
@@ -1439,10 +1485,16 @@ function NotesMarketPage() {
                 <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo · 1 pt = ₦1 (e.g. ₦2,000 note = 2,000 pts, ₦800 note = 800 pts). One purchase covers 5 people in your group.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available {formatNairaShort(wallet.balance)}</span>
+                <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available (spendable) {formatNairaShort(wallet.balance)}</span>
+                {lockedGross > 0 && (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-400"><Lock className="h-4 w-4" /> Locked — Processing {formatNairaShort(lockedGross)} <span className="font-normal opacity-80">(payout {formatNairaShort(lockedPayout)} + fee {formatNairaShort(lockedFee)})</span></span>
+                )}
+                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold"><Coins className="h-4 w-4 text-primary" /> Points {fmtPts(wallet.points)}{isPremium ? " · Premium" : ""} <span className="font-normal opacity-70">(for buying notes)</span></span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold">Pending {formatNairaShort(wallet.pending)}</span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold"><Coins className="h-4 w-4 text-primary" /> {fmtPts(wallet.points)}{isPremium ? " · Premium" : ""}</span>
               </div>
+              {lockedGross > 0 && (
+                <p className="mt-2 text-xs font-semibold text-amber-400">Payout locked at request — {formatNairaShort(lockedGross)} is already deducted from Available and cannot be re-spent or re-withdrawn. Available now shows only the remainder.</p>
+              )}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isLecturerActive ? (
@@ -1466,7 +1518,7 @@ function NotesMarketPage() {
               <button onClick={() => setShowWithdraw((v) => !v)} disabled={withdrawalLocked || wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
               <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
               <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦1,000 payout (fee added on top, deducted from Available). 15% fee (min ₦50, no cap). Status: Requested · Processing · Paid · Failed.</span>
-              <span className="w-full text-xs text-muted-foreground self-center">Payout locked at request — buys while Processing don't change it. New earnings land in Available for a next request; points buys never touch the held Naira.</span>
+              <span className="w-full text-xs text-muted-foreground self-center">Payout locked at request — e.g. ₦2,000 Available, request ₦1,000 payout → ₦1,150 deducted immediately (₦1,000 + ₦150 fee), Available shows ₦850, ₦1,000 stays Locked — Processing. Buys while Processing don't change it; points buys never touch the held Naira.</span>
             {withdrawalLocked && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Browse notes to buy</button>
