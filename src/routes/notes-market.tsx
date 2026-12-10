@@ -20,11 +20,43 @@ export const Route = createFileRoute("/notes-market")({
   component: NotesMarketPage,
 });
 
+export type ExamBoard = "university" | "jamb" | "waec" | "neco";
+export const EXAM_BOARD_LABEL: Record<ExamBoard, string> = {
+  university: "University",
+  jamb: "JAMB",
+  waec: "WAEC",
+  neco: "NECO",
+};
+// Subjects shared with the quiz bank (examBank.ts) grouped by department.
+export const EXAM_NOTES_SUBJECTS: { subject: string; departments: string[] }[] = [
+  { subject: "Use of English", departments: ["Arts", "Commercial", "Science"] },
+  { subject: "English Language", departments: ["Arts", "Commercial", "Science"] },
+  { subject: "Literature in English", departments: ["Arts"] },
+  { subject: "Government", departments: ["Arts", "Commercial"] },
+  { subject: "Commerce", departments: ["Commercial"] },
+  { subject: "Economics", departments: ["Commercial"] },
+  { subject: "Financial Accounting", departments: ["Commercial"] },
+  { subject: "Mathematics", departments: ["Arts", "Commercial", "Science"] },
+  { subject: "Physics", departments: ["Science"] },
+  { subject: "Chemistry", departments: ["Science"] },
+  { subject: "Biology", departments: ["Science"] },
+  { subject: "Agricultural Science", departments: ["Science", "Commercial"] },
+  { subject: "Computer Studies / ICT", departments: ["Science", "Commercial"] },
+  { subject: "Geography", departments: ["Arts", "Science"] },
+  { subject: "History", departments: ["Arts"] },
+  { subject: "Christian Religious Studies", departments: ["Arts"] },
+  { subject: "Islamic Religious Studies", departments: ["Arts"] },
+  { subject: "Civic Education", departments: ["Arts", "Commercial"] },
+  { subject: "Marketing", departments: ["Commercial"] },
+  { subject: "Further Mathematics", departments: ["Science"] },
+];
+
 type Listing = {
   id: string;
   title: string;
   courseCode: string;
   subject: string;
+  examBoard: ExamBoard;
   description: string;
   content: string;
   priceNaira: number;
@@ -33,6 +65,7 @@ type Listing = {
   verified: boolean;
   verifiedBy: string | null;
   createdAt: number;
+  coverUrl?: string | null;
 };
 
 const LS_KEY = "auguredu_notes_market_v1";
@@ -41,16 +74,35 @@ const MIG_KEY = "auguredu_notes_market_migrated_v1";
 const WALLET_KEY = "auguredu_wallet_v1";
 const WALLET_TX_KEY = "auguredu_wallet_tx_v1";
 const WITHDRAW_KEY = "auguredu_withdrawals_v1";
-export const POINTS_PER_NAIRA = 1.5; // 1.5 points per \u20a61 \u2014 seller still credited cash face value in Naira
+export const POINTS_PER_NAIRA = 1; // 1 point = \u20a61 \u2014 clear university worth, seller still credited cash face value in Naira
 export const PREMIUM_MONTHLY_POINTS = 2500; // Premium grant: 2,500 points per month
+export const FREE_STARTER_POINTS = 2000; // Free users starter pack: 2,000 pts once
+export const FREE_MONTHLY_POINTS = 300; // Free users monthly stipend: 300 pts/month
+export const GROUP_SHARE_MAX = 5; // buyer + 4 group members per purchase
+export const GROUP_REOPEN_POINTS = 100; // minimum points to reopen after the 5-person limit
 export function pointsForNaira(naira: number) {
   if (!naira || naira <= 0) return 0;
-  return Math.ceil((naira * POINTS_PER_NAIRA) / 10) * 10; // round up to nearest 10 pts
+  const r = Math.round((naira * POINTS_PER_NAIRA) / 10) * 10; return r <= 0 ? naira : r; // 1:1, rounded to nearest 10 pts
 }
 
 type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
 type Withdrawal = { id: string; amountNaira: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
+type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
+const GROUP_KEY = "auguredu_notes_group_share_v1";
+const GRANT_KEY = "auguredu_points_grants_v1";
+function loadGroupShares(): Record<string, GroupShare> {
+  try { return JSON.parse(localStorage.getItem(GROUP_KEY) || "{}") as Record<string, GroupShare>; } catch { return {}; }
+}
+function saveGroupShares(g: Record<string, GroupShare>) {
+  try { localStorage.setItem(GROUP_KEY, JSON.stringify(g)); } catch { /* ignore */ }
+}
+function loadGrants(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(GRANT_KEY) || "{}") as Record<string, number>; } catch { return {}; }
+}
+function saveGrants(g: Record<string, number>) {
+  try { localStorage.setItem(GRANT_KEY, JSON.stringify(g)); } catch { /* ignore */ }
+}
 
 function loadWalletLocal(): WalletState {
   try { const w = JSON.parse(localStorage.getItem(WALLET_KEY) || "null"); if (w) return { balance: Number(w.balance||0), pending: Number(w.pending||0), points: Number(w.points||0) }; } catch {}
@@ -64,11 +116,52 @@ function saveWithdrawLocal(t: Withdrawal[]) { try { localStorage.setItem(WITHDRA
 function maskAccount(acct: string) { const d = (acct||"").replace(/\D/g,""); return d.length <= 4 ? "****" : "****" + d.slice(-4); }
 function fmtPts(n: number) { return n.toLocaleString() + " pts"; }
 
+function isImageUrl(url: string) {
+  return /\.(png|jpe?g|webp|gif|avif)(\?|$)/i.test(url);
+}
+
+// Mini header cover — thumbnail only, NOT the readable body. If the listing has an
+// image cover_url (uploaded first page), show it low-res; otherwise generate a clean
+// university header cover from course code + title + subject. Click opens the note.
+function NoteCover({ listing, onOpen, compact = false }: { listing: Listing; onOpen?: () => void; compact?: boolean }) {
+  const url = (listing.coverUrl || "").trim();
+  if (url && isImageUrl(url)) {
+    return (
+      <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className="mb-3 block h-40 w-full overflow-hidden rounded-2xl border border-border bg-card">
+        <img src={url} alt="" className="h-full w-full object-cover opacity-90" loading="lazy" draggable={false} />
+      </button>
+    );
+  }
+  return (
+    <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className={`relative ${compact ? "h-32" : "h-40"} mb-3 block w-full overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-violet-500/25 via-card to-primary/10 text-left`}>
+      <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-violet-500/20 blur-xl" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-primary/15 blur-xl" />
+      <span className="relative flex h-full flex-col justify-between p-4">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Auguredu Notes</span>
+          {url ? <span className="rounded-full bg-card px-2 py-0.5 text-[10px] font-semibold">PDF handout</span> : null}
+          {listing.verified ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Verified</span> : null}
+        </span>
+        <span className="block">
+          <span className="block font-display text-2xl font-bold leading-none tracking-tight">{listing.courseCode}</span>
+          <span className="mt-1 line-clamp-2 block text-sm font-semibold leading-snug">{listing.title}</span>
+          <span className="mt-1 block text-xs text-muted-foreground">{listing.subject} · {listing.sellerName}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 
 const SEEDS: Listing[] = [
-  { id: "seed-1", title: "MTH 201 — Calculus cheat sheet", courseCode: "MTH 201", subject: "Mathematics", description: "Limits, differentiation and integration with worked examples from last semester's exams.", content: "Calculus cheat sheet:\n1. Limits: factorise, cancel, substitute.\n2. Differentiation: product, quotient and chain rules.\n3. Integration: reverse of the above; substitution and parts.\nPractice: differentiate x^3 ln x; integrate 2x e^(x^2).", priceNaira: 0, sellerId: null, sellerName: "Debola (demo)", verified: true, verifiedBy: "Lecturer review", createdAt: 1 },
-  { id: "seed-2", title: "PHY 102 — Mechanics summary", courseCode: "PHY 102", subject: "Physics", description: "Newton's laws, work-energy and moments, with thirty past-question drills.", content: "Mechanics summary:\n- F = ma, momentum p = mv, work W = Fd.\n- Energy: KE = 1/2 mv^2, PE = mgh.\n- 30 past-question drills with short answers included.", priceNaira: 1500, sellerId: null, sellerName: "Aisha (demo)", verified: false, verifiedBy: null, createdAt: 2 },
-  { id: "seed-3", title: "CSC 301 — Database design notes", courseCode: "CSC 301", subject: "Computer Science", description: "ER diagrams, normalisation to 3NF, and SQL joins — clean and exam-focused.", content: "Database design:\n1. ER modelling: entities, attributes, relationships, keys.\n2. Normal forms: 1NF → 2NF → 3NF examples.\n3. SQL: SELECT, JOIN, GROUP BY, subqueries.\nDerby tip: normalise before you model.", priceNaira: 2000, sellerId: null, sellerName: "Tobi (demo)", verified: true, verifiedBy: "Lecturer review", createdAt: 3 },
+  { id: "seed-1", title: "MTH 201 — Calculus cheat sheet", courseCode: "MTH 201", subject: "Mathematics", description: "Limits, differentiation and integration with worked examples from last semester's exams.", content: "Calculus cheat sheet:\n1. Limits: factorise, cancel, substitute.\n2. Differentiation: product, quotient and chain rules.\n3. Integration: reverse of the above; substitution and parts.\nPractice: differentiate x^3 ln x; integrate 2x e^(x^2).", priceNaira: 0, sellerId: null, sellerName: "Debola (demo)", verified: true, verifiedBy: "Lecturer review", createdAt: 1 , examBoard: "university" },
+  { id: "seed-2", title: "PHY 102 — Mechanics summary", courseCode: "PHY 102", subject: "Physics", description: "Newton's laws, work-energy and moments, with thirty past-question drills.", content: "Mechanics summary:\n- F = ma, momentum p = mv, work W = Fd.\n- Energy: KE = 1/2 mv^2, PE = mgh.\n- 30 past-question drills with short answers included.", priceNaira: 800, sellerId: null, sellerName: "Aisha (demo)", verified: false, verifiedBy: null, createdAt: 2 , examBoard: "university" },
+  { id: "seed-3", title: "CSC 301 — Database design notes", courseCode: "CSC 301", subject: "Computer Science", description: "ER diagrams, normalisation to 3NF, and SQL joins — clean and exam-focused.", content: "Database design:\n1. ER modelling: entities, attributes, relationships, keys.\n2. Normal forms: 1NF → 2NF → 3NF examples.\n3. SQL: SELECT, JOIN, GROUP BY, subqueries.\nDerby tip: normalise before you model.", priceNaira: 2000, sellerId: null, sellerName: "Tobi (demo)", verified: true, verifiedBy: "Lecturer review", createdAt: 3 , examBoard: "university" },
+  { id: "seed-4", title: "ENG 101 — Effective communication notes", courseCode: "ENG 101", subject: "English", description: "Essay structure, comprehension drills and exam-day tips for first-year English.", content: "Effective communication:\n1. Essay plan: intro, 3 body points, conclusion.\n2. Comprehension: skim, note questions, answer in own words.\n3. Exam tips: allocate 10 mins reading, outline before writing.", priceNaira: 500, sellerId: null, sellerName: "Fatima (demo)", verified: false, verifiedBy: null, createdAt: 4 , examBoard: "university" },
+  { id: "seed-5", title: "JAMB Physics — Mechanics & Waves crash notes", courseCode: "JAMB/PHY", subject: "Physics", description: "Newton laws, moments and wave formulae with worked drills for JAMB.", content: "JAMB Physics crash notes:\n1. F = ma, moment = F x distance; equilibrium needs resultant force and moment zero.\n2. Work-energy: KE = 1/2 mv^2.\n3. Waves: v = f x lambda; echo time = 2d / v.\nDrill: 5 kg at 10 m/s — KE? Answer: 250 J.", priceNaira: 800, sellerId: null, sellerName: "Seyi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 5 },
+  { id: "seed-6", title: "WAEC Chemistry — Acids, Bases & Salts", courseCode: "WAEC/CHEM", subject: "Chemistry", description: "pH, indicators and salt preparation in WAEC theory style.", content: "WAEC Chemistry notes:\n1. pH < 7 acidic, > 7 alkaline; indicators show the pH range.\n2. Soluble salts: precipitation method; insoluble salts: acid + metal, then filter.\n3. Neutralisation: acid + base -> salt + water.\nTip: write equations with state symbols.", priceNaira: 700, sellerId: null, sellerName: "Ngozi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 6 },
+  { id: "seed-7", title: "NECO Biology — Cell & Transport summary", courseCode: "NECO/BIO", subject: "Biology", description: "Cell organelles, diffusion and active transport for NECO objective.", content: "NECO Biology notes:\n1. Organelles: nucleus (control), ribosome (protein), mitochondria (energy).\n2. Diffusion: high to low concentration; needs no energy.\n3. Active transport: low to high concentration; needs energy (ATP).\nDrill: which needs energy? Answer: active transport.", priceNaira: 600, sellerId: null, sellerName: "Emeka (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 7 },
+  { id: "seed-8", title: "JAMB Use of English — Concord & Idioms pack", courseCode: "JAMB/ENG", subject: "Use of English", description: "Grammatical concord, prepositions and idioms with past-style drills.", content: "JAMB English pack:\n1. Neither...nor / either...or: the verb agrees with the nearer subject.\n2. Prepositions: agree TO, congratulate ON, depend ON.\n3. Idioms: 'burn the candle at both ends' = work excessively hard.\nPractice: Neither the principal nor the teachers ___ present. Answer: were.", priceNaira: 500, sellerId: null, sellerName: "Halima (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 8 },
 ];
 
 function loadLocal(): Listing[] {
@@ -94,7 +187,7 @@ function saveOwned(o: Record<string, boolean>) {
 }
 
 function downloadText(l: Listing) {
-  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
+  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -107,17 +200,19 @@ function downloadText(l: Listing) {
 function rowToListing(r: any): Listing {
   return {
     id: r.id, title: r.title, courseCode: r.course_code, subject: r.subject,
+    examBoard: ((r.exam_board ?? "university") as string) as ExamBoard,
     description: r.description, content: r.content,
     priceNaira: Number(r.price_naira ?? 0), sellerId: r.seller_id ?? null,
     sellerName: r.seller_name ?? "Student", verified: !!r.verified,
     verifiedBy: r.verified_by ?? null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : 0,
+    coverUrl: (r.cover_url ?? r.coverUrl ?? null) as string | null,
   };
 }
 
 function listingToRow(l: Listing, userId: string, sellerName: string) {
   return {
-    title: l.title, course_code: l.courseCode, subject: l.subject,
+    title: l.title, course_code: l.courseCode, subject: l.subject, exam_board: l.examBoard ?? "university",
     description: l.description, content: l.content, price_naira: l.priceNaira,
     seller_id: userId, seller_name: sellerName,
     verified: !!l.verified, verified_by: l.verifiedBy ?? null,
@@ -140,8 +235,13 @@ async function seedOnceIfEmpty(userName: string): Promise<Listing[] | null> {
     const seedRows = SEEDS.map((s) => ({
       id: s.id === "seed-1" ? "a0000000-0000-4000-8000-000000000001"
         : s.id === "seed-2" ? "a0000000-0000-4000-8000-000000000002"
-        : "a0000000-0000-4000-8000-000000000003",
-      seller_name: s.sellerName, title: s.title, course_code: s.courseCode, subject: s.subject,
+        : s.id === "seed-3" ? "a0000000-0000-4000-8000-000000000003"
+        : s.id === "seed-4" ? "a0000000-0000-4000-8000-000000000004"
+        : s.id === "seed-5" ? "a0000000-0000-4000-8000-000000000005"
+        : s.id === "seed-6" ? "a0000000-0000-4000-8000-000000000006"
+        : s.id === "seed-7" ? "a0000000-0000-4000-8000-000000000007"
+        : "a0000000-0000-4000-8000-000000000008",
+      seller_name: s.sellerName, title: s.title, course_code: s.courseCode, subject: s.subject, exam_board: s.examBoard,
       description: s.description, content: s.content, price_naira: s.priceNaira,
       verified: s.verified, verified_by: s.verifiedBy,
     }));
@@ -165,7 +265,8 @@ function NotesMarketPage() {
   const [paying, setPaying] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [migrating, setMigrating] = useState(false);
-  const [form, setForm] = useState({ title: "", courseCode: "", subject: "", description: "", content: "", price: "" });
+  const [form, setForm] = useState({ title: "", courseCode: "", subject: "", examBoard: "university" as ExamBoard, department: "all" as "all" | "Arts" | "Commercial" | "Science", description: "", content: "", price: "" });
+  const [boardFilter, setBoardFilter] = useState<"all" | ExamBoard>("all");
   const [isPremium, setIsPremium] = useState(false);
   const [wallet, setWallet] = useState<WalletState>({ balance: 0, pending: 0, points: 0 });
   const [walletTxs, setWalletTxs] = useState<WalletTx[]>([]);
@@ -173,6 +274,7 @@ function NotesMarketPage() {
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [wForm, setWForm] = useState({ amount: "", bankName: "", accountNumber: "", accountName: "" });
   const [usingWalletDb, setUsingWalletDb] = useState(false);
+  const [groupShares, setGroupShares] = useState<Record<string, GroupShare>>({});
 
   // Shared-first boot: try Supabase (signed in or guest read), fall back to localStorage.
   useEffect(() => {
@@ -197,16 +299,27 @@ function NotesMarketPage() {
               if (wrow) w = { balance: Number((wrow as any).naira_balance||0), pending: Number((wrow as any).pending_naira||0), points: Number((wrow as any).points_balance||0) };
               else {
                 // create wallet, grant Premium points on first premium view
-                const startPoints = premium ? PREMIUM_MONTHLY_POINTS : 0;
+                const startPoints = premium ? PREMIUM_MONTHLY_POINTS : FREE_STARTER_POINTS;
                 await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: startPoints });
                 w = { balance: 0, pending: 0, points: startPoints };
-                if (premium) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
+                if (premium || startPoints > 0) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
+                saveGrants({ ...loadGrants(), [premium ? "premium" : "free"]: Date.now() });
               }
               // Monthly Premium grant: ensure at least 2,500 if balance is 0 (documented grant)
               if (premium && w.points === 0 && (wrow as any)?.points_balance === 0) {
                 w = { ...w, points: PREMIUM_MONTHLY_POINTS };
                 await supabase.from("user_wallets").update({ points_balance: PREMIUM_MONTHLY_POINTS, updated_at: new Date().toISOString() }).eq("user_id", user.id);
                 txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: PREMIUM_MONTHLY_POINTS, createdAt: Date.now() }, ...txs];
+              }
+              // Free monthly stipend: +300 pts every 30+ days (smaller than Premium's 2,500/mo)
+              if (!premium) {
+                const grants = loadGrants(); const last = grants.free ?? 0;
+                if (Date.now() - last > 30 * 24 * 3600 * 1000) {
+                  w = { ...w, points: w.points + FREE_MONTHLY_POINTS };
+                  await supabase.from("user_wallets").update({ points_balance: w.points, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+                  txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: FREE_MONTHLY_POINTS, createdAt: Date.now() }, ...txs];
+                  saveGrants({ ...grants, free: Date.now() });
+                }
               }
               const { data: txrows } = await supabase.from("wallet_transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
               if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
@@ -266,6 +379,20 @@ function NotesMarketPage() {
               saveOwned(merged);
               if (!cancelled) setOwned(merged);
             }
+            // Group shares from Supabase (cols land with the group-share migration; best-effort).
+            try {
+              const { data: shareRows } = await supabase.from("notes_market_purchases").select("listing_id,buyer_id,share_count,shared_with_user_ids").limit(100);
+              if (shareRows && (shareRows as any[]).length) {
+                const gsLocal = loadGroupShares();
+                (shareRows as any[]).forEach((r) => {
+                  const ids = Array.isArray(r.shared_with_user_ids) ? r.shared_with_user_ids.map(String) : [];
+                  if (ids.length) gsLocal[r.listing_id] = { listingId: r.listing_id, buyerId: String(r.buyer_id), sharedWith: ids, lastReopenedAt: 0 };
+                });
+                saveGroupShares(gsLocal);
+                if (!cancelled) setGroupShares({ ...gsLocal });
+              }
+            } catch { /* columns not live yet */ }
+            if (!cancelled) setGroupShares(loadGroupShares());
           } catch { /* stay on shared rows already fetched */ }
         }
 
@@ -303,11 +430,10 @@ function NotesMarketPage() {
 
   const buyWithPoints = async (l: Listing) => {
     if (!user) { alert("Please sign in to buy with points."); return; }
-    if (!isPremium) { alert("Upgrade to Premium to buy with points."); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
     if (owned[l.id]) { downloadText(l); return; }
     const ptsCost = pointsForNaira(l.priceNaira);
-    if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1.5 pts per ₦1). Premium gets 2,500 points a month.`); return; }
+    if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1 pt = ₦1). Free: 2,000-pt starter + 300/mo. Premium: 2,500/mo.`); return; }
     setPaying(l.id);
     try {
       const newPoints = wallet.points - ptsCost;
@@ -347,10 +473,88 @@ function NotesMarketPage() {
   };
 
   const recordPurchase = async (listingId: string, amount: number) => {
+    // Every purchase (Paystack cash or points) comes with a 5-person group share.
+    if (user) {
+      const gs = loadGroupShares();
+      if (!gs[listingId]) {
+        gs[listingId] = { listingId, buyerId: user.id, sharedWith: [user.id], lastReopenedAt: 0 };
+        saveGroupShares(gs); setGroupShares(gs);
+      }
+    }
     if (!usingSupabase || !user) return;
     try {
       await supabase.from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid" });
     } catch { /* local owned set still unlocks on this device */ }
+    try {
+      // Supabase columns arrive with the group-share migration; ignore errors until then.
+      await supabase.from("notes_market_purchases").update({ share_count: 1, share_max: GROUP_SHARE_MAX, shared_with_user_ids: [user.id] }).eq("listing_id", listingId).eq("buyer_id", user.id);
+    } catch { /* local fallback above */ }
+  };
+
+  // Best-effort group member lookup (Campus study groups); returns [] until those tables live.
+  const loadMyGroupUserIds = async (): Promise<string[]> => {
+    if (!user) return [];
+    try {
+      const { data, error } = await supabase.from("study_group_members").select("*").eq("user_id", user.id).limit(200);
+      if (error || !data) return [];
+      const groupIds = [...new Set((data as any[]).map((r) => r.group_id ?? r.study_group_id).filter(Boolean))] as string[];
+      if (!groupIds.length) return [];
+      const { data: mem } = await supabase.from("study_group_members").select("*").in("group_id", groupIds).limit(500);
+      if (!mem) return [];
+      return [...new Set((mem as any[]).map((r) => (r.user_id ?? r.member_id ?? r.profile_id) as string).filter(Boolean).filter((id) => id !== user.id))];
+    } catch { return []; }
+  };
+
+  const syncShareDb = async (s: GroupShare) => {
+    if (!usingSupabase || !user) return;
+    try {
+      await supabase.from("notes_market_purchases").update({ share_count: s.sharedWith.length, share_max: GROUP_SHARE_MAX, shared_with_user_ids: s.sharedWith }).eq("listing_id", s.listingId).eq("buyer_id", s.buyerId);
+    } catch { /* local fallback */ }
+  };
+
+  // Add group members (up to 5 people total incl. buyer). Returns how many were added.
+  const shareWithGroup = async (l: Listing): Promise<number> => {
+    if (!user) { alert("Sign in to share with your group."); return 0; }
+    const gs = loadGroupShares();
+    let s = gs[l.id] ?? { listingId: l.id, buyerId: user.id, sharedWith: [user.id], lastReopenedAt: 0 };
+    if (s.sharedWith.length >= GROUP_SHARE_MAX) { alert(`Limit reached (${GROUP_SHARE_MAX}/${GROUP_SHARE_MAX}) — reopen with 100 pts to add more people.`); return 0; }
+    const members = await loadMyGroupUserIds();
+    const pool = members.length ? members : [user.id];
+    let added = 0;
+    for (const mid of pool) {
+      if (s.sharedWith.length >= GROUP_SHARE_MAX) break;
+      if (!s.sharedWith.includes(mid)) { s = { ...s, sharedWith: [...s.sharedWith, mid] }; added++; }
+    }
+    if (added === 0) { alert("No group members to add yet — your group will appear here once study groups are live."); return 0; }
+    gs[l.id] = s; saveGroupShares(gs); setGroupShares(gs);
+    await syncShareDb(s);
+    if (s.sharedWith.includes(user.id)) markOwned(l.id);
+    alert(`Shared with your group — ${s.sharedWith.length}/${GROUP_SHARE_MAX} people can use it now.`);
+    return added;
+  };
+
+  // Reopen a full purchase: any group member may spend min 100 pts; seller credited face Naira again.
+  const reopenGroupAccess = async (l: Listing) => {
+    if (!user) { alert("Sign in to reopen access."); return; }
+    const gs = loadGroupShares(); const s = gs[l.id];
+    if (s && s.sharedWith.length < GROUP_SHARE_MAX) { alert("Still room — no need to reopen yet."); return; }
+    if (wallet.points < GROUP_REOPEN_POINTS) { alert(`Need 100 pts to reopen — you have ${fmtPts(wallet.points)}. Free: 2,000-pt starter + 300/mo. Premium: 2,500/mo.`); return; }
+    setPaying(l.id);
+    try {
+      const newPoints = wallet.points - GROUP_REOPEN_POINTS;
+      const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
+      try {
+        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
+        if (wrow) await supabase.from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "group_reopen", amount_naira: -l.priceNaira, amount_points: -GROUP_REOPEN_POINTS, listing_id: l.id, reference: "Group reopen (min 100 pts)" });
+      } catch {}
+      addTx({ id: "reopen-"+Date.now(), kind: "group_reopen", amountNaira: -l.priceNaira, amountPoints: -GROUP_REOPEN_POINTS, listingId: l.id, createdAt: Date.now() });
+      const fresh: GroupShare = { listingId: l.id, buyerId: s?.buyerId ?? user.id, sharedWith: [s?.buyerId ?? user.id], lastReopenedAt: Date.now() };
+      const gs2 = { ...gs, [l.id]: fresh }; saveGroupShares(gs2); setGroupShares(gs2);
+      await syncShareDb(fresh);
+      await creditSeller(l.sellerId, l.priceNaira, l.id, true, GROUP_REOPEN_POINTS);
+      alert("Reopened. The next 5 people in the group can use it now.");
+    } finally { setPaying(null); }
   };
 
   const markOwned = (listingId: string) => {
@@ -362,6 +566,7 @@ function NotesMarketPage() {
     const price = Math.max(0, Math.floor(Number(form.price) || 0));
     const mine: Listing = {
       id: `u-${Date.now()}`, title: form.title.trim(), courseCode: form.courseCode.trim(), subject: form.subject.trim() || "General",
+      examBoard: form.examBoard,
       description: form.description.trim(), content: form.content, priceNaira: price,
       sellerId: user?.id ?? null, sellerName: user ? ((user.user_metadata as any)?.full_name ?? user.email ?? "You") : "Guest",
       verified: false, verifiedBy: null, createdAt: Date.now(),
@@ -377,7 +582,7 @@ function NotesMarketPage() {
           const next = [row, ...listings].slice(0, 100);
           setListings(next);
           saveLocal(next);
-          setForm({ title: "", courseCode: "", subject: "", description: "", content: "", price: "" });
+          setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" });
           setShowUpload(false);
           alert("Published — visible on every device signed in.");
           return;
@@ -388,7 +593,7 @@ function NotesMarketPage() {
     const next = [mine, ...listings].slice(0, 100);
     setListings(next);
     saveLocal(next);
-    setForm({ title: "", courseCode: "", subject: "", description: "", content: "", price: "" });
+    setForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", description: "", content: "", price: "" });
     setShowUpload(false);
     if (!user) {
       alert("Saved on this device. Sign in to publish so other students can buy it.");
@@ -493,11 +698,19 @@ function NotesMarketPage() {
     }
   };
 
+  const boardCounts = useMemo(() => {
+    const m: Record<string, number> = { all: listings.length, university: 0, jamb: 0, waec: 0, neco: 0 };
+    listings.forEach((l) => { const b = (l.examBoard ?? "university") as string; m[b] = (m[b] || 0) + 1; });
+    return m;
+  }, [listings]);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = !q ? listings : listings.filter((l) => [l.title, l.courseCode, l.subject, l.description].join(" ").toLowerCase().includes(q));
-    return [...filtered].sort((a, b) => Number(b.verified) - Number(a.verified) || b.createdAt - a.createdAt);
-  }, [listings, query]);
+    let rows = listings;
+    if (boardFilter !== "all") rows = rows.filter((l) => (l.examBoard ?? "university") === boardFilter);
+    if (q) rows = rows.filter((l) => [l.title, l.courseCode, l.subject, l.description, EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]].join(" ").toLowerCase().includes(q));
+    return [...rows].sort((a, b) => Number(b.verified) - Number(a.verified) || b.createdAt - a.createdAt);
+  }, [listings, query, boardFilter]);
 
   const inputCls = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm";
   const labelCls = "block text-xs text-muted-foreground mb-1";
@@ -511,7 +724,7 @@ function NotesMarketPage() {
             <BookOpen className="h-3 w-3 text-primary" /> Notes marketplace — handouts for sale, lecturers verify
           </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Notes Market</h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Students sell handouts. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or Premium points (2,500 pts/month, 1.5 pts per ₦1).</p>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">University, JAMB, WAEC &amp; NECO notes from students. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or points (1 pt = ₦1). Free: 2,000-pt starter + 300/mo · Premium: 2,500/mo. One purchase covers 5 people in your group.</p>
           {sharedChecked && (
             <div className="mt-4">
               {usingSupabase ? (
@@ -551,6 +764,14 @@ function NotesMarketPage() {
           <button onClick={() => setShowUpload((s) => !s)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Upload className="h-4 w-4" /> Sell a note</button>
         </div>
 
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter by exam board">
+          {(["all", "university", "jamb", "waec", "neco"] as const).map((b) => (
+            <button key={b} role="tab" aria-selected={boardFilter === b} onClick={() => setBoardFilter(b as any)} className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-semibold ${boardFilter === b ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground"}`}>
+              {b === "all" ? `All (${boardCounts.all})` : `${EXAM_BOARD_LABEL[b]} (${boardCounts[b] ?? 0})`}
+            </button>
+          ))}
+        </div>
+
         {showUpload && (
           <div className="mt-4 rounded-3xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-2">
@@ -560,7 +781,9 @@ function NotesMarketPage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div><label className={labelCls}>Title *</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inputCls} placeholder="e.g. BIO 201 — Cell biology" /></div>
               <div><label className={labelCls}>Course code *</label><input value={form.courseCode} onChange={(e) => setForm({ ...form, courseCode: e.target.value })} className={inputCls} placeholder="e.g. BIO 201" /></div>
-              <div><label className={labelCls}>Subject</label><input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className={inputCls} placeholder="e.g. Biology" /></div>
+              <div><label className={labelCls}>Exam board</label><select value={form.examBoard} onChange={(e) => setForm({ ...form, examBoard: e.target.value as ExamBoard })} className={inputCls}>{(["university", "jamb", "waec", "neco"] as const).map((b) => <option key={b} value={b}>{EXAM_BOARD_LABEL[b]}</option>)}</select></div>
+              <div><label className={labelCls}>Department (exam notes)</label><select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value as any })} className={inputCls}><option value="all">All departments</option><option value="Arts">Arts</option><option value="Commercial">Commercial</option><option value="Science">Science</option></select></div>
+              <div><label className={labelCls}>Subject</label><select value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className={inputCls}><option value="">Select subject</option>{EXAM_NOTES_SUBJECTS.filter((x) => form.department === "all" || x.departments.includes(form.department as string)).map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.departments.join(" / ")})</option>)}<option value="General">General / Other</option></select></div>
               <div><label className={labelCls}>Price in Naira (0 = free)</label><input inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputCls} placeholder="0" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Short description</label><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={inputCls} placeholder="What does it cover?" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Notes text (paste your handout text)</label><textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={6} className={inputCls} placeholder="Paste your notes here. Buyers download this as a text file." /></div>
@@ -575,7 +798,7 @@ function NotesMarketPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="h-5 w-5 text-primary" /> My seller wallet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Premium gets 2,500 pts/month — notes cost 1.5 pts per ₦1 (e.g. ₦2,000 note = 3,000 pts, ₦1,500 note = 2,250 pts).</p>
+                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Free: 2,000-pt starter + 300/mo · Premium: 2,500/mo · 1 pt = ₦1 (e.g. ₦2,000 note = 2,000 pts, ₦800 note = 800 pts). One purchase covers 5 people in your group.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available {formatNairaShort(wallet.balance)}</span>
@@ -623,22 +846,49 @@ function NotesMarketPage() {
             <Search className="h-8 w-8 mx-auto text-muted-foreground" />
             <h2 className="mt-3 font-display text-xl font-semibold">Nothing matched your search</h2>
             <p className="mt-1 text-sm text-muted-foreground">Try another term, or clear the search to browse everything.</p>
-            <button onClick={() => setQuery("")} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold">Clear search</button>
+            <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold">Clear search</button>
           </div>
         ) : (
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {results.map((l) => {
-              const isOwned = l.priceNaira <= 0 || owned[l.id];
+              const gShare = groupShares[l.id];
+              const sharedUnlocked = !!user && !!gShare && gShare.sharedWith.includes(user.id);
+              const isOwned = l.priceNaira <= 0 || owned[l.id] || sharedUnlocked;
+              const gFull = !!gShare && gShare.sharedWith.length >= GROUP_SHARE_MAX;
+              const isBuyer = !!user && !!gShare && gShare.buyerId === user.id;
               return (
                 <article key={l.id} className="rounded-3xl border border-border bg-card p-5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-semibold text-violet-400">{l.courseCode}</span>
-                    <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{l.priceNaira > 0 ? formatNairaShort(l.priceNaira) : "Free"}</span>
+                    <span className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">{EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}</span>
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{l.priceNaira > 0 ? `${formatNairaShort(l.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(l.priceNaira))}` : "Free"}</span>
                     {l.verified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Lecturer verified</span>}
+                  </div>
+                  <div className="mt-3">
+                    <NoteCover listing={l} onOpen={() => setSelected(l)} />
                   </div>
                   <h2 className="mt-3 font-display text-lg font-semibold">{l.title}</h2>
                   <p className="text-xs text-muted-foreground">by {l.sellerName} · {l.subject}</p>
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
+                  {l.priceNaira > 0 && isOwned && (
+                    <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
+                      {gFull && !isBuyer ? (
+                        <p className="text-xs font-semibold text-amber-500">Limit reached ({GROUP_SHARE_MAX}/{GROUP_SHARE_MAX}) — this purchase covers 5 people already.</p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">Group share: {gShare ? gShare.sharedWith.length : 1}/{GROUP_SHARE_MAX} people can use this purchase. {gFull ? `Limit reached (${GROUP_SHARE_MAX}/${GROUP_SHARE_MAX}).` : "Buy once, share with your group."}</p>
+                      )}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {gFull ? (
+                          <>
+                            <button onClick={() => reopenGroupAccess(l)} disabled={paying === l.id || wallet.points < GROUP_REOPEN_POINTS} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"><Coins className="h-3 w-3" /> Reopen access — 100 pts</button>
+                            <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold">Need 100 pts to reopen? Get Premium</Link>
+                          </>
+                        ) : (
+                          <button onClick={() => shareWithGroup(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-3 py-1.5 text-[11px] font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3 w-3" /> Share with group (5 people)</button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button onClick={() => setSelected(l)} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">View note</button>
                     {isOwned ? (
@@ -646,10 +896,10 @@ function NotesMarketPage() {
                     ) : (
                       <>
                         <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
-                        {isPremium ? (
+                        {user ? (
                           <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < pointsForNaira(l.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(pointsForNaira(l.priceNaira))}</button>
                         ) : (
-                          <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Upgrade to Premium to buy with points</Link>
+                          <Link to="/auth" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Sign in to buy with points</Link>
                         )}
                       </>
                     )}
@@ -670,22 +920,44 @@ function NotesMarketPage() {
                     {selected.verified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Lecturer verified</span>}
                   </div>
                   <h2 className="mt-2 font-display text-xl font-semibold">{selected.title}</h2>
-                  <p className="text-xs text-muted-foreground">by {selected.sellerName} · {selected.subject} · {selected.priceNaira > 0 ? formatNairaShort(selected.priceNaira) : "Free"}</p>
+                  <p className="text-xs text-muted-foreground">by {selected.sellerName} · {selected.subject} · {selected.priceNaira > 0 ? `${formatNairaShort(selected.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(selected.priceNaira))}` : "Free"}</p>
                 </div>
                 <button onClick={() => setSelected(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border"><X className="h-4 w-4" /></button>
               </div>
+              <div className="mt-3"><NoteCover listing={selected} compact /></div>
               <p className="mt-3 text-sm text-muted-foreground">{selected.description}</p>
               <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground font-sans">{selected.content}</pre>
+              {selected.priceNaira > 0 && (owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) && (
+                <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
+                  {(() => { const gs = groupShares[selected.id]; const full = !!gs && gs.sharedWith.length >= GROUP_SHARE_MAX; const buyer = !!user && !!gs && gs.buyerId === user.id; return (<>
+                    {full && !buyer ? (
+                      <p className="text-xs font-semibold text-amber-500">Limit reached ({GROUP_SHARE_MAX}/{GROUP_SHARE_MAX}) — this purchase covers 5 people already.</p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Group share: {gs ? gs.sharedWith.length : 1}/{GROUP_SHARE_MAX} people can use this purchase.{full ? ` Limit reached (${GROUP_SHARE_MAX}/${GROUP_SHARE_MAX}).` : " One purchase covers 5 people in your group."}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {full ? (
+                        <>
+                          <button onClick={() => reopenGroupAccess(selected)} disabled={paying === selected.id || wallet.points < GROUP_REOPEN_POINTS} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-[11px] font-semibold disabled:opacity-50"><Coins className="h-3 w-3" /> Reopen access — 100 pts</button>
+                          <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold">Need 100 pts to reopen? Get Premium</Link>
+                        </>
+                      ) : (
+                        <button onClick={() => shareWithGroup(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-3 py-1.5 text-[11px] font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3 w-3" /> Share with group (5 people)</button>
+                      )}
+                    </div>
+                  </>); })()}
+                </div>
+              )}
               <div className="mt-4 flex flex-wrap gap-2">
-                {(selected.priceNaira <= 0 || owned[selected.id]) ? (
+                {(selected.priceNaira <= 0 || owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) ? (
                   <button onClick={() => downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
                   <>
                     <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
-                    {isPremium ? (
+                    {user ? (
                       <button onClick={() => buyWithPoints(selected)} disabled={paying === selected.id || wallet.points < pointsForNaira(selected.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy with {fmtPts(pointsForNaira(selected.priceNaira))}</button>
                     ) : (
-                      <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold">Upgrade to Premium to buy with points</Link>
+                      <Link to="/auth" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold">Sign in to buy with points</Link>
                     )}
                   </>
                 )}
