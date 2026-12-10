@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
@@ -115,6 +115,88 @@ function loadWithdrawLocal(): Withdrawal[] { try { return JSON.parse(localStorag
 function saveWithdrawLocal(t: Withdrawal[]) { try { localStorage.setItem(WITHDRAW_KEY, JSON.stringify(t.slice(0,50))); } catch {} }
 function maskAccount(acct: string) { const d = (acct||"").replace(/\D/g,""); return d.length <= 4 ? "****" : "****" + d.slice(-4); }
 function fmtPts(n: number) { return n.toLocaleString() + " pts"; }
+// ---- Demo + verified-seller helpers ----
+
+// Demo notes are the seeded sample listings (sellerName ends with "(demo)").
+export function isDemoListing(l: Listing): boolean {
+  return l.id.startsWith("seed-") || /\(demo\)/i.test(l.sellerName || "");
+}
+
+export function DemoNoteBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-500">
+      <AlertTriangle className="h-3 w-3" /> Demo — download at your risk
+    </span>
+  );
+}
+
+export function DemoNoteBanner() {
+  return (
+    <div className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5">
+      <p className="flex items-start gap-2 text-xs font-semibold text-amber-600 dark:text-amber-300">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>DEMO note — this is a sample listing from Augur.edu, not a real student&apos;s handout. Downloading is at your risk.</span>
+      </p>
+    </div>
+  );
+}
+
+// Facebook/WhatsApp-style verified tick: glowing blue circle + double check.
+// Tapping it shows how the seller was verified.
+export function VerifiedSellerTick({ how }: { how?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const why = how === "student"
+    ? "Verified student — identity confirmed on Augur.edu"
+    : "Verified via Augur Premium/Lecturer account";
+  return (
+    <span className="relative inline-flex align-middle">
+      <button
+        type="button"
+        title={`Verified seller — ${why}`}
+        aria-label="Verified seller"
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+        className="verified-seller-tick inline-flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-white shadow-[0_0_10px_2px_rgba(56,189,248,0.85)] animate-pulse"
+      >
+        <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M2.5 12.5l4 4L14 9" />
+          <path d="M11 16.5l1.5 1.5L20 10.5" />
+        </svg>
+      </button>
+      {open && (
+        <span className="absolute left-1/2 top-6 z-20 w-56 -translate-x-1/2 rounded-xl border border-border bg-background px-3 py-2 text-left text-[11px] font-semibold normal-case tracking-normal text-foreground shadow-xl">
+          {why}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Seller verification flag (subscription_tier / profile check, localStorage fallback).
+const SELLER_VERIFIED_KEY = "auguredu_seller_verified_v1";
+function loadSellerVerifiedFlag(uid: string): boolean {
+  try {
+    const m = JSON.parse(localStorage.getItem(SELLER_VERIFIED_KEY) || "{}") as Record<string, unknown>;
+    const v = m[uid];
+    return v === true || (typeof v === "object" && v !== null && (v as { verified?: boolean }).verified === true);
+  } catch { return false; }
+}
+function saveSellerVerifiedFlag(uid: string, ok: boolean, tier: string) {
+  try {
+    const m = JSON.parse(localStorage.getItem(SELLER_VERIFIED_KEY) || "{}") as Record<string, unknown>;
+    m[uid] = ok ? { verified: true, tier, at: Date.now() } : false;
+    localStorage.setItem(SELLER_VERIFIED_KEY, JSON.stringify(m));
+  } catch { /* ignore */ }
+}
+
+const SELLER_TIERS_KEY = "auguredu_verified_sellers_v1";
+type SellerMark = { tier: string; paid: boolean; verifiedStudent: boolean };
+function loadSellerMarks(): Record<string, SellerMark> {
+  try { return JSON.parse(localStorage.getItem(SELLER_TIERS_KEY) || "{}"); } catch { return {}; }
+}
+function saveSellerMarks(m: Record<string, SellerMark>) {
+  try { localStorage.setItem(SELLER_TIERS_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
+
 
 function isImageUrl(url: string) {
   return /\.(png|jpe?g|webp|gif|avif)(\?|$)/i.test(url);
@@ -275,6 +357,9 @@ function NotesMarketPage() {
   const [wForm, setWForm] = useState({ amount: "", bankName: "", accountNumber: "", accountName: "" });
   const [usingWalletDb, setUsingWalletDb] = useState(false);
   const [groupShares, setGroupShares] = useState<Record<string, GroupShare>>({});
+  const [sellerMarks, setSellerMarks] = useState<Record<string, SellerMark>>(loadSellerMarks);
+  const [myProfile, setMyProfile] = useState<{ username: string | null; school: string | null; level: string | null; verifiedStudent: boolean } | null>(null);
+  const [showVerifyGate, setShowVerifyGate] = useState(false);
 
   // Shared-first boot: try Supabase (signed in or guest read), fall back to localStorage.
   useEffect(() => {
@@ -285,11 +370,16 @@ function NotesMarketPage() {
     (async () => {
       if (user) {
         try {
-          const { data: prof } = await supabase.from("profiles").select("subscription_tier, subscription_expires_at, display_name").eq("id", user.id).maybeSingle();
+          const { data: prof } = await supabase.from("profiles").select("subscription_tier, subscription_expires_at, display_name, username, school, level, is_verified_student").eq("id", user.id).maybeSingle();
           const tier = ((prof as { subscription_tier?: string } | null)?.subscription_tier ?? "free");
           const exp = (prof as { subscription_expires_at?: string | null } | null)?.subscription_expires_at;
           const premium = tier !== "free" && (!exp || new Date(exp).getTime() > Date.now());
           if (!cancelled) { setIsLecturer(tier.includes("lecturer")); setIsPremium(premium); }
+          if (!cancelled && prof) {
+            const p = prof as unknown as { username?: string | null; school?: string | null; level?: string | null; is_verified_student?: boolean };
+            setMyProfile({ username: p.username ?? null, school: p.school ?? null, level: p.level ?? null, verifiedStudent: !!p.is_verified_student });
+            saveSellerVerifiedFlag(user.id, premium || !!p.is_verified_student, tier);
+          }
           // Wallet load (Supabase-first, localStorage fallback — never blank)
           let w = loadWalletLocal(); let txs = loadTxLocal(); let wds = loadWithdrawLocal(); let dbOk = false;
           try {
@@ -564,6 +654,10 @@ function NotesMarketPage() {
   const upload = async () => {
     if (!form.title.trim() || !form.courseCode.trim() || !form.content.trim()) return;
     const price = Math.max(0, Math.floor(Number(form.price) || 0));
+    if (price > 0 && (!user || !effectiveSellerVerified)) {
+      setShowVerifyGate(true);
+      return;
+    }
     const mine: Listing = {
       id: `u-${Date.now()}`, title: form.title.trim(), courseCode: form.courseCode.trim(), subject: form.subject.trim() || "General",
       examBoard: form.examBoard,
@@ -712,6 +806,56 @@ function NotesMarketPage() {
     return [...rows].sort((a, b) => Number(b.verified) - Number(a.verified) || b.createdAt - a.createdAt);
   }, [listings, query, boardFilter]);
 
+  const gateChecks = {
+    signedIn: !!user,
+    emailOk: !!user?.email_confirmed_at,
+    premiumOk: isPremium,
+    profileOk: !!myProfile?.username && !!(myProfile?.school || myProfile?.level),
+    studentOk: !!myProfile?.verifiedStudent,
+  };
+  const sellerVerifiedNow = gateChecks.signedIn && gateChecks.emailOk && (gateChecks.premiumOk || gateChecks.profileOk || gateChecks.studentOk);
+  const [storedVerified, setStoredVerified] = useState(false);
+  useEffect(() => { setStoredVerified(user ? loadSellerVerifiedFlag(user.id) : false); }, [user]);
+  const effectiveSellerVerified = sellerVerifiedNow || storedVerified;
+
+  const openSell = () => {
+    if (!user || !effectiveSellerVerified) { setShowVerifyGate(true); return; }
+    setShowUpload((s) => !s);
+  };
+
+  const sellerVerifiedInfo = (l: Listing): { how: string } | null => {
+    const sid = l.sellerId;
+    if (isDemoListing(l) || !sid) return null;
+    if (user && sid === user.id && effectiveSellerVerified) return { how: "premium" };
+    const m = sellerMarks[sid];
+    if (!m) return null;
+    if (m.verifiedStudent) return { how: "student" };
+    if (m.paid) return { how: "premium" };
+    return null;
+  };
+
+  useEffect(() => {
+    const ids = [...new Set(listings.map((l) => l.sellerId).filter((x): x is string => !!x))];
+    if (!ids.length) return;
+    let cancelled2 = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.from("profiles").select("id, subscription_tier, subscription_expires_at, is_verified_student").in("id", ids.slice(0, 300));
+        if (error || !data || cancelled2) return;
+        const m: Record<string, SellerMark> = {};
+        (data as any[]).forEach((r) => {
+          const t = String(r.subscription_tier || "free");
+          const exp = r.subscription_expires_at as string | null;
+          m[String(r.id)] = { tier: t, paid: t !== "free" && (!exp || new Date(exp).getTime() > Date.now()), verifiedStudent: !!r.is_verified_student };
+        });
+        const merged = { ...loadSellerMarks(), ...m };
+        saveSellerMarks(merged);
+        if (!cancelled2) setSellerMarks(merged);
+      } catch { /* best-effort */ }
+    })();
+    return () => { cancelled2 = true; };
+  }, [listings]);
+
   const inputCls = "min-h-[44px] w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm";
   const labelCls = "block text-xs text-muted-foreground mb-1";
 
@@ -761,7 +905,7 @@ function NotesMarketPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, course code or subject..." className="min-h-[44px] w-full rounded-full border border-border bg-card pl-10 pr-3 py-2.5 text-sm" />
           </div>
-          <button onClick={() => setShowUpload((s) => !s)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Upload className="h-4 w-4" /> Sell a note</button>
+          <button onClick={openSell} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Upload className="h-4 w-4" /> Sell a note</button>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter by exam board">
@@ -857,18 +1001,20 @@ function NotesMarketPage() {
               const gFull = !!gShare && gShare.sharedWith.length >= GROUP_SHARE_MAX;
               const isBuyer = !!user && !!gShare && gShare.buyerId === user.id;
               return (
-                <article key={l.id} className="rounded-3xl border border-border bg-card p-5">
+                <article key={l.id} className={`rounded-3xl border bg-card p-5 ${isDemoListing(l) ? "border-amber-500/40" : "border-border"}`}>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-semibold text-violet-400">{l.courseCode}</span>
                     <span className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">{EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}</span>
                     <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{l.priceNaira > 0 ? `${formatNairaShort(l.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(l.priceNaira))}` : "Free"}</span>
+                    {isDemoListing(l) && <DemoNoteBadge />}
                     {l.verified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Lecturer verified</span>}
                   </div>
                   <div className="mt-3">
+                    {isDemoListing(l) && (<div className="mt-3"><DemoNoteBanner /></div>)}
                     <NoteCover listing={l} onOpen={() => setSelected(l)} />
                   </div>
                   <h2 className="mt-3 font-display text-lg font-semibold">{l.title}</h2>
-                  <p className="text-xs text-muted-foreground">by {l.sellerName} · {l.subject}</p>
+                  <p className="text-xs text-muted-foreground">by {l.sellerName}{" "}{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />} · {l.subject}</p>
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
                   {l.priceNaira > 0 && isOwned && (
                     <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
@@ -910,6 +1056,40 @@ function NotesMarketPage() {
           </div>
         )}
 
+
+        {showVerifyGate && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3">
+            <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><ShieldCheck className="h-5 w-5 text-sky-400" /> Get verified to sell paid notes</h2>
+                <button onClick={() => setShowVerifyGate(false)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border"><X className="h-4 w-4" /></button>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">Verified sellers get a glowing tick on their notes — buyers trust them more. Free notes can be listed without verification.</p>
+              <ol className="mt-4 space-y-3 text-sm">
+                <li className="flex items-start gap-2.5">
+                  <BadgeCheck className={`mt-0.5 h-5 w-5 shrink-0 ${gateChecks.signedIn && gateChecks.emailOk ? "text-emerald-400" : "text-muted-foreground/40"}`} />
+                  <span><span className="font-semibold">Sign in with a verified email.</span><br /><span className="text-xs text-muted-foreground">{gateChecks.signedIn && gateChecks.emailOk ? "Done" : "Required before you can sell paid notes."}</span></span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <BadgeCheck className={`mt-0.5 h-5 w-5 shrink-0 ${gateChecks.profileOk || gateChecks.premiumOk ? "text-emerald-400" : "text-muted-foreground/40"}`} />
+                  <span><span className="font-semibold">Complete your profile — your @username and school/board.</span><br /><span className="text-xs text-muted-foreground">{gateChecks.profileOk ? "Done" : "Add your @username and school or board on your profile."}</span></span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <BadgeCheck className={`mt-0.5 h-5 w-5 shrink-0 ${gateChecks.premiumOk ? "text-emerald-400" : "text-muted-foreground/40"}`} />
+                  <span><span className="font-semibold">Or go Premium — verified instantly.</span><br /><span className="text-xs text-muted-foreground">{gateChecks.premiumOk ? "Done" : "Basic, Premium and Lecturer plans are auto-verified sellers."}</span></span>
+                </li>
+              </ol>
+              <p className="mt-4 text-xs font-semibold text-muted-foreground">{effectiveSellerVerified ? "You are verified — you can sell paid notes now." : "You are not verified yet — finish one of the steps above."}</p>
+              <div className="mt-4 flex flex-col gap-2">
+                {!user && <Link to="/auth" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><LogIn className="h-4 w-4" /> Sign in</Link>}
+                <Link to="/pricing" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4" /> Upgrade to verified</Link>
+                <Link to="/profile" className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold">Complete profile</Link>
+                <button onClick={() => { setShowVerifyGate(false); setShowUpload(true); }} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground">List a free note instead</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {selected && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3">
             <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border border-border bg-card p-5">
@@ -917,13 +1097,15 @@ function NotesMarketPage() {
                 <div>
                   <div className="flex flex-wrap gap-1.5">
                     <span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-[11px] font-semibold text-violet-400">{selected.courseCode}</span>
+                    {isDemoListing(selected) && <DemoNoteBadge />}
                     {selected.verified && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"><BadgeCheck className="h-3 w-3" /> Lecturer verified</span>}
                   </div>
                   <h2 className="mt-2 font-display text-xl font-semibold">{selected.title}</h2>
-                  <p className="text-xs text-muted-foreground">by {selected.sellerName} · {selected.subject} · {selected.priceNaira > 0 ? `${formatNairaShort(selected.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(selected.priceNaira))}` : "Free"}</p>
+                  <p className="text-xs text-muted-foreground">by {selected.sellerName}{" "}{sellerVerifiedInfo(selected) && <VerifiedSellerTick how={sellerVerifiedInfo(selected)!.how} />} · {selected.subject} · {selected.priceNaira > 0 ? `${formatNairaShort(selected.priceNaira)} \u00b7 ${fmtPts(pointsForNaira(selected.priceNaira))}` : "Free"}</p>
                 </div>
                 <button onClick={() => setSelected(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-border"><X className="h-4 w-4" /></button>
               </div>
+              {isDemoListing(selected) && (<div className="mt-3"><DemoNoteBanner /></div>)}
               <div className="mt-3"><NoteCover listing={selected} compact /></div>
               <p className="mt-3 text-sm text-muted-foreground">{selected.description}</p>
               <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground font-sans">{selected.content}</pre>
