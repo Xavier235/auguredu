@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn } from "lucide-react";
+import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
@@ -38,6 +38,28 @@ type Listing = {
 const LS_KEY = "auguredu_notes_market_v1";
 const OWN_KEY = "auguredu_notes_market_owned_v1";
 const MIG_KEY = "auguredu_notes_market_migrated_v1";
+const WALLET_KEY = "auguredu_wallet_v1";
+const WALLET_TX_KEY = "auguredu_wallet_tx_v1";
+const WITHDRAW_KEY = "auguredu_withdrawals_v1";
+export const POINTS_PER_NAIRA = 1; // 1 point = \u20a61 — seller credited cash face value in Naira
+export const PREMIUM_MONTHLY_POINTS = 500; // Premium grant: 500 points per month
+
+type WalletState = { balance: number; pending: number; points: number };
+type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
+type Withdrawal = { id: string; amountNaira: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
+
+function loadWalletLocal(): WalletState {
+  try { const w = JSON.parse(localStorage.getItem(WALLET_KEY) || "null"); if (w) return { balance: Number(w.balance||0), pending: Number(w.pending||0), points: Number(w.points||0) }; } catch {}
+  return { balance: 0, pending: 0, points: 0 };
+}
+function saveWalletLocal(w: WalletState) { try { localStorage.setItem(WALLET_KEY, JSON.stringify(w)); } catch {} }
+function loadTxLocal(): WalletTx[] { try { return JSON.parse(localStorage.getItem(WALLET_TX_KEY) || "[]"); } catch { return []; } }
+function saveTxLocal(t: WalletTx[]) { try { localStorage.setItem(WALLET_TX_KEY, JSON.stringify(t.slice(0,50))); } catch {} }
+function loadWithdrawLocal(): Withdrawal[] { try { return JSON.parse(localStorage.getItem(WITHDRAW_KEY) || "[]"); } catch { return []; } }
+function saveWithdrawLocal(t: Withdrawal[]) { try { localStorage.setItem(WITHDRAW_KEY, JSON.stringify(t.slice(0,50))); } catch {} }
+function maskAccount(acct: string) { const d = (acct||"").replace(/\D/g,""); return d.length <= 4 ? "****" : "****" + d.slice(-4); }
+function fmtPts(n: number) { return n.toLocaleString() + " pts"; }
+
 
 const SEEDS: Listing[] = [
   { id: "seed-1", title: "MTH 201 — Calculus cheat sheet", courseCode: "MTH 201", subject: "Mathematics", description: "Limits, differentiation and integration with worked examples from last semester's exams.", content: "Calculus cheat sheet:\n1. Limits: factorise, cancel, substitute.\n2. Differentiation: product, quotient and chain rules.\n3. Integration: reverse of the above; substitution and parts.\nPractice: differentiate x^3 ln x; integrate 2x e^(x^2).", priceNaira: 0, sellerId: null, sellerName: "Debola (demo)", verified: true, verifiedBy: "Lecturer review", createdAt: 1 },
@@ -140,6 +162,13 @@ function NotesMarketPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [form, setForm] = useState({ title: "", courseCode: "", subject: "", description: "", content: "", price: "" });
+  const [isPremium, setIsPremium] = useState(false);
+  const [wallet, setWallet] = useState<WalletState>({ balance: 0, pending: 0, points: 0 });
+  const [walletTxs, setWalletTxs] = useState<WalletTx[]>([]);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [wForm, setWForm] = useState({ amount: "", bankName: "", accountNumber: "", accountName: "" });
+  const [usingWalletDb, setUsingWalletDb] = useState(false);
 
   // Shared-first boot: try Supabase (signed in or guest read), fall back to localStorage.
   useEffect(() => {
@@ -150,8 +179,38 @@ function NotesMarketPage() {
     (async () => {
       if (user) {
         try {
-          const { data: prof } = await supabase.from("profiles").select("subscription_tier, display_name").eq("id", user.id).maybeSingle();
-          if (!cancelled) setIsLecturer(((prof as { subscription_tier?: string } | null)?.subscription_tier ?? "free").includes("lecturer"));
+          const { data: prof } = await supabase.from("profiles").select("subscription_tier, subscription_expires_at, display_name").eq("id", user.id).maybeSingle();
+          const tier = ((prof as { subscription_tier?: string } | null)?.subscription_tier ?? "free");
+          const exp = (prof as { subscription_expires_at?: string | null } | null)?.subscription_expires_at;
+          const premium = tier !== "free" && (!exp || new Date(exp).getTime() > Date.now());
+          if (!cancelled) { setIsLecturer(tier.includes("lecturer")); setIsPremium(premium); }
+          // Wallet load (Supabase-first, localStorage fallback — never blank)
+          let w = loadWalletLocal(); let txs = loadTxLocal(); let wds = loadWithdrawLocal(); let dbOk = false;
+          try {
+            const { data: wrow, error: werr } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
+            if (!werr) {
+              dbOk = true;
+              if (wrow) w = { balance: Number((wrow as any).naira_balance||0), pending: Number((wrow as any).pending_naira||0), points: Number((wrow as any).points_balance||0) };
+              else {
+                // create wallet, grant Premium points on first premium view
+                const startPoints = premium ? PREMIUM_MONTHLY_POINTS : 0;
+                await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: startPoints });
+                w = { balance: 0, pending: 0, points: startPoints };
+                if (premium) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
+              }
+              // Monthly Premium grant: ensure at least 500 if balance is 0 (documented grant)
+              if (premium && w.points === 0 && (wrow as any)?.points_balance === 0) {
+                w = { ...w, points: PREMIUM_MONTHLY_POINTS };
+                await supabase.from("user_wallets").update({ points_balance: PREMIUM_MONTHLY_POINTS, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+                txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: PREMIUM_MONTHLY_POINTS, createdAt: Date.now() }, ...txs];
+              }
+              const { data: txrows } = await supabase.from("wallet_transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
+              if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
+              const { data: wdrows } = await supabase.from("withdrawal_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+              if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>({ id:r.id, amountNaira:Number(r.amount_naira||0), bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
+            }
+          } catch { /* fallback to local */ }
+          if (!cancelled) { setWallet(w); saveWalletLocal(w); setWalletTxs(txs); saveTxLocal(txs); setWithdrawals(wds); saveWithdrawLocal(wds); setUsingWalletDb(dbOk); }
         } catch { /* ignore */ }
       }
 
@@ -216,6 +275,71 @@ function NotesMarketPage() {
 
     return () => { cancelled = true; };
   }, [user]);
+
+  const addTx = (tx: WalletTx) => { setWalletTxs((prev) => { const next = [tx, ...prev].slice(0,50); saveTxLocal(next); return next; }); };
+
+  const creditSeller = async (sellerId: string | null, amountNaira: number, listingId: string, viaPoints = false, pointsCost = 0) => {
+    if (!sellerId || amountNaira <= 0) return;
+    const kind = viaPoints ? "points_credit" : "sale_credit";
+    try {
+      const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", sellerId).maybeSingle();
+      if (wrow) {
+        await supabase.from("user_wallets").update({ naira_balance: Number((wrow as any).naira_balance||0) + amountNaira, updated_at: new Date().toISOString() }).eq("user_id", sellerId);
+      } else {
+        await supabase.from("user_wallets").insert({ user_id: sellerId, naira_balance: amountNaira, pending_naira: 0, points_balance: 0 });
+      }
+      await supabase.from("wallet_transactions").insert({ user_id: sellerId, kind, amount_naira: amountNaira, amount_points: pointsCost, listing_id: listingId, reference: viaPoints ? "points sale" : "Paystack sale" });
+    } catch { /* local fallback below */ }
+    // If seller is me, mirror to local wallet UI instantly
+    if (user && sellerId === user.id) {
+      setWallet((w) => { const nw = { ...w, balance: w.balance + amountNaira }; saveWalletLocal(nw); return nw; });
+      addTx({ id: "tx-"+Date.now(), kind, amountNaira, amountPoints: pointsCost, listingId, createdAt: Date.now() });
+    }
+  };
+
+  const buyWithPoints = async (l: Listing) => {
+    if (!user) { alert("Please sign in to buy with points."); return; }
+    if (!isPremium) { alert("Upgrade to Premium to buy with points."); return; }
+    if (l.priceNaira <= 0) { markOwned(l.id); return; }
+    if (owned[l.id]) { downloadText(l); return; }
+    if (wallet.points < l.priceNaira) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(l.priceNaira)}. Premium gets 500 points a month.`); return; }
+    setPaying(l.id);
+    try {
+      const newPoints = wallet.points - l.priceNaira;
+      const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
+      try {
+        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
+        if (wrow) await supabase.from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_spend", amount_naira: -l.priceNaira, amount_points: -l.priceNaira, listing_id: l.id, reference: "Buy with points" });
+      } catch {}
+      addTx({ id: "spend-"+Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -l.priceNaira, listingId: l.id, createdAt: Date.now() });
+      markOwned(l.id);
+      await recordPurchase(l.id, l.priceNaira);
+      await creditSeller(l.sellerId, l.priceNaira, l.id, true, l.priceNaira);
+      alert("Bought with points — seller credited in Naira. Download is ready.");
+      if (selected?.id === l.id) setSelected(l);
+    } finally { setPaying(null); }
+  };
+
+  const requestWithdraw = async () => {
+    if (!user) { alert("Sign in to withdraw."); return; }
+    const amount = Math.floor(Number(wForm.amount) || 0);
+    const acct = wForm.accountNumber.replace(/\s/g, "");
+    if (amount < 100) { alert("Minimum withdrawal is \u20a6100."); return; }
+    if (amount > wallet.balance) { alert("Amount is more than your available balance."); return; }
+    if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
+    const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
+    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now() };
+    setWithdrawals((prev) => { const next = [wd, ...prev]; saveWithdrawLocal(next); return next; });
+    addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -amount, amountPoints: 0, createdAt: Date.now() });
+    try {
+      await supabase.from("user_wallets").update({ naira_balance: nw.balance, bank_name: wd.bankName, bank_account_number: acct, bank_account_name: wd.accountName, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+      await supabase.from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
+      await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: "Withdrawal requested" });
+    } catch {}
+    setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
+    alert("Withdrawal requested — status: Requested. Admin will process to your bank account.");
+  };
 
   const recordPurchase = async (listingId: string, amount: number) => {
     if (!usingSupabase || !user) return;
@@ -336,6 +460,7 @@ function NotesMarketPage() {
         alert(`Test mode: ${formatNairaShort(l.priceNaira)} for "${l.title}". Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
         markOwned(l.id);
         await recordPurchase(l.id, l.priceNaira);
+        await creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
         return;
       }
       const loaded = await loadPaystackScript();
@@ -350,6 +475,7 @@ function NotesMarketPage() {
         onSuccess: () => {
           markOwned(l.id);
           void recordPurchase(l.id, l.priceNaira);
+          void creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
           alert("Payment successful — download is ready.");
         },
         onCancel: () => alert("Payment cancelled."),
@@ -438,6 +564,55 @@ function NotesMarketPage() {
           </div>
         )}
 
+
+        {user && (
+          <section className="mt-6 rounded-3xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="h-5 w-5 text-primary" /> My seller wallet</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira (1 point = ₦1).</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available {formatNairaShort(wallet.balance)}</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold">Pending {formatNairaShort(wallet.pending)}</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-xs font-semibold"><Coins className="h-4 w-4 text-primary" /> {fmtPts(wallet.points)}{isPremium ? " · Premium" : ""}</span>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < 100} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
+              <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦100. Status: Requested · Processing · Paid · Failed.</span>
+            </div>
+            {showWithdraw && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div><label className={labelCls}>Amount in Naira</label><input inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /></div>
+                <div><label className={labelCls}>Bank name</label><input value={wForm.bankName} onChange={(e)=>setWForm({...wForm, bankName:e.target.value})} className={inputCls} placeholder="e.g. Opay" /></div>
+                <div><label className={labelCls}>Account number (10 digits)</label><input inputMode="numeric" value={wForm.accountNumber} onChange={(e)=>setWForm({...wForm, accountNumber:e.target.value})} className={inputCls} placeholder="0123456789" /></div>
+                <div><label className={labelCls}>Account name</label><input value={wForm.accountName} onChange={(e)=>setWForm({...wForm, accountName:e.target.value})} className={inputCls} placeholder="Full name on account" /></div>
+                <button onClick={requestWithdraw} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold">Request withdrawal</button>
+              </div>
+            )}
+            {(walletTxs.length > 0 || withdrawals.length > 0) && (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><History className="h-3.5 w-3.5" /> Transaction history</h3>
+                  <ul className="mt-2 space-y-1.5">
+                    {walletTxs.slice(0,8).map((t)=>(<li key={t.id} className="flex justify-between gap-2 text-xs"><span>{t.kind.replace(/_/g," ")}</span><span className={t.amountNaira>=0?"text-emerald-400 font-semibold":"text-muted-foreground"}>{t.amountNaira!==0?formatNairaShort(t.amountNaira):""}{t.amountPoints!==0?" · "+fmtPts(t.amountPoints):""}</span></li>))}
+                    {walletTxs.length===0 && <li className="text-xs text-muted-foreground">No sales yet — sell a note and earnings land here.</li>}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Withdrawals</h3>
+                  <ul className="mt-2 space-y-1.5">
+                    {withdrawals.slice(0,8).map((w)=>(<li key={w.id} className="flex justify-between gap-2 text-xs"><span>{w.bankName} {maskAccount(w.accountNumber)}</span><span className="font-semibold">{formatNairaShort(w.amountNaira)} · {w.status}</span></li>))}
+                    {withdrawals.length===0 && <li className="text-xs text-muted-foreground">No withdrawals yet.</li>}
+                  </ul>
+                </div>
+              </div>
+            )}
+            {!usingWalletDb && <p className="mt-3 text-[11px] text-muted-foreground">Wallet works on this device until the wallet SQL is run in Supabase — your balances still save here.</p>}
+          </section>
+        )}
+
         {results.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-border bg-card p-8 text-center">
             <Search className="h-8 w-8 mx-auto text-muted-foreground" />
@@ -464,7 +639,14 @@ function NotesMarketPage() {
                     {isOwned ? (
                       <button onClick={() => downloadText(l)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
-                      <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
+                      <>
+                        <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
+                        {isPremium ? (
+                          <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < l.priceNaira} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-4 py-2 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(l.priceNaira)}</button>
+                        ) : (
+                          <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Upgrade to Premium to buy with points</Link>
+                        )}
+                      </>
                     )}
                   </div>
                 </article>
@@ -493,7 +675,14 @@ function NotesMarketPage() {
                 {(selected.priceNaira <= 0 || owned[selected.id]) ? (
                   <button onClick={() => downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
-                  <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
+                  <>
+                    <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
+                    {isPremium ? (
+                      <button onClick={() => buyWithPoints(selected)} disabled={paying === selected.id || wallet.points < selected.priceNaira} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy with {fmtPts(selected.priceNaira)}</button>
+                    ) : (
+                      <Link to="/pricing" className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold">Upgrade to Premium to buy with points</Link>
+                    )}
+                  </>
                 )}
                 {isLecturer && !selected.verified && (
                   <button onClick={() => verify(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald-500/50 px-5 py-2.5 text-sm font-semibold"><BadgeCheck className="h-4 w-4" /> Verify as lecturer</button>

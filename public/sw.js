@@ -1,6 +1,6 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v35";
-const RUNTIME_CACHE = "augur-runtime-v35";
+const CORE_CACHE = "augur-core-v36";
+const RUNTIME_CACHE = "augur-runtime-v36";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
@@ -10,6 +10,7 @@ const RUNTIME_CACHE = "augur-runtime-v35";
 // v28: Remove duplicate account items (Profile/Insights/Settings/Pricing/Help/Admin) from menu drawer; they live only in the avatar bubble — v28 name forces purge of v27 caches.
 // v29: Quiz tab WAEC + NECO banks (5 subjects x 20 each, copyright-safe originals) + exam bank WAEC/NECO core subjects — v29 name forces purge of v28 caches.
 // v34: Professor Augur free time use — 25 tokens / 4h window (text 1, image 3), countdown + Study Buddy handoff with last prompt — v34 name forces purge of v33 caches.
+// v36: Notes Market seller wallet + Premium points — Withdraw flow, Buy with pts (1pt=₦1, seller credited Naira), wallet/withdrawal/points tables + local fallback, Shared banner clears once tables live — v36 name forces purge of v35 caches.
 // v35: Home screen consolidated to 5 tools + 1 CTA card (was ~26 guest / ~12 dashboard), violet/primary tokens only, featured carousel (CBT/Quiz/Snap/Notes/Scholarships + seasonal) with swipe, arrows, dots, keyboard, 6s autoplay — v35 name forces purge of v34 caches.
 // v33: Notes Marketplace migrated off-device (shared Supabase) — v33 name forces purge of v32 caches.
 // v32: 5 new tools — CBT simulator (/cbt), Snap-to-solve (/snap), Voice tutor in /chat (already had mic), Scholarship finder (/scholarships), Notes marketplace (/notes-market) — v32 name forces purge of v31 caches.
