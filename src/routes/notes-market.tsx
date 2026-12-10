@@ -5,6 +5,8 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X, Globe, AlertTriangle, LogIn, Wallet, Coins, Banknote, History, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { isAdmin } from "@/lib/admin.functions";
+import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
 
@@ -27,6 +29,21 @@ export const EXAM_BOARD_LABEL: Record<ExamBoard, string> = {
   waec: "WAEC",
   neco: "NECO",
 };
+
+// Where the exam notes below come from — official syllabus/topic lists, summarized
+// in our own words (no past-question text is copied).
+export const EXAM_SOURCES: Record<Exclude<ExamBoard, "university">, { name: string; url: string; note: string }> = {
+  jamb: { name: "JAMB IBASS e-syllabus", url: "https://ibass.jamb.gov.ng/e-syllabus", note: "Official UTME subject syllabuses and recommended texts." },
+  waec: { name: "WAEC WASSCE syllabuses", url: "https://www.waecnigeria.org/article/wassce-syllabuses-2017-2019", note: "Official WASSCE subject syllabuses from WAEC Nigeria." },
+  neco: { name: "NECO SSCE exams & syllabus", url: "https://neco.gov.ng/exams", note: "NECO SSCE subjects and syllabus guide (syllabus sold at \u20a62,000/copy)." },
+};
+export function examSourceFor(l: Listing): { name: string; url: string } | null {
+  if (l.sourceName && l.sourceUrl) return { name: l.sourceName, url: l.sourceUrl };
+  const b = (l.examBoard ?? "university") as ExamBoard;
+  if (b === "university") return null;
+  const src = EXAM_SOURCES[b];
+  return { name: src.name, url: src.url };
+}
 // Subjects shared with the quiz bank (examBank.ts) grouped by department.
 export const EXAM_NOTES_SUBJECTS: { subject: string; departments: string[] }[] = [
   { subject: "Use of English", departments: ["Arts", "Commercial", "Science"] },
@@ -66,6 +83,8 @@ type Listing = {
   verifiedBy: string | null;
   createdAt: number;
   coverUrl?: string | null;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
 };
 
 const LS_KEY = "auguredu_notes_market_v1";
@@ -80,6 +99,8 @@ export const FREE_STARTER_POINTS = 2000; // Free users starter pack: 2,000 pts o
 export const FREE_MONTHLY_POINTS = 300; // Free users monthly stipend: 300 pts/month
 export const GROUP_SHARE_MAX = 5; // buyer + 4 group members per purchase
 export const GROUP_REOPEN_POINTS = 100; // minimum points to reopen after the 5-person limit
+export const MAX_NOTE_PRICE_NAIRA = 1500; // Price cap for every note: \u20a60 (free) up to \u20a61,500 max
+export const MAX_NOTE_POINTS = 1500; // at 1 pt = \u20a61, so 0\u20131,500 pts max per note
 export function pointsForNaira(naira: number) {
   if (!naira || naira <= 0) return 0;
   const r = Math.round((naira * POINTS_PER_NAIRA) / 10) * 10; return r <= 0 ? naira : r; // 1:1, rounded to nearest 10 pts
@@ -243,7 +264,11 @@ const SEEDS: Listing[] = [
   { id: "seed-5", title: "JAMB Physics — Mechanics & Waves crash notes", courseCode: "JAMB/PHY", subject: "Physics", description: "Newton laws, moments and wave formulae with worked drills for JAMB.", content: "JAMB Physics crash notes:\n1. F = ma, moment = F x distance; equilibrium needs resultant force and moment zero.\n2. Work-energy: KE = 1/2 mv^2.\n3. Waves: v = f x lambda; echo time = 2d / v.\nDrill: 5 kg at 10 m/s — KE? Answer: 250 J.", priceNaira: 800, sellerId: null, sellerName: "Seyi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 5 },
   { id: "seed-6", title: "WAEC Chemistry — Acids, Bases & Salts", courseCode: "WAEC/CHEM", subject: "Chemistry", description: "pH, indicators and salt preparation in WAEC theory style.", content: "WAEC Chemistry notes:\n1. pH < 7 acidic, > 7 alkaline; indicators show the pH range.\n2. Soluble salts: precipitation method; insoluble salts: acid + metal, then filter.\n3. Neutralisation: acid + base -> salt + water.\nTip: write equations with state symbols.", priceNaira: 700, sellerId: null, sellerName: "Ngozi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 6 },
   { id: "seed-7", title: "NECO Biology — Cell & Transport summary", courseCode: "NECO/BIO", subject: "Biology", description: "Cell organelles, diffusion and active transport for NECO objective.", content: "NECO Biology notes:\n1. Organelles: nucleus (control), ribosome (protein), mitochondria (energy).\n2. Diffusion: high to low concentration; needs no energy.\n3. Active transport: low to high concentration; needs energy (ATP).\nDrill: which needs energy? Answer: active transport.", priceNaira: 600, sellerId: null, sellerName: "Emeka (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 7 },
-  { id: "seed-8", title: "JAMB Use of English — Concord & Idioms pack", courseCode: "JAMB/ENG", subject: "Use of English", description: "Grammatical concord, prepositions and idioms with past-style drills.", content: "JAMB English pack:\n1. Neither...nor / either...or: the verb agrees with the nearer subject.\n2. Prepositions: agree TO, congratulate ON, depend ON.\n3. Idioms: 'burn the candle at both ends' = work excessively hard.\nPractice: Neither the principal nor the teachers ___ present. Answer: were.", priceNaira: 500, sellerId: null, sellerName: "Halima (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 8 },
+  { id: "seed-8", title: "JAMB Use of English — Concord & Idioms pack", courseCode: "JAMB/ENG", subject: "Use of English", description: "Grammatical concord, prepositions and idioms with past-style drills.", content: "JAMB English pack:\n1. Neither...nor / either...or: the verb agrees with the nearer subject.\n2. Prepositions: agree TO, congratulate ON, depend ON.\n3. Idioms: 'burn the candle at both ends' = work excessively hard.\nPractice: Neither the principal nor the teachers ___ present. Answer: were.", priceNaira: 500, sellerId: null, sellerName: "Halima (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 8, sourceName: "JAMB IBASS e-syllabus", sourceUrl: "https://ibass.jamb.gov.ng/e-syllabus" },
+  { id: "seed-9", title: "JAMB Biology — Cells & Nutrition drill notes", courseCode: "JAMB/BIO", subject: "Biology", description: "Cell structure, enzymes and plant/animal nutrition — mapped to the JAMB Biology syllabus topics.", content: "JAMB Biology drill notes (summarized from JAMB syllabus topics):\n1. Cell: nucleus controls the cell; chloroplast site of photosynthesis; mitochondria release energy.\n2. Enzymes: lower activation energy; pH and temperature change their rate; denatured enzymes stop working.\n3. Nutrition: photosynthesis needs light, water, CO2 and chlorophyll; animals need carbohydrates, proteins, fats, vitamins and minerals.\nTry: a leaf kept in darkness has no starch — why? Light is needed for photosynthesis.", priceNaira: 600, sellerId: null, sellerName: "Ibrahim (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "jamb", createdAt: 9, sourceName: "JAMB IBASS e-syllabus", sourceUrl: "https://ibass.jamb.gov.ng/e-syllabus" },
+  { id: "seed-10", title: "WAEC Mathematics — Number, Algebra & Geometry", courseCode: "WAEC/MTH", subject: "Mathematics", description: "Number bases, sequences, algebra and plane geometry — in WAEC syllabus order.", content: "WAEC Mathematics notes (summarized from the WAEC WASSCE syllabus):\n1. Number bases: convert to base 10 first, then work the operation — e.g. 1011_2 = 11_10.\n2. Sequences: AP nth term = a + (n-1)d; GP multiplies by the common ratio each step.\n3. Indices: a^m x a^n = a^(m+n); (a^m)^n = a^(mn).\n4. Geometry: angles in a triangle add to 180 degrees; alternate angles on parallel lines are equal.\nTry: 7th term of 3, 7, 11, ...? d = 4, a = 3, so 3 + 6x4 = 27.", priceNaira: 700, sellerId: null, sellerName: "Chidi (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "waec", createdAt: 10, sourceName: "WAEC WASSCE syllabuses", sourceUrl: "https://www.waecnigeria.org/article/wassce-syllabuses-2017-2019" },
+  { id: "seed-11", title: "NECO English Language — Comprehension & Summary tips", courseCode: "NECO/ENG", subject: "English Language", description: "Comprehension reading, summary writing and oral forms for NECO candidates.", content: "NECO English notes (summarized from the NECO SSCE subject list and syllabus guide):\n1. Comprehension: read the questions first, skim the passage, then answer in your own words.\n2. Summary: pick the main ideas of each paragraph, keep the title, write in your own words — do not copy sentences.\n3. Oral forms: know words for stress, intonation, and sounds that change at word boundaries.\nTry: your summary should be about one-third the length of the original.", priceNaira: 500, sellerId: null, sellerName: "Amina (demo)", verified: false, verifiedBy: null, examBoard: "neco", createdAt: 11, sourceName: "NECO SSCE exams & syllabus", sourceUrl: "https://neco.gov.ng/exams" },
+  { id: "seed-12", title: "NECO Chemistry — Separation, Acids & Metals", courseCode: "NECO/CHEM", subject: "Chemistry", description: "Separation techniques, acid-base reactions and reactivity — NECO objective style.", content: "NECO Chemistry notes (summarized from the NECO SSCE syllabus guide):\n1. Separation: filtration for insoluble solids, evaporation to get salt from solution, distillation for liquids with different boiling points.\n2. Acids and bases: acid + metal -> salt + hydrogen; acid + base -> salt + water.\n3. Reactivity: potassium and sodium react fast with water; copper barely reacts — that is why copper is used for wires.\nTry: how do you get salt from seawater? Evaporate or distil — both use the boiling point difference.", priceNaira: 600, sellerId: null, sellerName: "Bello (demo)", verified: true, verifiedBy: "Lecturer review", examBoard: "neco", createdAt: 12, sourceName: "NECO SSCE exams & syllabus", sourceUrl: "https://neco.gov.ng/exams" },
 ];
 
 function loadLocal(): Listing[] {
@@ -269,7 +294,8 @@ function saveOwned(o: Record<string, boolean>) {
 }
 
 function downloadText(l: Listing) {
-  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
+  const src = examSourceFor(l);
+  const blob = new Blob([`${l.title}\n${l.courseCode} — ${l.subject} · ${EXAM_BOARD_LABEL[(l.examBoard ?? "university") as ExamBoard]}\nSeller: ${l.sellerName}${l.verified ? " · Verified by a lecturer" : ""}${src ? `\nSource: ${src.name} — ${src.url}` : ""}\n\n${l.description}\n\n${l.content}`], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -284,11 +310,13 @@ function rowToListing(r: any): Listing {
     id: r.id, title: r.title, courseCode: r.course_code, subject: r.subject,
     examBoard: ((r.exam_board ?? "university") as string) as ExamBoard,
     description: r.description, content: r.content,
-    priceNaira: Number(r.price_naira ?? 0), sellerId: r.seller_id ?? null,
+    priceNaira: Math.min(MAX_NOTE_PRICE_NAIRA, Math.max(0, Number(r.price_naira ?? 0))), sellerId: r.seller_id ?? null,
     sellerName: r.seller_name ?? "Student", verified: !!r.verified,
     verifiedBy: r.verified_by ?? null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : 0,
     coverUrl: (r.cover_url ?? r.coverUrl ?? null) as string | null,
+    sourceName: (r.source_name ?? r.sourceName ?? null) as string | null,
+    sourceUrl: (r.source_url ?? r.sourceUrl ?? null) as string | null,
   };
 }
 
@@ -322,10 +350,15 @@ async function seedOnceIfEmpty(userName: string): Promise<Listing[] | null> {
         : s.id === "seed-5" ? "a0000000-0000-4000-8000-000000000005"
         : s.id === "seed-6" ? "a0000000-0000-4000-8000-000000000006"
         : s.id === "seed-7" ? "a0000000-0000-4000-8000-000000000007"
-        : "a0000000-0000-4000-8000-000000000008",
+        : s.id === "seed-8" ? "a0000000-0000-4000-8000-000000000008"
+        : s.id === "seed-9" ? "a0000000-0000-4000-8000-000000000009"
+        : s.id === "seed-10" ? "a0000000-0000-4000-8000-000000000010"
+        : s.id === "seed-11" ? "a0000000-0000-4000-8000-000000000011"
+        : "a0000000-0000-4000-8000-000000000012",
       seller_name: s.sellerName, title: s.title, course_code: s.courseCode, subject: s.subject, exam_board: s.examBoard,
       description: s.description, content: s.content, price_naira: s.priceNaira,
       verified: s.verified, verified_by: s.verifiedBy,
+      source_name: (s as Listing).sourceName ?? null, source_url: (s as Listing).sourceUrl ?? null,
     }));
     await supabase.from("notes_market_listings").insert(seedRows);
     void userName;
@@ -354,6 +387,10 @@ function NotesMarketPage() {
   const [walletTxs, setWalletTxs] = useState<WalletTx[]>([]);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [showWithdraw, setShowWithdraw] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [showBuyPoints, setShowBuyPoints] = useState(false);
+  const [buyPtsAmount, setBuyPtsAmount] = useState("500");
+  const [buyingPts, setBuyingPts] = useState(false);
   const [wForm, setWForm] = useState({ amount: "", bankName: "", accountNumber: "", accountName: "" });
   const [usingWalletDb, setUsingWalletDb] = useState(false);
   const [groupShares, setGroupShares] = useState<Record<string, GroupShare>>({});
@@ -497,6 +534,18 @@ function NotesMarketPage() {
     return () => { cancelled = true; };
   }, [user]);
 
+  // Admin (owner) — unlimited: download any note free, no group limit, no reopen charge.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const emailAdmin = !!user && (user.email ?? "").toLowerCase().trim() === CREATOR_EMAIL.toLowerCase();
+      let serverAdmin = false;
+      try { const r: any = await isAdmin(); serverAdmin = !!r?.admin; } catch {}
+      if (!cancelled) setIsAdminUser(emailAdmin || serverAdmin);
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
   const addTx = (tx: WalletTx) => { setWalletTxs((prev) => { const next = [tx, ...prev].slice(0,50); saveTxLocal(next); return next; }); };
 
   const creditSeller = async (sellerId: string | null, amountNaira: number, listingId: string, viaPoints = false, pointsCost = 0) => {
@@ -519,6 +568,7 @@ function NotesMarketPage() {
   };
 
   const buyWithPoints = async (l: Listing) => {
+    if (isAdminUser) { downloadText(l); return; }
     if (!user) { alert("Please sign in to buy with points."); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
     if (owned[l.id]) { downloadText(l); return; }
@@ -540,6 +590,49 @@ function NotesMarketPage() {
       alert("Bought with points — seller credited in Naira. Download is ready.");
       if (selected?.id === l.id) setSelected(l);
     } finally { setPaying(null); }
+  };
+
+  const buyPointsFlow = async () => {
+    if (!user) { alert("Sign in to buy points."); return; }
+    const pts = Math.floor(Number(buyPtsAmount) || 0);
+    if (pts <= 0) { alert("Enter how many points you want to buy."); return; }
+    if (pts > MAX_NOTE_POINTS) { alert(`Max ${MAX_NOTE_POINTS.toLocaleString()} pts per purchase. Choose \u20a6500, \u20a61,000 or \u20a61,500.`); return; }
+    setBuyingPts(true);
+    const credit = async (ref: string) => {
+      const nw = { ...wallet, points: wallet.points + pts }; setWallet(nw); saveWalletLocal(nw);
+      addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: 0, amountPoints: pts, createdAt: Date.now() });
+      try {
+        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
+        if (wrow) await supabase.from("user_wallets").update({ points_balance: nw.points, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+        else await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: nw.points });
+        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_purchase", amount_naira: pts, amount_points: pts, reference: ref });
+      } catch {}
+      setShowBuyPoints(false);
+      alert(`${fmtPts(pts)} credited to your wallet.`);
+    };
+    try {
+      const pubKey = getPaystackPublicKey();
+      if (!isPaystackConfigured() || !pubKey) {
+        alert(`Test mode: ${formatNairaShort(pts)} for ${fmtPts(pts)}. Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
+        await credit("test-mode points purchase");
+        return;
+      }
+      const loaded = await loadPaystackScript();
+      if (!loaded || !window.PaystackPop) throw new Error("Paystack script failed to load");
+      const email = user.email ?? "";
+      if (!email) throw new Error("Your account email is missing");
+      const popup = new window.PaystackPop();
+      popup.newTransaction({
+        key: pubKey, email, amount: nairaToKobo(pts), currency: "NGN",
+        ref: `augur-points-${Date.now()}`, reference: `augur-points-${Date.now()}`,
+        metadata: { points: pts, user_id: user.id, kind: "points_purchase" },
+        onSuccess: () => { void credit(`points purchase ${pts}pts`); },
+        onCancel: () => alert("Payment cancelled."),
+        onError: () => alert("Payment failed. Try again."),
+      });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Payment could not start.");
+    } finally { setBuyingPts(false); }
   };
 
   const requestWithdraw = async () => {
@@ -653,7 +746,9 @@ function NotesMarketPage() {
 
   const upload = async () => {
     if (!form.title.trim() || !form.courseCode.trim() || !form.content.trim()) return;
-    const price = Math.max(0, Math.floor(Number(form.price) || 0));
+    const priceRaw = Math.max(0, Math.floor(Number(form.price) || 0));
+    if (priceRaw > MAX_NOTE_PRICE_NAIRA) { alert(`Price is capped at \u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (max ${MAX_NOTE_POINTS.toLocaleString()} pts) per note.\nYour note must be \u20a60\u2013\u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (0\u2013${MAX_NOTE_POINTS.toLocaleString()} pts).`); return; }
+    const price = Math.min(MAX_NOTE_PRICE_NAIRA, priceRaw);
     if (price > 0 && (!user || !effectiveSellerVerified)) {
       setShowVerifyGate(true);
       return;
@@ -755,6 +850,7 @@ function NotesMarketPage() {
   };
 
   const buy = async (l: Listing) => {
+    if (isAdminUser) { downloadText(l); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); await recordPurchase(l.id, 0); return; }
     if (!user) { alert("Please sign in to pay with Paystack."); return; }
     setPaying(l.id);
@@ -928,7 +1024,7 @@ function NotesMarketPage() {
               <div><label className={labelCls}>Exam board</label><select value={form.examBoard} onChange={(e) => setForm({ ...form, examBoard: e.target.value as ExamBoard })} className={inputCls}>{(["university", "jamb", "waec", "neco"] as const).map((b) => <option key={b} value={b}>{EXAM_BOARD_LABEL[b]}</option>)}</select></div>
               <div><label className={labelCls}>Department (exam notes)</label><select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value as any })} className={inputCls}><option value="all">All departments</option><option value="Arts">Arts</option><option value="Commercial">Commercial</option><option value="Science">Science</option></select></div>
               <div><label className={labelCls}>Subject</label><select value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className={inputCls}><option value="">Select subject</option>{EXAM_NOTES_SUBJECTS.filter((x) => form.department === "all" || x.departments.includes(form.department as string)).map((x) => <option key={x.subject} value={x.subject}>{x.subject} ({x.departments.join(" / ")})</option>)}<option value="General">General / Other</option></select></div>
-              <div><label className={labelCls}>Price in Naira (0 = free)</label><input inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputCls} placeholder="0" /></div>
+              <div><label className={labelCls}>Price in Naira — 0 (free) to \u20a61,500 max (0\u20131,500 pts, 1 pt = \u20a61)</label><input inputMode="numeric" min={0} max={1500} value={form.price} onChange={(e) => { const v = e.target.value.replace(/[^0-9]/g, ""); setForm({ ...form, price: v ? String(Math.min(1500, Number(v))) : "" }); }} className={inputCls} placeholder="0 to 1500" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Short description</label><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={inputCls} placeholder="What does it cover?" /></div>
               <div className="sm:col-span-2"><label className={labelCls}>Notes text (paste your handout text)</label><textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={6} className={inputCls} placeholder="Paste your notes here. Buyers download this as a text file." /></div>
             </div>
@@ -952,8 +1048,29 @@ function NotesMarketPage() {
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => setShowWithdraw((v) => !v)} disabled={wallet.balance < 100} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
+              <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy points</button>
               <span className="text-xs text-muted-foreground self-center">Withdraw to your bank — min ₦100. Status: Requested · Processing · Paid · Failed.</span>
             </div>
+            {showBuyPoints && (
+              <div className="mt-3 rounded-2xl border border-violet-500/30 bg-background/60 p-4">
+                <p className="text-sm font-semibold">Buy points — 1 pt = \u20a61</p>
+                <p className="mt-1 text-xs text-muted-foreground">Points credit instantly. When you buy a note with points, the seller still gets the full Naira price.</p>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {[500, 1000, 1500].map((amt) => (
+                    <button key={amt} onClick={() => setBuyPtsAmount(String(amt))} className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 py-2 text-sm font-semibold ${buyPtsAmount === String(amt) ? "border-violet-500 bg-violet-500/20 text-violet-200" : "border-border"}`}>
+                      {amt.toLocaleString()} pts
+                    </button>
+                  ))}
+                </div>
+                <input inputMode="numeric" value={buyPtsAmount} onChange={(e) => setBuyPtsAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))} className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm" placeholder="Custom pts amount" />
+                <p className="mt-1 text-[11px] text-muted-foreground">Custom amount: 0\u20131,500 pts per purchase (free cap is 1,500 pts max per note).</p>
+                <button onClick={buyPointsFlow} disabled={buyingPts} className="mt-3 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                  {buyingPts ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
+                  Pay {formatNairaShort(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))} for {fmtPts(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))}
+                </button>
+              </div>
+            )}
+
             {showWithdraw && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div><label className={labelCls}>Amount in Naira</label><input inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /></div>
@@ -997,7 +1114,7 @@ function NotesMarketPage() {
             {results.map((l) => {
               const gShare = groupShares[l.id];
               const sharedUnlocked = !!user && !!gShare && gShare.sharedWith.includes(user.id);
-              const isOwned = l.priceNaira <= 0 || owned[l.id] || sharedUnlocked;
+              const isOwned = isAdminUser || l.priceNaira <= 0 || owned[l.id] || sharedUnlocked;
               const gFull = !!gShare && gShare.sharedWith.length >= GROUP_SHARE_MAX;
               const isBuyer = !!user && !!gShare && gShare.buyerId === user.id;
               return (
@@ -1015,7 +1132,9 @@ function NotesMarketPage() {
                   </div>
                   <h2 className="mt-3 font-display text-lg font-semibold">{l.title}</h2>
                   <p className="text-xs text-muted-foreground">by {l.sellerName}{" "}{sellerVerifiedInfo(l) && <VerifiedSellerTick how={sellerVerifiedInfo(l)!.how} />} · {l.subject}</p>
+                  {!!user && l.sellerId === user.id && (<p className="mt-1 text-[11px] text-muted-foreground">Your note — published notes cannot be deleted. Only an admin can remove a note.</p>)}
                   <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{l.description}</p>
+                  {(() => { const src = examSourceFor(l); return src ? (<p className="mt-2 text-[11px] text-muted-foreground">Source: <a href={src.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2" onClick={(e) => e.stopPropagation()}>{src.name}</a></p>) : null; })()}
                   {l.priceNaira > 0 && isOwned && (
                     <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
                       {gFull && !isBuyer ? (
@@ -1056,6 +1175,17 @@ function NotesMarketPage() {
           </div>
         )}
 
+
+        {/* Where the exam notes come from */}
+        <section className="mt-8 rounded-3xl border border-border bg-card p-5">
+          <h2 className="font-display text-base font-semibold">Sources for JAMB · WAEC · NECO notes</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Every exam note here is summarized in our own words from the official syllabus topic lists — no past-question or textbook text is copied.</p>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>JAMB — <a href={EXAM_SOURCES.jamb.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.jamb.name}</a> · {EXAM_SOURCES.jamb.note}</li>
+            <li>WAEC — <a href={EXAM_SOURCES.waec.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.waec.name}</a> · {EXAM_SOURCES.waec.note}</li>
+            <li>NECO — <a href={EXAM_SOURCES.neco.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{EXAM_SOURCES.neco.name}</a> · {EXAM_SOURCES.neco.note}</li>
+          </ul>
+        </section>
 
         {showVerifyGate && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3">
@@ -1108,8 +1238,9 @@ function NotesMarketPage() {
               {isDemoListing(selected) && (<div className="mt-3"><DemoNoteBanner /></div>)}
               <div className="mt-3"><NoteCover listing={selected} compact /></div>
               <p className="mt-3 text-sm text-muted-foreground">{selected.description}</p>
+              {(() => { const src = examSourceFor(selected); return src ? (<p className="mt-2 text-xs text-muted-foreground">Source: <a href={src.url} target="_blank" rel="noreferrer" className="font-semibold text-violet-300 underline underline-offset-2">{src.name}</a> — summarized in our own words; no exam past-question text copied.</p>) : null; })()}
               <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground font-sans">{selected.content}</pre>
-              {selected.priceNaira > 0 && (owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) && (
+              {!isAdminUser && selected.priceNaira > 0 && (owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) && (
                 <div className="mt-3 rounded-xl border border-border bg-background/60 px-3 py-2">
                   {(() => { const gs = groupShares[selected.id]; const full = !!gs && gs.sharedWith.length >= GROUP_SHARE_MAX; const buyer = !!user && !!gs && gs.buyerId === user.id; return (<>
                     {full && !buyer ? (
