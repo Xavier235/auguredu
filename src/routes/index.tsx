@@ -1,25 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { WelcomeBack } from "@/components/welcome-back";
 import { DashboardContinue } from "@/components/dashboard-continue";
 import { useAuth } from "@/hooks/use-auth";
+import { getSeasonalTheme, seasonalContent } from "@/lib/seasonal";
 import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
-  FileText,
   GraduationCap,
   MessageCircle,
   Sparkles,
+  Timer,
   TrendingUp,
-  BellRing,
-  Lightbulb,
-  Check,
-  Crown,
   UserRound,
 } from "lucide-react";
 
@@ -36,217 +37,306 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-const chip = "inline-flex h-11 w-11 items-center justify-center rounded-2xl";
+// --- Shared card system: one radius / border / padding rhythm, violet+primary tokens only ---
+const chip =
+  "inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-500/25 bg-violet-500/10 text-primary";
 const card =
   "min-w-0 break-words rounded-3xl border border-border bg-card p-4 sm:p-6 text-card-foreground shadow-sm";
+const primaryBtn =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90";
 
-function HomeworkBand() {
+// --- Featured carousel: accessible, swipeable, 6s autoplay, pause on hover/focus/touch ---
+type Slide = {
+  icon: typeof Sparkles;
+  eyebrow: string;
+  title: string;
+  body: string;
+  to: "/" | "/cbt" | "/quiz" | "/snap" | "/notes-market" | "/scholarships" | "/chat";
+  cta: string;
+};
+
+function buildSlides(): Slide[] {
+  const slides: Slide[] = [
+    {
+      icon: Timer,
+      eyebrow: "New tool",
+      title: "JAMB CBT simulator",
+      body: "Timed practice with on-screen calculator and answer palette — real exam pressure, instant marking.",
+      to: "/cbt",
+      cta: "Start CBT",
+    },
+    {
+      icon: ClipboardList,
+      eyebrow: "59 sets · 990 questions",
+      title: "WAEC / NECO / JAMB quiz",
+      body: "All Arts, Commercial and Science subjects by department. Fail and retry on fresh random questions.",
+      to: "/quiz",
+      cta: "Take a quiz",
+    },
+    {
+      icon: Camera,
+      eyebrow: "Snap-to-solve",
+      title: "Photo a question, get steps",
+      body: "Snap a maths or physics question and get a step-by-step solution — or type it in chat.",
+      to: "/snap",
+      cta: "Snap a question",
+    },
+    {
+      icon: BookOpen,
+      eyebrow: "Shared across devices",
+      title: "Notes marketplace",
+      body: "Browse student handouts, buy paid notes securely, and sell your own verified work.",
+      to: "/notes-market",
+      cta: "Open marketplace",
+    },
+    {
+      icon: GraduationCap,
+      eyebrow: "Nigerian + international",
+      title: "Scholarship finder",
+      body: "Scholarships matched to your course and level, with deadlines and official links.",
+      to: "/scholarships",
+      cta: "Find scholarships",
+    },
+  ];
+  const theme = getSeasonalTheme();
+  if (theme) {
+    const s = seasonalContent(theme);
+    slides.push({
+      icon: Sparkles,
+      eyebrow: s.eyebrow,
+      title: s.title,
+      body: s.body,
+      to: "/chat",
+      cta: s.cta,
+    });
+  }
+  return slides;
+}
+
+function FeaturedCarousel() {
+  const slides = buildSlides();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchX = useRef<number | null>(null);
+
+  const go = (dir: 1 | -1) =>
+    setIndex((i) => (i + dir + slides.length) % slides.length);
+
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), 6000);
+    return () => clearInterval(t);
+  }, [paused, slides.length]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      go(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      go(1);
+    }
+  };
+
   return (
-    <div className="overflow-hidden rounded-[28px] border border-amber-500/40 bg-card p-4 sm:p-6 text-card-foreground shadow-[0_18px_40px_-20px_rgba(217,119,6,0.35)] md:p-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">
-            <BellRing className="h-3.5 w-3.5" />
-            Homework, deadlines & assignments
-          </p>
-          <h2 className="mt-3 text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-            Never miss a submission
-          </h2>
-        </div>
-        <Link
-          to="/study-plan"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-amber-500 px-4 sm:px-6 py-3 text-sm font-bold text-white hover:bg-amber-600"
-        >
-          Open homework board
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 md:grid-cols-3">
-        {[
-          {
-            icon: ClipboardList,
-            tag: "Assignments",
-            title: "Coursework Task Board",
-            body: "Assignments and lab reports with deadlines in one checklist.",
-            to: "/study-plan",
-            cta: "Manage tasks",
-          },
-          {
-            icon: FileText,
-            tag: "Deadline",
-            title: "Past Questions & CBT",
-            body: "Verified past papers + timed CBT under real exam pressure.",
-            to: "/exam",
-            cta: "Practise now",
-          },
-          {
-            icon: CalendarDays,
-            tag: "Homework",
-            title: "Timetable & Alerts",
-            body: "Lectures and venues with a 15-minute alert before class.",
-            to: "/timetable",
-            cta: "View timetable",
-          },
-        ].map((h) => (
+    <section aria-label="Featured tools" className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+      <div
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Featured tools carousel"
+        onKeyDown={onKeyDown}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
+        onTouchStart={(e) => {
+          setPaused(true);
+          touchX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (touchX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchX.current;
+          if (dx <= -40) go(1);
+          else if (dx >= 40) go(-1);
+          touchX.current = null;
+        }}
+        className="min-w-0"
+      >
+        <div className="overflow-hidden rounded-3xl">
           <div
-            key={h.title}
-            className="rounded-3xl border border-amber-500/30 bg-background p-6 text-foreground"
+            className="flex transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${index * 100}%)` }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300">
-                <h.icon className="h-5 w-5" />
-              </span>
-              <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                {h.tag}
-              </span>
-            </div>
-            <h3 className="mt-4 text-base font-semibold text-foreground">{h.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{h.body}</p>
-            <Link
-              to={h.to}
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-600 hover:underline dark:text-amber-300"
-            >
-              {h.cta} <ArrowRight className="h-4 w-4" />
-            </Link>
+            {slides.map((s, i) => (
+              <div
+                key={s.title}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} of ${slides.length}: ${s.title}`}
+                aria-hidden={i !== index}
+                className="min-w-0 shrink-0 grow-0 basis-full"
+              >
+                <div className={card + " flex min-h-[196px] flex-col sm:flex-row sm:items-center sm:gap-5"}>
+                  <div className="flex items-center gap-3">
+                    <span className={chip}>
+                      <s.icon className="h-5 w-5" />
+                    </span>
+                    <p className="inline-flex items-center rounded-full border border-violet-500/25 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-primary">
+                      {s.eyebrow}
+                    </p>
+                  </div>
+                  <div className="mt-4 min-w-0 flex-1 sm:mt-0">
+                    <h3 className="text-xl font-semibold text-foreground sm:text-2xl">{s.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+                  </div>
+                  <Link to={s.to} className={primaryBtn + " sm:shrink-0"} tabIndex={i === index ? 0 : -1}>
+                    {s.cta} <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              aria-label="Previous slide"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-muted"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label="Next slide"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-muted"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2" aria-label="Choose slide">
+            {slides.map((s, i) => (
+              <button
+                key={s.title}
+                type="button"
+                aria-label={`Go to slide ${i + 1}: ${s.title}`}
+                aria-current={i === index ? "true" : undefined}
+                onClick={() => setIndex(i)}
+                className={
+                  i === index
+                    ? "h-2.5 w-2.5 rounded-full bg-primary"
+                    : "h-2.5 w-2.5 rounded-full bg-border"
+                }
+              />
+            ))}
+          </div>
+        </div>
+        <p aria-live="polite" className="sr-only">
+          Slide {index + 1} of {slides.length}: {slides[index].title}
+        </p>
       </div>
-    </div>
+    </section>
   );
 }
 
-function ToolsGrid() {
+// --- Consolidated tools: 5 key cards (Quiz+Exam+CBT, Professor+Buddy, Predictor+CGPA, Notes+Market, Homework+Timetable) ---
+const TOOLS = [
+  {
+    icon: ClipboardList,
+    title: "Study & Quiz",
+    body: "Quiz (JAMB / WAEC / NECO), past questions and CBT in one place — 59 sets, 990 questions.",
+    to: "/quiz" as const,
+    cta: "Start quiz",
+    more: [
+      { label: "Past questions", to: "/exam" as const },
+      { label: "CBT simulator", to: "/cbt" as const },
+    ],
+  },
+  {
+    icon: Sparkles,
+    title: "Professor & Study Buddy",
+    body: "Free uni help plus Professor exam coach. Professor free time: 25 tokens / 4h, then Study Buddy picks up your last question.",
+    to: "/chat" as const,
+    cta: "Open chat",
+    more: [{ label: "Snap-to-solve", to: "/snap" as const }],
+  },
+  {
+    icon: TrendingUp,
+    title: "Predictor & Readiness",
+    body: "Admission chance, CGPA forecast and quiz performance in one honest Readiness score.",
+    to: "/predictor" as const,
+    cta: "Check readiness",
+    more: [{ label: "CGPA planner", to: "/cgpa" as const }],
+  },
+  {
+    icon: BookOpen,
+    title: "Course Notes & Library",
+    body: "91 NUC courses with free notes, plus the student notes marketplace.",
+    to: "/courses" as const,
+    cta: "Browse notes",
+    more: [{ label: "Notes market", to: "/notes-market" as const }],
+  },
+  {
+    icon: CalendarDays,
+    title: "Homework & Timetable",
+    body: "Assignments, deadlines and lecture alerts — never miss a submission.",
+    to: "/study-plan" as const,
+    cta: "Open board",
+    more: [{ label: "Timetable", to: "/timetable" as const }],
+  },
+];
+
+function ConsolidatedTools() {
   return (
-    <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {[
-        {
-          icon: ClipboardList,
-          title: "Homework Board",
-          body: "Assignments, lab reports and deadlines.",
-          to: "/study-plan",
-          homework: true,
-        },
-        {
-          icon: FileText,
-          title: "Past Questions",
-          body: "Verified past papers + timed CBT.",
-          to: "/exam",
-          homework: true,
-        },
-        {
-          icon: CalendarDays,
-          title: "Timetable",
-          body: "Lectures, venues and alerts.",
-          to: "/timetable",
-          homework: true,
-        },
-        {
-          icon: Crown,
-          title: "Premium Toolbox",
-          body: "Paywalled blueprints, rescue plans, planners, marking.",
-          to: "/premium-tools",
-          homework: false,
-        },
-        {
-          icon: Sparkles,
-          title: "Chat",
-          body: "Study Buddy for uni, Professor for exams.",
-          to: "/chat",
-          homework: false,
-        },
-      ].map((t) => (
-        <Link
-          key={t.title}
-          to={t.to}
-          className={
-            t.homework
-              ? "block rounded-3xl border border-amber-500/50 bg-card p-6 text-card-foreground shadow-[0_14px_30px_-16px_rgba(217,119,6,0.4)]"
-              : card + " block"
-          }
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={
-                t.homework
-                  ? chip + " border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
-                  : chip + " border border-border bg-muted text-primary"
-              }
-            >
-              <t.icon className="h-5 w-5" />
-            </span>
-            {t.homework ? (
-              <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                Homework
-              </span>
-            ) : null}
-          </div>
+    <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {TOOLS.map((t) => (
+        <div key={t.title} className={card + " flex flex-col"}>
+          <span className={chip}>
+            <t.icon className="h-5 w-5" />
+          </span>
           <h3 className="mt-4 text-base font-semibold text-foreground">{t.title}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{t.body}</p>
-        </Link>
+          <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">{t.body}</p>
+          <Link to={t.to} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            {t.cta} <ArrowRight className="h-4 w-4" />
+          </Link>
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-3">
+            {t.more.map((m) => (
+              <Link key={m.label} to={m.to} className="text-xs font-semibold text-primary hover:underline">
+                {m.label}
+              </Link>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
 }
 
-function WhyGrid({ trimmed = false }: { trimmed?: boolean }) {
-  const items = [
-    {
-      icon: BookOpen,
-      title: "Course Notes & Library",
-      body: trimmed
-        ? "91 NUC courses, free notes & source links."
-        : "91 NUC certified courses in one searchable vault. Search CSC 101 or BCH 101, free notes with source links.",
-      to: "/courses",
-      cta: "Browse notes",
-      tint: "border-violet-500/25 bg-violet-500/10 text-primary",
-    },
-    {
-      icon: Sparkles,
-      title: "Study Buddy + Professor",
-      body: trimmed
-        ? "Free uni help + Professor exam coach."
-        : "Two AIs in one chat. Study Buddy is free 20/day for uni work; Professor coaches JAMB / WAEC / NECO.",
-      to: "/chat",
-      cta: "Open chat",
-      tint: "border-violet-500/25 bg-violet-500/10 text-primary",
-    },
-    {
-      icon: ClipboardList,
-      title: "Quiz & past questions",
-      body: trimmed
-        ? "Notes → practice questions, spaced reps."
-        : "Turn notes into practice questions and drill verified past papers with spaced repetition.",
-      to: "/quiz",
-      cta: "Start a quiz",
-      tint: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300",
-    },
-    {
-      icon: TrendingUp,
-      title: "One Readiness score",
-      body: trimmed
-        ? "Admission + CGPA + quizzes in one number."
-        : "Admission chance + CGPA forecast + quiz performance — one honest number so you know what to fix.",
-      to: "/predictor",
-      cta: "Check readiness",
-      tint: "border-violet-500/25 bg-violet-500/10 text-primary",
-    },
+function MoreTools() {
+  const links = [
+    { label: "Snap-to-solve", to: "/snap" as const },
+    { label: "CBT simulator", to: "/cbt" as const },
+    { label: "Scholarships", to: "/scholarships" as const },
+    { label: "Notes market", to: "/notes-market" as const },
+    { label: "Campus", to: "/campus" as const },
+    { label: "Premium Toolbox", to: "/premium-tools" as const },
+    { label: "Study plan", to: "/study-plan" as const },
+    { label: "Timetable", to: "/timetable" as const },
   ];
   return (
-    <div className="mx-auto mt-10 grid min-w-0 max-w-4xl gap-3 sm:gap-4 md:grid-cols-2">
-      {items.map((f) => (
-        <div key={f.title} className={card}>
-          <div className={`${chip} border ${f.tint}`}>
-            <f.icon className="h-5 w-5" />
-          </div>
-          <h3 className="mt-4 text-lg font-semibold text-foreground">{f.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
-          <Link
-            to={f.to}
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
-          >
-            {f.cta} <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted-foreground">More tools:</span>
+      {links.map((l) => (
+        <Link
+          key={l.label}
+          to={l.to}
+          className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-muted px-4 py-2 text-sm font-semibold text-primary hover:opacity-90"
+        >
+          {l.label}
+        </Link>
       ))}
     </div>
   );
@@ -256,7 +346,7 @@ function GuestHome() {
   return (
     <>
       {/* Hero — guests only */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-14 pb-16 md:pt-24 md:pb-20">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-14 pb-10 md:pt-24 md:pb-12">
         <div className="mx-auto max-w-3xl text-center">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -304,260 +394,85 @@ function GuestHome() {
         </div>
       </section>
 
-      {/* Stats — guests */}
-      <section className="mx-auto max-w-4xl px-4 sm:px-6 pb-16">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            { k: "Free", v: "to start", s: "No card required" },
-            { k: "94%", v: "prediction accuracy", s: "Holdout validated" },
-            { k: "91", v: "NUC courses", s: "Course notes vault" },
-          ].map((s) => (
-            <div key={s.k} className={card + " text-center"}>
-              <p className="text-2xl font-semibold text-foreground">{s.k}</p>
-              <p className="mt-1 text-sm font-medium text-foreground">{s.v}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{s.s}</p>
-            </div>
-          ))}
-        </div>
+      {/* Featured carousel (all visitors) */}
+      <FeaturedCarousel />
+
+      {/* Consolidated tools — 5 key cards */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+        <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
+          Your tools, in one place
+        </h2>
+        <ConsolidatedTools />
+        <MoreTools />
       </section>
 
-      {/* Profile importance — guests */}
-      <section className="mx-auto max-w-4xl px-4 sm:px-6 pb-16">
-        <div className="rounded-[28px] border border-violet-500/25 bg-card p-6 text-card-foreground shadow-sm md:p-8">
+      {/* Profile + final CTA merged — 6th key card (3 steps inline, no extra cards) */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+        <div className={card + " md:p-8"}>
           <div className="flex flex-col items-start gap-4 md:flex-row md:items-center">
-            <div className={chip + " border border-violet-500/25 bg-violet-500/10 text-primary"}>
+            <div className={chip}>
               <UserRound className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <h2 className="text-2xl font-semibold text-foreground">
-                Finish your profile in 2 minutes
-              </h2>
+              <h2 className="text-2xl font-semibold text-foreground">Ready in about 3 minutes</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Photo, @username, university & department — so classmates can
-                find you by @username and start a chat in one tap.
+                Finish your profile in 2 minutes — photo, @username, university &amp; department — so classmates can find you on Campus. Then pick courses, predict, practise and watch your readiness climb. Free to start, no card required.
               </p>
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                People find you by @username on Campus.
-              </p>
+              <ol className="mt-3 space-y-1 text-sm text-muted-foreground">
+                <li>1 · Pick university &amp; courses</li>
+                <li>2 · Predict &amp; practise</li>
+                <li>3 · Watch readiness climb</li>
+              </ol>
             </div>
-            <Link
-              to="/auth"
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-              Sign up & set up profile <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-col items-stretch gap-2 sm:flex-row md:flex-col">
+              <Link to="/auth" className={primaryBtn}>
+                Sign up &amp; set up profile <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/pricing"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                See plans
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Why Augur — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="mx-auto max-w-2xl text-center text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Why Augur
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
-          Notes scattered across WhatsApp groups and exam panic at 11PM end here.
-        </p>
-        <WhyGrid />
-      </section>
-
-      {/* Homework preview — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <HomeworkBand />
-      </section>
-
-      {/* Tools — guests */}
+      {/* Plain text sections (no card chrome): tips + plans + fallbacks, never a dead end */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
         <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          All the tools, homework first
+          Study tips that actually stick
         </h2>
-        <ToolsGrid />
+        <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+          <li>Spaced repetition — Augur spaces your quizzes for you.</li>
+          <li>Past questions first — drill verified papers before new notes.</li>
+          <li>Protect your sleep — keep timetable alerts on. Tired brains forget.</li>
+        </ul>
         <p className="mt-6 text-sm text-muted-foreground">
-          Also:{" "}
+          Free ₦0 forever · Basic ₦5,000/mo · Lecturer ₦8,000/mo —{" "}
+          <Link to="/pricing" className="font-semibold text-primary hover:underline">
+            See pricing
+          </Link>
+          {" · "}
           <Link to="/courses" className="font-semibold text-primary hover:underline">
-            Course Notes
-          </Link>
-          {" · "}
-          <Link to="/predictor" className="font-semibold text-primary hover:underline">
-            JAMB Predictor
-          </Link>
-          {" · "}
-          <Link to="/cgpa" className="font-semibold text-primary hover:underline">
-            CGPA
+            Course notes
           </Link>
           {" · "}
           <Link to="/campus" className="font-semibold text-primary hover:underline">
             Campus
           </Link>
+          {" · "}
+          <Link to="/chat" className="font-semibold text-primary hover:underline">
+            Chat
+          </Link>
         </p>
-      </section>
-
-      {/* 3 steps — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Ready in 3 steps
-        </h2>
-        <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 md:grid-cols-3">
-          {[
-            {
-              n: "1",
-              title: "Pick university & courses",
-              body: "Choose your school or type any university you are in. Add your courses or search by topic.",
-            },
-            {
-              n: "2",
-              title: "Predict & practise",
-              body: "Run your admission prediction, then drill course notes, past questions and short quizzes.",
-            },
-            {
-              n: "3",
-              title: "Watch readiness climb",
-              body: "One Readiness score shows if your admission chance, CGPA and quizzes are improving.",
-            },
-          ].map((s) => (
-            <div key={s.n} className={card}>
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                {s.n}
-              </span>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Study tips — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Study tips that actually stick
-        </h2>
-        <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 md:grid-cols-3">
-          {[
-            {
-              icon: Lightbulb,
-              title: "Spaced repetition",
-              body: "Short quizzes today, again tomorrow, again in a week — Augur spaces them for you.",
-            },
-            {
-              icon: FileText,
-              title: "Past questions first",
-              body: "Drill verified past papers before new notes. Most exam questions repeat their patterns.",
-            },
-            {
-              icon: BellRing,
-              title: "Protect your sleep",
-              body: "Keep your sleep consistent and your timetable alerts on. Tired brains forget.",
-            },
-          ].map((t) => (
-            <div key={t.title} className={card}>
-              <div className={chip + " border border-border bg-muted text-primary"}>
-                <t.icon className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{t.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Pricing preview — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="text-center text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Free to start
-        </h2>
-        <p className="mx-auto mt-3 max-w-xl text-center text-sm text-muted-foreground">
-          Start free. Upgrade when you want more chat, drills and coaching.
+        <p className="mt-3 text-sm text-muted-foreground">
+          No access yet? Try one without signing up:{" "}
+          <Link to="/quiz" className="font-semibold text-primary hover:underline">Take a free quiz</Link>
+          {" or "}
+          <Link to="/snap" className="font-semibold text-primary hover:underline">snap a question</Link>.
         </p>
-        <div className="mt-10 grid min-w-0 gap-3 sm:gap-4 md:grid-cols-3">
-          {[
-            {
-              name: "Free",
-              price: "₦0",
-              per: "forever",
-              perks: ["Study Buddy 20 chats/day", "91 NUC course notes", "Admission predictor"],
-              cta: "Create free account",
-              to: "/auth",
-              featured: false,
-            },
-            {
-              name: "Basic (Pro)",
-              price: "₦5,000",
-              per: "per month",
-              perks: ["Unlimited study chat", "PDF / image uploads", "Past-question practice"],
-              cta: "See Basic",
-              to: "/pricing",
-              featured: false,
-            },
-            {
-              name: "Lecturer",
-              price: "₦8,000",
-              per: "per month",
-              perks: ["Professor Augur coach", "JAMB / WAEC / NECO drills", "Worked examples"],
-              cta: "See Lecturer",
-              to: "/pricing",
-              featured: true,
-            },
-          ].map((p) => (
-            <div
-              key={p.name}
-              className={
-                p.featured
-                  ? "rounded-3xl border border-amber-500/50 bg-card p-6 text-card-foreground shadow-sm"
-                  : card
-              }
-            >
-              <p className="text-sm font-semibold text-foreground">{p.name}</p>
-              <p className="mt-2 text-3xl font-semibold text-foreground">{p.price}</p>
-              <p className="text-xs text-muted-foreground">{p.per}</p>
-              <ul className="mt-4 space-y-2">
-                {p.perks.map((perk) => (
-                  <li key={perk} className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    {perk}
-                  </li>
-                ))}
-              </ul>
-              <Link
-                to={p.to}
-                className={
-                  p.featured
-                    ? "mt-6 inline-flex w-full items-center justify-center rounded-full bg-amber-500 px-5 py-3 text-sm font-bold text-white hover:bg-amber-600"
-                    : "mt-6 inline-flex w-full items-center justify-center rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"
-                }
-              >
-                {p.cta}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Final CTA — guests */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-20">
-        <div className="rounded-[28px] border border-border bg-card p-5 sm:p-8 text-center text-card-foreground md:p-12">
-          <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-            Ready in about 3 minutes
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground md:text-base">
-            Pick your university & courses → predict and practise → watch your
-            readiness climb. Free to start, no card required — Study Buddy is free
-            20 chats a day.
-          </p>
-          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              to="/auth"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground hover:opacity-90 sm:w-auto"
-            >
-              Create free account <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/pricing"
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-7 py-3.5 text-sm font-semibold text-foreground hover:bg-muted"
-            >
-              See plans
-            </Link>
-          </div>
-        </div>
       </section>
     </>
   );
@@ -569,98 +484,24 @@ function DashboardHome() {
       {/* Greeting tab — signed-in only (full greeting preserved) */}
       <WelcomeBack />
 
-      {/* Continue — what to do next, what you missed */}
+      {/* Continue — what to do next, what you missed (personalized, kept working) */}
       <DashboardContinue />
 
-      {/* Homework first — signed-in dashboard */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-8 pb-16 md:pb-20">
-        <HomeworkBand />
-      </section>
+      {/* Featured carousel (signed-in) */}
+      <div className="pt-8">
+        <FeaturedCarousel />
+      </div>
 
-      {/* Quick tools — signed-in daily habit */}
+      {/* Consolidated tools — 5 key cards (merges Quiz/Exam/CBT, Professor/Buddy, Predictor/CGPA, Notes/Market, Homework/Timetable) */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
         <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
           Quick tools
         </h2>
-        <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: MessageCircle, title: "Study Buddy", body: "Uni help, free 20/day.", to: "/chat", homework: false },
-            { icon: BookOpen, title: "Course notes", body: "91 NUC courses + library.", to: "/courses", homework: false },
-            { icon: FileText, title: "Exams", body: "Uni + Post-UTME, uni-paced.", to: "/exam", homework: true },
-            { icon: ClipboardList, title: "Quiz", body: "JAMB / WAEC / NECO drills.", to: "/quiz", homework: true },
-          ].map((t) => (
-            <Link
-              key={t.title}
-              to={t.to}
-              className={
-                t.homework
-                  ? "block rounded-3xl border border-amber-500/50 bg-card p-6 text-card-foreground shadow-[0_14px_30px_-16px_rgba(217,119,6,0.4)]"
-                  : card + " block"
-              }
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={
-                    t.homework
-                      ? chip + " border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
-                      : chip + " border border-border bg-muted text-primary"
-                  }
-                >
-                  <t.icon className="h-5 w-5" />
-                </span>
-                {t.homework ? (
-                  <span className="rounded-full bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                    Daily
-                  </span>
-                ) : null}
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{t.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{t.body}</p>
-            </Link>
-          ))}
-        </div>
-
-        <p className="mt-6 text-sm text-muted-foreground">
-          Also:{" "}
-          <Link to="/courses" className="font-semibold text-primary hover:underline">
-            Course Notes
-          </Link>
-          {" · "}
-          <Link to="/predictor" className="font-semibold text-primary hover:underline">
-            JAMB Predictor
-          </Link>
-          {" · "}
-          <Link to="/cgpa" className="font-semibold text-primary hover:underline">
-            CGPA
-          </Link>
-          {" · "}
-          <Link to="/campus" className="font-semibold text-primary hover:underline">
-            Campus
-          </Link>
+        <ConsolidatedTools />
+        <MoreTools />
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          94% accuracy · 91 NUC courses · Study Buddy free 20/day
         </p>
-      </section>
-
-      {/* Why trimmed — signed-in */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="mx-auto max-w-2xl text-center text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Why Augur
-        </h2>
-        <WhyGrid trimmed />
-      </section>
-
-      {/* Stats strip — signed-in accessible */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-20">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-3xl border border-border bg-card px-4 sm:px-6 py-4 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <GraduationCap className="h-4 w-4 text-primary" /> 94% accuracy
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-primary" /> 91 NUC courses
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" /> Study Buddy free 20/day
-          </span>
-        </div>
       </section>
     </>
   );
@@ -674,13 +515,13 @@ class DashboardBoundary extends Component<{ children: ReactNode }, { hasError: b
     if (this.state.hasError) {
       return (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 py-10">
-          <div className="rounded-3xl border border-border bg-card p-5 text-card-foreground">
+          <div className={card}>
             <p className="text-base font-semibold text-foreground">Your dashboard hit a snag — showing a safe fallback.</p>
             <p className="mt-1 text-sm text-muted-foreground">Your notes, chat and homework are still safe. Tap below to keep going.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link to="/courses" className="inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Course notes</Link>
               <Link to="/chat" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-background px-5 py-2.5 text-sm font-semibold text-foreground">Chat</Link>
-              <Link to="/study-plan" className="inline-flex min-h-[44px] items-center rounded-full bg-amber-500 px-5 py-2.5 text-sm font-bold text-white">Homework</Link>
+              <Link to="/study-plan" className="inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Homework</Link>
             </div>
           </div>
         </section>
@@ -700,8 +541,13 @@ function HomeSkeleton() {
         </div>
       </section>
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-6">
-        <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[0,1,2,3].map(i => <div key={i} className="animate-pulse rounded-3xl border border-border bg-card p-6"><div className="h-11 w-11 rounded-2xl bg-muted" /><div className="mt-3 h-4 w-24 rounded bg-muted" /><div className="mt-2 h-3 w-32 rounded bg-muted" /></div>)}
+        <div className="animate-pulse rounded-3xl border border-border bg-card p-6">
+          <div className="h-11 w-11 rounded-2xl bg-muted" />
+          <div className="mt-3 h-4 w-24 rounded bg-muted" />
+          <div className="mt-2 h-3 w-32 rounded bg-muted" />
+        </div>
+        <div className="mt-3 grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0,1,2,3,4].map(i => <div key={i} className="animate-pulse rounded-3xl border border-border bg-card p-6"><div className="h-11 w-11 rounded-2xl bg-muted" /><div className="mt-3 h-4 w-24 rounded bg-muted" /><div className="mt-2 h-3 w-32 rounded bg-muted" /></div>)}
         </div>
       </section>
     </>

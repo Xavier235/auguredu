@@ -286,12 +286,12 @@ export function DashboardContinue() {
 
       {format === "quiz" ? (
         <section className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">
-          <Link to="/quiz" onClick={() => recordTap("quiz")} className="flex items-center justify-between gap-3 rounded-3xl border border-amber-500/40 bg-card px-5 py-4">
+          <Link to="/quiz" onClick={() => recordTap("quiz")} className="flex items-center justify-between gap-3 rounded-3xl border border-violet-500/25 bg-card px-5 py-4">
             <div>
               <p className="text-sm font-semibold text-foreground">Question of the day</p>
               <p className="mt-0.5 text-xs text-muted-foreground">One quick question — that&apos;s your style. Tap to answer.</p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-600 dark:text-amber-300">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-violet-500/10 px-4 py-2 text-sm font-semibold text-primary">
               Answer <ArrowRight className="h-4 w-4" />
             </span>
           </Link>
