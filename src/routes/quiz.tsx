@@ -71,6 +71,16 @@ function QuizPage() {
   // Retry after a fail: auto-generate a NEW random set from the same bank —
   // random subset (10 from a 20-question bank), shuffled question + option
   // order, and never the same sequence as the attempt just finished.
+  const [finishedAt, setFinishedAt] = useState(0);
+  // INSTANT score: read picks synchronously, show results now, save in background.
+  const finishNow = () => {
+    if (!set || submitted) return;
+    const instant = runQuestions.reduce((n, q, i) => n + (picked[i] === q.answer ? 1 : 0), 0);
+    setSubmitted(true);
+    setFinishedAt(Date.now());
+    setTimeout(() => { try { saveResult(set.id, instant); setBest(loadBestMap()); } catch {} }, 0);
+  };
+
   const retryWithNewQuestions = () => {
     if (!set) return;
     const fresh = remixAndRemember(set.id, set.questions, Math.min(10, set.questions.length));
@@ -94,6 +104,7 @@ function QuizPage() {
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Quiz — JAMB, WAEC {"&"} NECO</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO questions across Arts, Commercial and Science subjects, in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link to="/exam" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">University quizzes — harder as you climb levels (100 → 400)</Link>
             <Link to="/cbt" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">Timed CBT simulator</Link>
             <Link to="/snap" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Snap-to-solve</Link>
             <Link to="/scholarships" className="inline-flex min-h-[44px] items-center rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold">Scholarships</Link>
@@ -156,7 +167,8 @@ function QuizPage() {
                 </div>
               </div>
             ))}
-            <button disabled={picked.length < runQuestions.length} onClick={() => { setSubmitted(true); if (set) { saveResult(set.id, score); setBest(loadBestMap()); } }} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground disabled:opacity-50">See my score ({picked.length}/{runQuestions.length} answered)</button>
+            <button onClick={finishNow} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground">Finish & see score now ({picked.length}/{runQuestions.length} answered · unanswered count as wrong)</button>
+            {picked.length < runQuestions.length && (<p className="text-center text-xs text-muted-foreground">You can finish now — anything blank is marked wrong and you see your score immediately.</p>)}
           </div>
         )}
 
@@ -164,6 +176,7 @@ function QuizPage() {
           <div className="mt-10 space-y-6">
             <div className="rounded-3xl border border-border bg-card p-8 text-center">
               <div className="font-display text-6xl font-bold text-primary">{score}/{runQuestions.length}</div>
+              <p className="mt-2 text-xs font-semibold text-emerald-300">Auto-marked instantly · {score} correct · {runQuestions.length - score} wrong</p>
               <p className="mt-2 text-muted-foreground">{Math.round(score / runQuestions.length * 100)}% · Attempt {attempt} — {score / runQuestions.length >= 0.7 ? "Strong. Keep this momentum." : score / runQuestions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <button onClick={retryWithNewQuestions} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"><RotateCcw className="h-4 w-4" /> {score / runQuestions.length >= 0.7 ? "Try again — new random set" : "Retry with new questions"}</button>

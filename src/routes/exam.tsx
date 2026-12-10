@@ -11,6 +11,8 @@ import { ExplainButton } from "@/components/explain-button";
 import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
 import { remixAndRemember } from "@/lib/retry-remix";
+import { levelDifficulty, levelLabel } from "@/lib/academic-stage";
+import { supabase } from "@/integrations/supabase/client";
 
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
@@ -61,7 +63,30 @@ function ExamPage() {
   const [subject, setSubject] = useState("Use of English");
   const [custom, setCustom] = useState("");
   const [count, setCount] = useState(20);
-  const [difficulty, setDifficulty] = useState<"easy" | "standard" | "hard">("standard");
+  const [difficulty, setDifficulty] = useState<"easy" | "standard" | "hard">("easy");
+  const [profileLevel, setProfileLevel] = useState<string | null>(null);
+  const [levelAuto, setLevelAuto] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getUser();
+        const id = data.user?.id;
+        if (!id) return;
+        const { data: prof } = await supabase.from("profiles").select("level").eq("id", id).maybeSingle() as any;
+        const lvl = (prof as any)?.level ?? null;
+        if (lvl) {
+          setProfileLevel(String(lvl));
+          setDifficulty(levelDifficulty(String(lvl)));
+        }
+      } catch {}
+    })();
+  }, []);
+
+  const finishNow = () => {
+    // Instant: score is computed synchronously via useMemo, results show now; server save runs in background.
+    setSubmitted(true);
+  };
   const [minutesPerQ, setMinutesPerQ] = useState(2);
   const [courseDepartment, setCourseDepartment] = useState(DEPARTMENTS[0]?.id ?? "");
   const [courseCode, setCourseCode] = useState("");
@@ -312,15 +337,15 @@ function ExamPage() {
                 </select>
               </label>
               <label className="text-sm">
-                <span className="text-muted-foreground">Difficulty</span>
+                <span className="text-muted-foreground">Difficulty {profileLevel ? <span className="ml-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-primary">{levelLabel(profileLevel)} questions{levelAuto ? " · auto from your profile" : ""}</span> : null}</span>
                 <select
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value as any)}
                   className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
                 >
-                  <option value="easy">Easy warm up</option>
-                  <option value="standard">Standard exam level</option>
-                  <option value="hard">Hard, top scorer level</option>
+                  <option value="easy">Easy warm up (100-level)</option>
+                  <option value="standard">Standard exam level (200-level)</option>
+                  <option value="hard">Hard, top scorer level (300/400-level)</option>
                 </select>
               </label>
               <label className="text-sm">
@@ -435,10 +460,10 @@ function ExamPage() {
                 </button>
               ) : (
                 <button
-                  onClick={() => setSubmitted(true)}
+                  onClick={finishNow}
                   className="rounded-full bg-primary px-5 py-1.5 text-sm font-semibold text-primary-foreground"
                 >
-                  Submit test
+                  Finish & see score now
                 </button>
               )}
               <span className="ml-auto text-xs text-muted-foreground">

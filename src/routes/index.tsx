@@ -69,11 +69,11 @@ function buildSlides(): Slide[] {
     },
     {
       icon: ClipboardList,
-      eyebrow: "59 sets · 990 questions",
-      title: "WAEC / NECO / JAMB quiz",
-      body: "All Arts, Commercial and Science subjects by department. Fail and retry on fresh random questions.",
+      eyebrow: "Quizzes live on their own page",
+      title: "Quizzes",
+      body: "All JAMB / WAEC / NECO and university quizzes in one place — pick a subject and get your score instantly. No quizzes on this homepage.",
       to: "/quiz",
-      cta: "Take a quiz",
+      cta: "Open the quizzes page",
     },
     {
       icon: Camera,
@@ -262,13 +262,12 @@ function FeaturedCarousel() {
 const TOOLS = [
   {
     icon: ClipboardList,
-    title: "Study & Quiz",
-    body: "Quiz (JAMB / WAEC / NECO), past questions and CBT in one place — 59 sets, 990 questions.",
+    title: "Quizzes",
+    body: "Quizzes have their own page — JAMB / WAEC / NECO plus university tests, harder as you climb 100 → 400 level, with instant scores.",
     to: "/quiz" as const,
-    cta: "Start quiz",
+    cta: "Open the quizzes page",
     more: [
-      { label: "Past questions", to: "/exam" as const },
-      { label: "CBT simulator", to: "/cbt" as const },
+      { label: "University quizzes", to: "/exam" as const },
     ],
   },
   {
@@ -334,7 +333,6 @@ function ConsolidatedTools() {
 function MoreTools() {
   const links = [
     { label: "Snap-to-solve", to: "/snap" as const },
-    { label: "CBT simulator", to: "/cbt" as const },
     { label: "Scholarships", to: "/scholarships" as const },
     { label: "Notes market", to: "/notes-market" as const },
     { label: "Campus", to: "/campus" as const },
@@ -485,7 +483,7 @@ function GuestHome() {
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
           No access yet? Try one without signing up:{" "}
-          <Link to="/quiz" className="font-semibold text-primary hover:underline">Take a free quiz</Link>
+          <Link to="/quiz" className="font-semibold text-primary hover:underline">Open the quizzes page</Link>
           {" or "}
           <Link to="/snap" className="font-semibold text-primary hover:underline">snap a question</Link>.
         </p>

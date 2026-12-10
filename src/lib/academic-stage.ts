@@ -203,6 +203,29 @@ export function inferAcademicStage(
   };
 }
 
+/** University level → quiz difficulty scaling (explicit 100→200→300→400). */
+export function levelDifficulty(level?: string | null, scores: number[] = []): "easy" | "standard" | "hard" {
+  const n = parseLevel(level);
+  const lvl = n ?? 100;
+  if (lvl >= 400) return "hard";
+  if (lvl >= 300) return "hard";
+  if (lvl >= 200) return difficultyHint(scores) === "hard" ? "hard" : "standard";
+  return difficultyHint(scores) === "hard" ? "standard" : "easy";
+}
+export function levelLabel(level?: string | null): string {
+  const n = parseLevel(level) ?? 100;
+  return `${Math.min(400, Math.max(100, n))}-level`;
+}
+/** Order questions so easy comes first at 100, hard-heavy at 300/400. */
+export function sortQuestionsByLevel<T extends { difficulty?: string }>(qs: T[], level?: string | null): T[] {
+  const n = parseLevel(level) ?? 100;
+  const rank = (d?: string) => (d === "easy" ? 0 : d === "hard" ? 2 : 1);
+  if (n >= 400) return [...qs].sort((a, b) => rank(b.difficulty) - rank(a.difficulty));
+  if (n >= 300) return [...qs].sort((a, b) => rank(b.difficulty) - rank(a.difficulty));
+  if (n >= 200) return [...qs].sort((a, b) => rank(a.difficulty) - rank(b.difficulty));
+  return [...qs].sort((a, b) => rank(a.difficulty) - rank(b.difficulty));
+}
+
 /** Difficulty hint from recent scores — the "auto learn" for quests. */
 export function difficultyHint(scores: number[] = []): "easy" | "standard" | "hard" {
   if (!scores.length) return "standard";

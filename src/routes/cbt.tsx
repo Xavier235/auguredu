@@ -211,7 +211,7 @@ function CbtPage() {
                   <button onClick={() => submit()} className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold"><CheckCircle2 className="h-4 w-4" /> Submit</button>
                 )}
               </div>
-              <button onClick={() => submit()} className="mt-3 w-full min-h-[44px] rounded-full border border-primary/50 text-primary font-semibold text-sm">Submit now — {Object.keys(answers).length}/{questions.length} answered</button>
+              <button onClick={() => submit()} className="mt-3 w-full min-h-[44px] rounded-full border border-primary/50 text-primary font-semibold text-sm">Finish & see score now — {Object.keys(answers).length}/{questions.length} answered</button>
             </section>
           </>
         )}

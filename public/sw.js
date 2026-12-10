@@ -1,11 +1,12 @@
-const CORE_CACHE = "augur-core-v57";
+const CORE_CACHE = "augur-core-v58";
 // v55: Remove SQL/database/Supabase build info from Quests UI (student-friendly copy only), dedup menu drawer (quickTiles vs All tools overlap removed) — v55 name forces purge of v54 caches.
 // v54: Student Quests under the home greeting — daily easy note-points quest, very hard daily choice of 5,000 points or Premium for a month, 7-day streak bonus, weekly leaderboard, server-recorded attempts and strict bot/anti-farm guards; bank-like wallet unchanged — v54 name forces purge of v53 caches.
 // v53: Student-friendly everywhere — plain-English notifications & marketplace copy, bigger readable type, higher light-mode contrast, wide phone-safe cards; bank-like wallet kept — v53 name forces purge of v52 caches.
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v57";
+const RUNTIME_CACHE = "augur-runtime-v58";
+// v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached
