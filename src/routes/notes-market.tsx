@@ -330,40 +330,23 @@ async function fetchShared(): Promise<{ ok: boolean; rows: Listing[] }> {
   }
 }
 
-async function seedOnceIfEmpty(userName: string): Promise<Listing[] | null> {
-  // Insert the 3 demo listings idempotently; ignore conflicts.
+const SEED_UUID: Record<string, string> = Object.fromEntries(
+  SEEDS.map((s, i) => [s.id, `a0000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`]),
+);
+const SEED_SYNC_KEY = "auguredu_notes_seeds_synced_v44";
+
+async function syncSeeds(): Promise<void> {
+  // Insert any missing demo listings (by stable UUID, idempotent). Fire-and-forget.
   try {
-    const seedRows = SEEDS.map((s) => ({
-      id: s.id === "seed-1" ? "a0000000-0000-4000-8000-000000000001"
-        : s.id === "seed-2" ? "a0000000-0000-4000-8000-000000000002"
-        : s.id === "seed-3" ? "a0000000-0000-4000-8000-000000000003"
-        : s.id === "seed-4" ? "a0000000-0000-4000-8000-000000000004"
-        : s.id === "seed-5" ? "a0000000-0000-4000-8000-000000000005"
-        : s.id === "seed-6" ? "a0000000-0000-4000-8000-000000000006"
-        : s.id === "seed-7" ? "a0000000-0000-4000-8000-000000000007"
-        : s.id === "seed-8" ? "a0000000-0000-4000-8000-000000000008"
-        : s.id === "seed-9" ? "a0000000-0000-4000-8000-000000000009"
-        : s.id === "seed-10" ? "a0000000-0000-4000-8000-000000000010"
-        : s.id === "seed-11" ? "a0000000-0000-4000-8000-000000000011"
-        : s.id === "seed-13" ? "a0000000-0000-4000-8000-000000000013"
-        : s.id === "seed-14" ? "a0000000-0000-4000-8000-000000000014"
-        : s.id === "seed-15" ? "a0000000-0000-4000-8000-000000000015"
-        : s.id === "seed-16" ? "a0000000-0000-4000-8000-000000000016"
-        : s.id === "seed-17" ? "a0000000-0000-4000-8000-000000000017"
-        : s.id === "seed-18" ? "a0000000-0000-4000-8000-000000000018"
-        : s.id === "seed-19" ? "a0000000-0000-4000-8000-000000000019"
-        : s.id === "seed-20" ? "a0000000-0000-4000-8000-000000000020"
-        : "a0000000-0000-4000-8000-000000000012",
-      seller_name: s.sellerName, title: s.title, course_code: s.courseCode, subject: s.subject, exam_board: s.examBoard,
-      description: s.description, content: s.content, price_naira: s.priceNaira,
-      verified: s.verified, verified_by: s.verifiedBy,
+    if (localStorage.getItem(SEED_SYNC_KEY) === "1") return;
+    const rows = SEEDS.map((x) => ({
+      id: SEED_UUID[x.id], seller_name: x.sellerName, title: x.title, course_code: x.courseCode,
+      subject: x.subject, exam_board: x.examBoard, description: x.description, content: x.content,
+      price_naira: Math.min(MAX_NOTE_PRICE_NAIRA, x.priceNaira), verified: x.verified, verified_by: x.verifiedBy,
     }));
-    await supabase.from("notes_market_listings").insert(seedRows);
-    void userName;
-    const { data, error } = await supabase.from("notes_market_listings").select("*").order("created_at", { ascending: false }).limit(100);
-    if (error || !data) return null;
-    return (data as any[]).map(rowToListing);
-  } catch { return null; }
+    const { error } = await supabase.from("notes_market_listings").upsert(rows, { onConflict: "id", ignoreDuplicates: true });
+    if (!error) localStorage.setItem(SEED_SYNC_KEY, "1");
+  } catch { /* guests/anon cannot insert — local merge below still shows the exam notes */ }
 }
 
 function NotesMarketPage() {
@@ -462,11 +445,13 @@ function NotesMarketPage() {
 
       if (shared.ok) {
         let rows = shared.rows;
-        if (rows.length === 0) {
-          const seeded = await seedOnceIfEmpty(user?.email ?? "Student");
-          if (seeded && seeded.length) rows = seeded;
-          else rows = SEEDS;
-        }
+        // Exam/demo seeds are app-canonical: any title not yet in the shared table is
+        // merged locally so JAMB/WAEC/NECO counts are correct even before SQL runs,
+        // and syncSeeds() pushes missing rows into Supabase once per browser.
+        const sharedTitles = new Set(rows.map((r) => r.title));
+        const missing = SEEDS.filter((x) => !sharedTitles.has(x.title));
+        if (missing.length) rows = [...missing, ...rows];
+        void syncSeeds();
 
         // Auto-migrate device-local listings + purchases once, deduped by title+course+content.
         if (user) {
