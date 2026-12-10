@@ -17,6 +17,8 @@ You judge CONTENT QUALITY and POLICY only. You cannot prove who wrote the note a
 
 APPROVE only if the note is a substantive, coherent study aid: on-topic for its course/subject, readable, with real teaching content (definitions, worked steps, summaries, drills). Minor mistakes, uneven style or short-but-useful notes are still approvable.
 
+HIGH-PRICE BAR: a note priced at 1,000 pts or more must be LONG, DETAILED and VERY NECESSARY (full topics covered in order, step-by-step worked examples, drills with answers, exam tips). A short summary, cheat-sheet outline or generic notes at 1,000+ pts must be REJECTED with a specific fix reason. At 1,500 pts the bar is highest: near-complete, detailed handout only. The deterministic length gate below already enforces word/section minimums; you independently judge whether the content is genuinely detailed and necessary.
+
 REJECT if any of these apply:
 - Gibberish, spam, placeholder/lorem text, or too little real content to be useful.
 - A dump of verbatim past exam questions/papers or copied copyrighted text instead of original study notes.
@@ -64,6 +66,28 @@ export const reviewSubmittedNote = createServerFn({ method: "POST" })
           .createSignedUrl(row.attachment_path, 60 * 60);
         attachmentUrl = signed?.signedUrl ?? null;
       } catch { attachmentUrl = null; }
+    }
+
+    const priceNaira = Math.floor(Number(row.price_naira ?? 0) || 0);
+    const fullContent = String(row.content ?? "");
+    const words = fullContent.trim().split(/\s+/).filter(Boolean).length;
+    const sections = fullContent.split(/\n+/).map((l: string) => l.trim()).filter((l: string) => l.length > 4).length;
+    const gateReject = (reason: string) => {
+      return { status: "rejected" as const, reason };
+    };
+    if (priceNaira >= 1000) {
+      const needWords = priceNaira >= 1500 ? 2000 : 1200;
+      const needSections = priceNaira >= 1500 ? 8 : 5;
+      if (words < needWords || sections < needSections) {
+        const reason = `At ${priceNaira.toLocaleString()} pts this note must be long, detailed and very necessary — currently ${words.toLocaleString()} words / ${sections} sections. Add full topics, worked examples and drills (need ${needWords.toLocaleString()}+ words and ${needSections}+ sections), or lower the price to 800 pts or below.`;
+        const { error: gErr } = await admin.from("notes_market_listings").update({
+          review_status: "rejected", review_note: reason, review_method: "oga_ai",
+          ai_model: MODEL, reviewed_at: new Date().toISOString(), reviewed_by: null,
+        }).eq("id", data.id).eq("review_status", "pending_review");
+        if (gErr) throw new Error(gErr.message);
+        await notifySeller(admin, row.seller_id, "Oga AI needs changes on your note: " + row.title, reason + " Fix it and resubmit — every update is read again before going live.", "payment");
+        return gateReject(reason);
+      }
     }
 
     const content = String(row.content ?? "").slice(0, 12000);

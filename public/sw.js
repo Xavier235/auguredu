@@ -1,6 +1,7 @@
 // Augur.edu service worker — installable PWA, offline-aware, cache-safe.
-const CORE_CACHE = "augur-core-v47";
-const RUNTIME_CACHE = "augur-runtime-v47";
+const CORE_CACHE = "augur-core-v48";
+// v48: Points middle ground (Basic 1,500/mo, Premium 2,500/mo), high-price (1,000+ pts) long/detailed quality gate client+Oga AI, campus note-request broadcast with I have it / Got it dismissal — v48 name forces purge of v47 caches.
+const RUNTIME_CACHE = "augur-runtime-v48";
 
 // NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
 // shell here made the old home keep reappearing after deploys (the cached

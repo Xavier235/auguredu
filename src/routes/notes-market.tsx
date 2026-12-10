@@ -84,7 +84,8 @@ const WALLET_KEY = "auguredu_wallet_v1";
 const WALLET_TX_KEY = "auguredu_wallet_tx_v1";
 const WITHDRAW_KEY = "auguredu_withdrawals_v1";
 export const POINTS_PER_NAIRA = 1; // 1 point = \u20a61 \u2014 clear university worth, seller still credited cash face value in Naira
-export const PREMIUM_MONTHLY_POINTS = 2500; // Premium grant: 2,500 points per month
+export const PREMIUM_MONTHLY_POINTS = 2500; // Premium/Lecturer grant: 2,500 points per month
+export const BASIC_MONTHLY_POINTS = 1500; // Basic (pro) grant: 1,500 points per month — the middle ground
 export const FREE_STARTER_POINTS = 2000; // Free users starter pack: 2,000 pts once
 export const FREE_MONTHLY_POINTS = 300; // Free users monthly stipend: 300 pts/month
 export const GROUP_SHARE_MAX = 5; // buyer + 4 group members per purchase
@@ -111,11 +112,42 @@ export function pointsForNaira(naira: number) {
   const r = Math.round((naira * POINTS_PER_NAIRA) / 10) * 10; return r <= 0 ? naira : r; // 1:1, rounded to nearest 10 pts
 }
 
+// ---- High-price quality gate ----
+// Notes at 1,000+ pts must be long, detailed and very necessary.
+// 800 pts and below stay ungated. Thresholds are shared with server-side Oga AI review.
+export function noteWordCount(text: string): number {
+  return (text || "").trim().split(/\s+/).filter(Boolean).length;
+}
+export function noteSectionCount(text: string): number {
+  return (text || "").split(/\n+/).map((l) => l.trim()).filter((l) => l.length > 4).length;
+}
+export function qualityGateError(priceNaira: number, content: string): string | null {
+  const price = Math.floor(Number(priceNaira) || 0);
+  if (price < 1000) return null; // free and low-price notes stay ungated
+  const words = noteWordCount(content);
+  const sections = noteSectionCount(content);
+  if (price >= 1500) {
+    if (words < 2000 || sections < 8)
+      return `At ${price.toLocaleString()} pts (1,500 max) this note must be long, detailed and very necessary — currently ${words.toLocaleString()} words / ${sections} sections. Add full topics, worked examples and drills (need 2,000+ words and 8+ sections), or lower the price to 1,000 pts or below.`;
+    return null;
+  }
+  if (words < 1200 || sections < 5)
+    return `At ${price.toLocaleString()} pts this note must be long, detailed and very necessary — currently ${words.toLocaleString()} words / ${sections} sections. Add full topics, worked examples and drills (need 1,200+ words and 5+ sections), or lower the price to 800 pts or below.`;
+  return null;
+}
+
 type WalletState = { balance: number; pending: number; points: number };
 type WalletTx = { id: string; kind: string; amountNaira: number; amountPoints: number; listingId?: string | null; createdAt: number };
 type Withdrawal = { id: string; amountNaira: number; feeNaira?: number; payoutNaira?: number; bankName: string; accountNumber: string; accountName: string; status: string; createdAt: number };
 type GroupShare = { listingId: string; buyerId: string; sharedWith: string[]; lastReopenedAt: number };
 type NoteNotif = { id: string; kind: string; title: string; body: string | null; href: string | null; read_at: string | null; created_at: string };
+type NoteRequestRow = { id: string; requester_id: string; requester_name: string | null; title: string; subject: string; course_code: string | null; exam_board: string; department: string | null; details: string | null; status: string; created_at: string };
+const REQ_KEY = "auguredu_note_requests_v1";
+function loadRequestsLocal(): NoteRequestRow[] { try { return JSON.parse(localStorage.getItem(REQ_KEY) || "[]"); } catch { return []; } }
+function saveRequestsLocal(r: NoteRequestRow[]) { try { localStorage.setItem(REQ_KEY, JSON.stringify(r.slice(0, 50))); } catch { /* ignore */ } }
+function loadDismissLocal(): Record<string, boolean> { try { return JSON.parse(localStorage.getItem("auguredu_note_req_dismiss_v1") || "{}"); } catch { return {}; } }
+function saveDismissLocal(d: Record<string, boolean>) { try { localStorage.setItem("auguredu_note_req_dismiss_v1", JSON.stringify(d)); } catch { /* ignore */ } }
+
 const GROUP_KEY = "auguredu_notes_group_share_v1";
 const GRANT_KEY = "auguredu_points_grants_v1";
 function loadGroupShares(): Record<string, GroupShare> {
@@ -401,6 +433,11 @@ function NotesMarketPage() {
   const [myProfile, setMyProfile] = useState<{ username: string | null; school: string | null; level: string | null; verifiedStudent: boolean } | null>(null);
   const [showVerifyGate, setShowVerifyGate] = useState(false);
   const [notesNotifs, setNotesNotifs] = useState<NoteNotif[]>([]);
+  const [noteRequests, setNoteRequests] = useState<NoteRequestRow[]>([]);
+  const [reqDismissed, setReqDismissed] = useState<Record<string, boolean>>(loadDismissLocal);
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [reqForm, setReqForm] = useState({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", details: "" });
+  const [sendingReq, setSendingReq] = useState(false);
   // Notes-tab notifications: payment, Premium activation, note purchase/sale.
   const notifyNotes = async (kind: string, title: string, body: string) => {
     if (!user) return;
@@ -424,6 +461,81 @@ function NotesMarketPage() {
     const channel = (supabase as any).channel(`notif-notes-${user.id}`).on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, () => void loadNotesNotifs()).subscribe();
     return () => { (supabase as any).removeChannel(channel); };
   }, [user?.id]);
+
+  const loadNoteRequests = async () => {
+    if (!user) return;
+    try {
+      const { data: reqs, error } = await (supabase as any).from("note_requests").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(50);
+      if (error || !reqs) { const l = loadRequestsLocal(); setNoteRequests(l); return; }
+      const dismissed: Record<string, boolean> = { ...loadDismissLocal() };
+      try {
+        const { data: dis } = await (supabase as any).from("note_request_dismissals").select("request_id").eq("user_id", user.id);
+        if (dis) (dis as any[]).forEach((d) => { dismissed[String(d.request_id)] = true; });
+      } catch { /* local only */ }
+      setReqDismissed(dismissed); saveDismissLocal(dismissed);
+      setNoteRequests(((reqs as any[]) ?? []).filter((r) => !dismissed[String(r.id)]));
+    } catch { setNoteRequests(loadRequestsLocal()); }
+  };
+  useEffect(() => { void loadNoteRequests(); }, [user?.id]);
+
+  const submitNoteRequest = async () => {
+    if (!user) { alert("Please sign in to request a note."); return; }
+    if (!reqForm.title.trim()) { alert("Add the note title you're looking for."); return; }
+    setSendingReq(true);
+    try {
+      const row = {
+        requester_id: user.id,
+        requester_name: ((user.user_metadata as any)?.full_name ?? user.email ?? "Campus user") as string,
+        title: reqForm.title.trim(), subject: reqForm.subject.trim() || "General",
+        course_code: reqForm.courseCode.trim() || null,
+        exam_board: reqForm.examBoard, department: reqForm.examBoard === "university" ? null : reqForm.department,
+        details: reqForm.details.trim() || null, status: "open",
+      };
+      const localRow: NoteRequestRow = { id: "local-req-" + Date.now(), requester_id: user.id, requester_name: row.requester_name, title: row.title, subject: row.subject, course_code: row.course_code, exam_board: row.exam_board, department: row.department, details: row.details, status: "open", created_at: new Date().toISOString() };
+      try {
+        const { error } = await (supabase as any).from("note_requests").insert(row);
+        if (error) throw new Error(error.message);
+        saveRequestsLocal([localRow, ...loadRequestsLocal()]);
+        setNoteRequests((prev) => [localRow, ...prev]);
+        // Requester confirmation
+        void notifyNotes("note_request", "Your note request is out: " + row.title, "Everyone on Campus has been asked. If someone has it, they'll offer it right here. When it's live on the market, this request fulfills itself.");
+        alert("Request sent — everyone on Campus has been asked. You'll see offers here.");
+      } catch {
+        saveRequestsLocal([localRow, ...loadRequestsLocal()]);
+        setNoteRequests((prev) => [localRow, ...prev]);
+        alert("Saved on this device — Campus broadcast needs the note_requests SQL run in Supabase, then it will go to everybody.");
+      }
+      setReqForm({ title: "", courseCode: "", subject: "", examBoard: "university", department: "all", details: "" });
+      setShowRequestForm(false);
+    } finally { setSendingReq(false); }
+  };
+
+  const dismissNoteRequest = async (r: NoteRequestRow) => {
+    const next = { ...reqDismissed, [r.id]: true };
+    setReqDismissed(next); saveDismissLocal(next);
+    setNoteRequests((prev) => prev.filter((x) => x.id !== r.id));
+    if (!r.id.startsWith("local-req-") && user) {
+      try { await (supabase as any).from("note_request_dismissals").insert({ request_id: r.id, user_id: user.id }); } catch { /* local dismissal already hides it */ }
+      try { await (supabase as any).from("note_request_dismissals").upsert({ request_id: r.id, user_id: user.id }, { onConflict: "request_id,user_id", ignoreDuplicates: true }); } catch { /* ignore */ }
+    }
+    alert("Got it — we won't message you about this request again.");
+  };
+
+  const haveNote = async (r: NoteRequestRow) => {
+    if (!user) { alert("Please sign in first."); return; }
+    if (!r.id.startsWith("local-req-")) {
+      try {
+        await (supabase as any).from("note_request_responses").insert({ request_id: r.id, seller_id: user.id, listing_id: null });
+      } catch { /* best-effort */ }
+      try {
+        await (supabase as any).from("notifications").insert({ user_id: r.requester_id, kind: "note_request", title: "Someone on Campus has the note you're looking for: " + r.title, body: "Tap I have it and add it to the Notes Marketplace — it will go straight to them once Oga AI approves it.", href: "/notes-market" });
+      } catch { /* best-effort */ }
+    }
+    // Prefill the Sell tab with the requested note
+    setForm({ title: r.title, courseCode: r.course_code ?? r.subject ?? "General", subject: r.subject ?? "", examBoard: (r.exam_board as ExamBoard) ?? "university", department: ((r.department as string) ?? "all") as any, description: r.details ?? "", content: "", price: "" });
+    setShowUpload(true);
+    alert("I have it — add it in the Sell tab (prefilled with what they asked for). Oga AI reads it before it goes live, and the requester gets notified when it's live.");
+  };
 
   // Shared-first boot: try Supabase (signed in or guest read), fall back to localStorage.
   useEffect(() => {
@@ -453,7 +565,7 @@ function NotesMarketPage() {
               if (wrow) w = { balance: Number((wrow as any).naira_balance||0), pending: Number((wrow as any).pending_naira||0), points: Number((wrow as any).points_balance||0) };
               else {
                 // create wallet, grant Premium points on first premium view
-                const startPoints = premium ? PREMIUM_MONTHLY_POINTS : FREE_STARTER_POINTS;
+                const startPoints = tier.includes("lecturer") ? PREMIUM_MONTHLY_POINTS : tier !== "free" ? BASIC_MONTHLY_POINTS : FREE_STARTER_POINTS;
                 await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: startPoints });
                 w = { balance: 0, pending: 0, points: startPoints };
                 if (premium || startPoints > 0) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
@@ -461,9 +573,10 @@ function NotesMarketPage() {
               }
               // Monthly Premium grant: ensure at least 2,500 if balance is 0 (documented grant)
               if (premium && w.points === 0 && (wrow as any)?.points_balance === 0) {
-                w = { ...w, points: PREMIUM_MONTHLY_POINTS };
-                await supabase.from("user_wallets").update({ points_balance: PREMIUM_MONTHLY_POINTS, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-                txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: PREMIUM_MONTHLY_POINTS, createdAt: Date.now() }, ...txs];
+                const tierGrant = tier.includes("lecturer") ? PREMIUM_MONTHLY_POINTS : BASIC_MONTHLY_POINTS;
+                w = { ...w, points: tierGrant };
+                await supabase.from("user_wallets").update({ points_balance: tierGrant, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+                txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: tierGrant, createdAt: Date.now() }, ...txs];
               }
               // Free monthly stipend: +300 pts every 30+ days (smaller than Premium's 2,500/mo)
               if (!premium) {
@@ -575,6 +688,16 @@ function NotesMarketPage() {
       const shared = await fetchShared();
       if (shared.ok) { setListings(shared.rows); setUsingSupabase(true); saveLocal(shared.rows); }
       if (r?.status === "approved") {
+        // Fulfill any matching campus note request (best-effort)
+        try {
+          const mine = await (supabase as any).from("note_requests").select("*").eq("status", "open").limit(50);
+          const match = ((mine?.data as any[]) ?? []).find((x: any) => x.title && r.title && x.title.toLowerCase() === String(r.title).toLowerCase());
+          if (match && match.id) {
+            await (supabase as any).from("note_requests").update({ status: "fulfilled", fulfilled_listing_id: id }).eq("id", match.id);
+            await (supabase as any).from("notifications").insert({ user_id: match.requester_id, kind: "note_request", title: "Your requested note is live: " + (r.title ?? match.title), body: "Someone on Campus added it. Find it in the Notes Marketplace — Oga AI has approved it.", href: "/notes-market" });
+            void loadNoteRequests();
+          }
+        } catch { /* trigger also fulfills server-side */ }
         alert("Oga AI approved your note — it is LIVE on the market board now.");
         void notifyNotes("payment", "Your note is live — " + (r.title ?? ""), "Oga AI read your note and approved it. It is now live on the market board.");
       } else if (r?.status === "rejected") {
@@ -652,7 +775,7 @@ function NotesMarketPage() {
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
     if (owned[l.id]) { downloadText(l); return; }
     const ptsCost = pointsForNaira(l.priceNaira);
-    if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1 pt = ₦1). Free: 2,000-pt starter + 300/mo. Premium: 2,500/mo.`); return; }
+    if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1 pt = ₦1). Free: 2,000-pt starter + 300/mo. Basic: 1,500/mo. Premium: 2,500/mo.`); return; }
     setPaying(l.id);
     try {
       const newPoints = wallet.points - ptsCost;
@@ -815,7 +938,7 @@ function NotesMarketPage() {
     if (!user) { alert("Sign in to reopen access."); return; }
     const gs = loadGroupShares(); const s = gs[l.id];
     if (s && s.sharedWith.length < GROUP_SHARE_MAX) { alert("Still room — no need to reopen yet."); return; }
-    if (wallet.points < GROUP_REOPEN_POINTS) { alert(`Need 100 pts to reopen — you have ${fmtPts(wallet.points)}. Free: 2,000-pt starter + 300/mo. Premium: 2,500/mo.`); return; }
+    if (wallet.points < GROUP_REOPEN_POINTS) { alert(`Need 100 pts to reopen — you have ${fmtPts(wallet.points)}. Free: 2,000-pt starter + 300/mo. Basic: 1,500/mo. Premium: 2,500/mo.`); return; }
     setPaying(l.id);
     try {
       const newPoints = wallet.points - GROUP_REOPEN_POINTS;
@@ -844,6 +967,8 @@ function NotesMarketPage() {
     const priceRaw = Math.max(0, Math.floor(Number(form.price) || 0));
     if (priceRaw > MAX_NOTE_PRICE_NAIRA) { alert(`Price is capped at \u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (max ${MAX_NOTE_POINTS.toLocaleString()} pts) per note.\nYour note must be \u20a60\u2013\u20a6${MAX_NOTE_PRICE_NAIRA.toLocaleString()} (0\u2013${MAX_NOTE_POINTS.toLocaleString()} pts).`); return; }
     const price = Math.min(MAX_NOTE_PRICE_NAIRA, priceRaw);
+    const qErr = qualityGateError(price, form.content);
+    if (qErr) { alert(qErr); return; }
     if (price > 0 && (!user || !effectiveSellerVerified)) {
       setShowVerifyGate(true);
       return;
@@ -1068,7 +1193,7 @@ function NotesMarketPage() {
             <BookOpen className="h-3 w-3 text-primary" /> Notes marketplace — handouts for sale, lecturers verify
           </div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Notes Market</h1>
-          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">University, JAMB, WAEC &amp; NECO notes from students. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or points (1 pt = ₦1). Free: 2,000-pt starter + 300/mo · Premium: 2,500/mo. One purchase covers 5 people in your group.</p>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">University, JAMB, WAEC &amp; NECO notes from students. Lecturers verify quality. Free notes download instantly; paid notes unlock after Paystack or points (1 pt = ₦1). Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo. One purchase covers 5 people in your group.</p>
           {sharedChecked && (
             <div className="mt-4">
               {usingSupabase ? (
@@ -1123,6 +1248,49 @@ function NotesMarketPage() {
           </section>
         )}
 
+        <div className="mt-8 rounded-3xl border border-border bg-card p-5">
+          <h2 className="font-display text-lg font-semibold">{"Can't find the note you're looking for?"}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Request it once — every Campus user gets asked. If someone has it, they can add it to the market, and the requester is notified when Oga AI approves it.</p>
+          {user ? (
+            <>
+              <button onClick={() => setShowRequestForm((v) => !v)} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Search className="h-4 w-4" /> Request a note</button>
+              {showRequestForm && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div><label className={labelCls}>Note title *</label><input value={reqForm.title} onChange={(e) => setReqForm({ ...reqForm, title: e.target.value })} className={inputCls} placeholder="e.g. BIO 201 — Cell biology notes" /></div>
+                  <div><label className={labelCls}>Course code</label><input value={reqForm.courseCode} onChange={(e) => setReqForm({ ...reqForm, courseCode: e.target.value })} className={inputCls} placeholder="e.g. BIO 201" /></div>
+                  <div><label className={labelCls}>Exam board</label><select value={reqForm.examBoard} onChange={(e) => setReqForm({ ...reqForm, examBoard: e.target.value })} className={inputCls}>{(["university", "jamb", "waec", "neco"] as const).map((b) => <option key={b} value={b}>{EXAM_BOARD_LABEL[b]}</option>)}</select></div>
+                  {reqForm.examBoard !== "university" && <div><label className={labelCls}>Department</label><select value={reqForm.department} onChange={(e) => setReqForm({ ...reqForm, department: e.target.value })} className={inputCls}><option value="all">All departments</option><option value="Arts">Arts</option><option value="Commercial">Commercial</option><option value="Science">Science</option></select></div>}
+                  <div><label className={labelCls}>Subject</label><input value={reqForm.subject} onChange={(e) => setReqForm({ ...reqForm, subject: e.target.value })} className={inputCls} placeholder="e.g. Biology" /></div>
+                  <div><label className={labelCls}>Extra details (year, lecturer, topics)</label><input value={reqForm.details} onChange={(e) => setReqForm({ ...reqForm, details: e.target.value })} className={inputCls} placeholder="e.g. 2024 set from Dr Oloyede" /></div>
+                  <button onClick={submitNoteRequest} disabled={sendingReq} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">{sendingReq ? "Sending..." : "Send to everyone on Campus"}</button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">Sign in to request notes from Campus.</p>
+          )}
+        </div>
+
+        {user && noteRequests.filter((r) => r.requester_id !== user.id).length > 0 && (
+          <section className="mt-4 rounded-3xl border border-violet-500/30 bg-card p-5">
+            <h2 className="font-display text-lg font-semibold">Campus is looking for these notes</h2>
+            <div className="mt-3 space-y-3">
+              {noteRequests.filter((r) => r.requester_id !== user.id).slice(0, 12).map((r) => (
+                <div key={r.id} className="rounded-2xl border border-border bg-background/60 px-4 py-3">
+                  <div className="text-sm font-semibold">{r.title}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{EXAM_BOARD_LABEL[(r.exam_board as ExamBoard) ?? "university"] ?? r.exam_board} · {r.subject}{r.course_code ? ` · ${r.course_code}` : ""}{r.department && r.department !== "all" ? ` · ${r.department}` : ""}</div>
+                  {r.details && <div className="mt-1 text-xs text-muted-foreground">{r.details}</div>}
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">Campus user is looking for this note. Do you have these notes?</div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button onClick={() => haveNote(r)} className="inline-flex min-h-[44px] items-center rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold">I have it</button>
+                    <button onClick={() => dismissNoteRequest(r)} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Got it</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="mt-8 flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1157,6 +1325,13 @@ function NotesMarketPage() {
             </div>
             <button onClick={upload} disabled={!form.title.trim() || !form.courseCode.trim() || !form.content.trim()} className="mt-4 w-full min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">Submit for Oga AI review</button>
             <p className="mt-2 text-[11px] text-muted-foreground">Oga AI reads every note — and every update — before it goes live. Usually a few minutes, up to ~30 minutes; you'll get a notice here when it's live or if it needs changes. AI checks quality and policy; it cannot prove who wrote the note.</p>
+            {Number(form.price || 0) >= 1000 && (
+              <p className="mt-2 text-[11px] font-semibold text-amber-500">
+                {Number(form.price || 0) >= 1500
+                  ? `1,500 pts bar: long, detailed and very necessary — need 2,000+ words and 8+ sections (you have ${noteWordCount(form.content).toLocaleString()} words / ${noteSectionCount(form.content)} sections).`
+                  : `1,000+ pts bar: long, detailed and very necessary — need 1,200+ words and 5+ sections (you have ${noteWordCount(form.content).toLocaleString()} words / ${noteSectionCount(form.content)} sections).`}
+              </p>
+            )}
           </div>
         )}
 
@@ -1166,7 +1341,7 @@ function NotesMarketPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><Wallet className="h-5 w-5 text-primary" /> My seller wallet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Free: 2,000-pt starter + 300/mo · Premium: 2,500/mo · 1 pt = ₦1 (e.g. ₦2,000 note = 2,000 pts, ₦800 note = 800 pts). One purchase covers 5 people in your group.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Earnings from note sales. Points purchases credit you the cash face value in Naira. Free: 2,000-pt starter + 300/mo · Basic: 1,500 pts/mo · Premium: 2,500 pts/mo · 1 pt = ₦1 (e.g. ₦2,000 note = 2,000 pts, ₦800 note = 800 pts). One purchase covers 5 people in your group.</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300"><Banknote className="h-4 w-4" /> Available {formatNairaShort(wallet.balance)}</span>

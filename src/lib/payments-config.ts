@@ -90,7 +90,7 @@ export const PLANS: Record<
       "Unlimited flashcards from PDFs and images",
       "PDF and image uploads in chat",
       "Faster responses",
-      "2,500 pts/month for Notes Market (1 pt = ₦1)",
+      "1,500 pts/month for Notes Market (1 pt = ₦1) — Basic middle ground",
       "Premium Toolbox: Assignment Blueprint + CGPA Rescue Plan + Semester Planner + Snap Solve",
       "WAEC, NECO and JAMB practice tests with explanations",
       "Personal weakness report after every test",
