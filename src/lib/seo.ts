@@ -1,7 +1,7 @@
 // Shared SEO helpers: canonical site data, social preview image and JSON-LD
 // builders for the academic services Augur offers.
 
-export const SITE_URL = "https://auguredu-lrb4.vercel.app";
+export const SITE_URL = "https://www.auguredu.com.ng";
 export const SITE_NAME = "Augur.edu";
 
 /** Absolute social preview image used for rich link previews. */
