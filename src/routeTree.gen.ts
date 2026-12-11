@@ -18,6 +18,7 @@ import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CbtRouteImport } from './routes/cbt'
 import { Route as CgpaRouteImport } from './routes/cgpa'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CoursePassRouteImport } from './routes/course-pass'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ExamRouteImport } from './routes/exam'
 import { Route as HelpRouteImport } from './routes/help'
@@ -98,6 +99,11 @@ const CgpaRoute = CgpaRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoursePassRoute = CoursePassRouteImport.update({
+  id: '/course-pass',
+  path: '/course-pass',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoursesRoute = CoursesRouteImport.update({
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
@@ -338,6 +345,7 @@ export interface FileRoutesByTo {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
@@ -386,6 +394,7 @@ export interface FileRoutesById {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
   '/help': typeof HelpRoute
@@ -435,6 +444,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/course-pass'
     | '/courses'
     | '/exam'
     | '/help'
@@ -482,6 +492,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/course-pass'
     | '/courses'
     | '/exam'
     | '/help'
@@ -529,6 +540,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/course-pass'
     | '/courses'
     | '/exam'
     | '/help'
@@ -577,6 +589,7 @@ export interface RootRouteChildren {
   CbtRoute: typeof CbtRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
+  CoursePassRoute: typeof CoursePassRoute
   CoursesRoute: typeof CoursesRoute
   ExamRoute: typeof ExamRoute
   HelpRoute: typeof HelpRoute
@@ -674,6 +687,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/course-pass': {
+      id: '/course-pass'
+      path: '/course-pass'
+      fullPath: '/course-pass'
+      preLoaderRoute: typeof CoursePassRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/courses': {
@@ -983,6 +1003,7 @@ const rootRouteChildren: RootRouteChildren = {
   CbtRoute: CbtRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
+  CoursePassRoute: CoursePassRoute,
   CoursesRoute: CoursesRoute,
   ExamRoute: ExamRoute,
   HelpRoute: HelpRoute,

@@ -46,7 +46,7 @@ function CourseCard({ course, unlocks, onBuy, buying }: {
     <article className="rounded-2xl border border-border bg-background/60 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">{course.code} · 100-level</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">{course.code} · {course.level}-level · {course.dept}</p>
           <h3 className="mt-1 text-base font-bold">{course.title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{course.blurb}</p>
         </div>
