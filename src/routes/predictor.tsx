@@ -90,6 +90,8 @@ function PredictorPage() {
   const search = Route.useSearch();
   const [sourcedUnis, setSourcedUnis] = useState<SourcedUniversity[]>([]);
   const [sourcedCourses, setSourcedCourses] = useState<SourcedCourse[]>([]);
+  const [customUniversity, setCustomUniversity] = useState("");
+  const [useCustomUniversity, setUseCustomUniversity] = useState(false);
   useEffect(() => {
     setSourcedUnis(loadDynamicUniversities());
     setSourcedCourses(loadDynamicCourses());
@@ -102,8 +104,6 @@ function PredictorPage() {
   }, [sourcedUnis, customUniversity]);
   const extraCourses = useMemo(() => sourcedCourses.map(toBaseCourse), [sourcedCourses]);
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
-  const [customUniversity, setCustomUniversity] = useState("");
-  const [useCustomUniversity, setUseCustomUniversity] = useState(false);
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("auguredu_my_university") || "";
@@ -187,11 +187,6 @@ function PredictorPage() {
 
 
   const uni = getUniversity(input.universityId, universities);
-  // refresh history list whenever a new result lands
-  const prevResult = result;
-  if (prevResult) { /* history saved at run time; rev bumped below */ }
-  const bumpHistory = () => setHistoryRev(v => v + 1);
-  void bumpHistory;
 
   return (
     <div className="relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
@@ -852,12 +847,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
   y = 120;
 
   // ========== INPUT SUMMARY ==========
-  const uni = getUniversity(input.universityId, universities);
-  // refresh history list whenever a new result lands
-  const prevResult = result;
-  if (prevResult) { /* history saved at run time; rev bumped below */ }
-  const bumpHistory = () => setHistoryRev(v => v + 1);
-  void bumpHistory;
+  const uni = getUniversity(input.universityId, UNIVERSITIES);
   heading("Your Profile", 16);
   body(`University: ${uni.name} (${uni.shortName}) — ${uni.type}, ${uni.state} State`);
   body(`JAMB UTME Score: ${input.jambScore} / 400`);

@@ -66,7 +66,7 @@ export function formatIEEE(e: LibraryEntry): string {
   return `[${e.code}] Augur Library. "${e.title}." ${e.department}, ${e.faculty}, ${e.level} level. AugurEdu Course Notes. /library/${e.id}`;
 }
 export function formatAPA(e: LibraryEntry): string {
-  return `Augur Library (${e.level} level). ${e.code}: ${e.title}. ${e.department}, ${e.faculty}. AugurEdu Course Notes. https://auguredu-lrb4.vercel.app/library/${e.id}`;
+  return `Augur Library (${e.level} level). ${e.code}: ${e.title}. ${e.department}, ${e.faculty}. AugurEdu Course Notes. https://www.auguredu.com.ng/library/${e.id}`;
 }
 export function formatCitation(e: LibraryEntry, fmt: CitationFormat): string {
   return fmt === "ieee" ? formatIEEE(e) : formatAPA(e);

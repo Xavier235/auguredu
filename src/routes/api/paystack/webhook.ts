@@ -17,7 +17,7 @@ import { createHmac, timingSafeEqual } from "crypto";
  * - Secret unset → log error + 500 (never accept blind).
  *
  * Env: PAYSTACK_WEBHOOK_SECRET (the whsec_ signing secret).
- * Register: https://auguredu-lrb4.vercel.app/api/paystack/webhook
+ * Register: https://www.auguredu.com.ng/api/paystack/webhook
  */
 export const Route = createFileRoute("/api/paystack/webhook")({
   server: {
