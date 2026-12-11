@@ -524,7 +524,9 @@ export function normalizeDepartmentId(raw?: string | null): string | null {
  * - If no department is known, GST sets for the level (or all GST if level unknown).
  */
 export function universityPool(department?: string | null, level?: string | null): UniversitySet[] {
-  const levelStr = String(level ?? "").trim();
+  // Levels may arrive as "400" or "400 level" — always compare digits only.
+  const digits = String(level ?? "").replace(/[^0-9]/g, "");
+  const levelStr = digits ? digits : String(level ?? "").trim();
   const deptId = normalizeDepartmentId(department);
   const gst = UNIVERSITY_SETS.filter((s) => {
     const isGst = s.departments.includes("*");

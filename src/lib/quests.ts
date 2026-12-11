@@ -1,7 +1,7 @@
 import { QUIZ_SETS, type GuestQuestion, type GuestSet } from "@/data/examBank";
 import { UNIVERSITY_SETS, universityPool, type UniversitySet } from "@/data/universityQuests";
 
-// Student quests v60 — fixed marking, stable daily plans, university-only quests.
+// Student quests v62 — fixed marking, stable daily plans, university-only quests.
 // - Exam-board students (jamb/waec/neco) only ever get their own board's sets.
 // - University students only ever get UNIVERSITY_SETS (GST + department).
 // - A plan depends only on (kind, dateKey, track/board, department, level),
@@ -136,6 +136,12 @@ function levelNumber(adapt?: QuestAdaptContext): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Level as bare digits ("400 level" -> "400") for catalogue matching. */
+export function normalizedLevel(adapt?: QuestAdaptContext): string | null {
+  const n = levelNumber(adapt);
+  return n != null ? String(n) : null;
+}
+
 function isFoundation(adapt?: QuestAdaptContext): boolean {
   const level = levelNumber(adapt);
   if (level != null) return level <= 100;
@@ -177,7 +183,7 @@ export function poolFor(kind: QuestKind, adapt?: QuestAdaptContext): { board: Qu
   }
   // University: GST (level-matched) + department sets only.
   const dept = adapt?.department ?? adapt?.departmentLabel ?? null;
-  const uniSets = universityPool(dept, adapt?.level ?? null);
+  const uniSets = universityPool(dept, normalizedLevel(adapt));
   // Prefer sets with hard questions for the hard quest, when enough exist.
   let pool = uniSets.map(toSource).slice().sort((a, b) => a.id.localeCompare(b.id));
   if (kind === "hard") {
@@ -198,10 +204,33 @@ export function findSetById(setId: string, adapt?: QuestAdaptContext): QuestSetS
   return undefined;
 }
 
+/**
+ * A stored attempt is only valid to continue when its set belongs to the
+ * student's CURRENT board. Old rows can hold a set saved before the
+ * student registered as university (or before v60's university-only fix):
+ * e.g. a university student's in_progress row still holding a NECO set.
+ * Those must never be shown — the server replaces them with a fresh set
+ * from the student's real pool.
+ */
+export function setMatchesAdapt(setId: string, adapt?: QuestAdaptContext): boolean {
+  const set = findSetById(String(setId || ""), adapt);
+  if (!set) return false;
+  return set.board === boardForAdapt(adapt);
+}
+
 function chooseSet(kind: QuestKind, dateKey: string, adapt?: QuestAdaptContext): QuestSetSource {
   const { board, pool } = poolFor(kind, adapt);
-  const safePool = pool.length ? pool : QUIZ_SETS.filter((s) => s.questions.length >= 8).map(toSource).slice().sort((a, b) => a.id.localeCompare(b.id));
-  const seed = fnv1a(`${kind}:${dateKey}:${board}:${String(adapt?.department ?? adapt?.departmentLabel ?? "")}:${String(adapt?.level ?? "")}`);
+  // Fallback stays inside the same board — a university student must never
+  // draw an exam-board set, and an exam-board student never a university set.
+  const fallback =
+    board === "university"
+      ? UNIVERSITY_SETS.map(toSource).slice().sort((a, b) => a.id.localeCompare(b.id))
+      : QUIZ_SETS.filter((s) => s.board === board && s.questions.length >= 8)
+          .map(toSource)
+          .slice()
+          .sort((a, b) => a.id.localeCompare(b.id));
+  const safePool = pool.length ? pool : fallback;
+  const seed = fnv1a(`${kind}:${dateKey}:${board}:${String(adapt?.department ?? adapt?.departmentLabel ?? "")}:${normalizedLevel(adapt) ?? ""}`);
   return safePool[seed % safePool.length];
 }
 

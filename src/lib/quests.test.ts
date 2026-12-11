@@ -4,7 +4,9 @@ import {
   buildAttempt,
   getQuestPlan,
   hasRepeatedPattern,
+  normalizedLevel,
   scoreAttempt,
+  setMatchesAdapt,
   shuffleArray,
 } from "@/lib/quests";
 import { QUIZ_SETS } from "@/data/examBank";
@@ -118,5 +120,37 @@ describe("dense answers and scoring", () => {
     expect(hasRepeatedPattern([-1, -1, -1, -1, -1, -1, -1, -1])).toBe(false);
     expect(hasRepeatedPattern([0, 1, 2, 3, 0, 1, 2, 3])).toBe(false);
     expect(hasRepeatedPattern([1, 1, 1, 1, 1, 1, 1, 1])).toBe(true);
+  });
+});
+
+describe("stale wrong-board attempts — university never continues NECO sets", () => {
+  const uniAdapt = { track: "university", department: "csc", level: "400 level" };
+
+  it("normalizes '400 level' to '400' so GST matching still works", () => {
+    expect(normalizedLevel({ level: "400 level" })).toBe("400");
+    expect(normalizedLevel({ level: "100" })).toBe("100");
+    expect(normalizedLevel({})).toBeNull();
+  });
+
+  it("a 400-level CSC university plan is always a university set for easy and hard", () => {
+    for (const kind of ["easy", "hard"] as const) {
+      const plan = getQuestPlan(kind, DATE, uniAdapt);
+      expect(plan.board).toBe("university");
+      expect(UNIVERSITY_SETS.some((s) => s.id === plan.setId)).toBe(true);
+    }
+  });
+
+  it("university pool for '400 level' + CSC is university-only with GST + department sets", () => {
+    const pool = universityPool("Computer Science", "400 level");
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.every((s) => s.board === "university")).toBe(true);
+  });
+
+  it("setMatchesAdapt never lets a university student continue a NECO/WAEC/JAMB set", () => {
+    expect(setMatchesAdapt("financial-accounting-neco-guest", uniAdapt)).toBe(false);
+    expect(setMatchesAdapt("financial-accounting-neco-guest", { track: "neco" })).toBe(true);
+    expect(setMatchesAdapt("uni-csc", uniAdapt)).toBe(true);
+    expect(setMatchesAdapt("uni-csc", { track: "neco" })).toBe(false);
+    expect(setMatchesAdapt("no-such-set", uniAdapt)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ import {
   scoreAttempt,
   findSetById,
   planForSet,
+  setMatchesAdapt,
   type QuestKind,
   type QuestPlan,
   type QuestQuestionView,
@@ -213,7 +214,7 @@ export const getMyQuestDashboard = createServerFn({ method: "GET" })
 
     const { data: attempts, error: attemptsError } = await admin
       .from("quest_attempts")
-      .select("id,quest_id,quest_date,quest_kind,status,score_pct,correct_count,points_awarded,reward_choice,started_at,submitted_at,blocked_reason")
+      .select("id,quest_id,quest_date,quest_kind,set_id,status,score_pct,correct_count,points_awarded,reward_choice,started_at,submitted_at,blocked_reason")
       .eq("user_id", context.userId)
       .eq("quest_date", dateKey)
       .order("created_at", { ascending: true });
@@ -256,9 +257,19 @@ export const getMyQuestDashboard = createServerFn({ method: "GET" })
       isYou: id === context.userId,
     }));
 
-    const attemptsByKind = Object.fromEntries((attempts ?? []).map((row: any) => [row.quest_kind, row]));
-
     const adapt = await getAdaptContext(admin, context.userId);
+    // Self-heal stale in_progress rows from a previous board (e.g. a NECO
+    // set saved before the student registered as university). They must
+    // never surface as "In progress" — drop them so the dashboard and the
+    // questions page agree, and a fresh correct quest is created on open.
+    const attemptsByKind: Record<string, any> = {};
+    for (const row of (attempts ?? []) as any[]) {
+      if (row.status === "in_progress" && !setMatchesAdapt(String((row as any).set_id ?? ""), adapt)) {
+        try { await admin.from("quest_attempts").delete().eq("id", (row as any).id); } catch {}
+        continue;
+      }
+      attemptsByKind[String(row.quest_kind)] = row;
+    }
     const dashboardPlans = {
       easy: buildAttempt({ kind: "easy", dateKey, adapt }).plan,
       hard: buildAttempt({ kind: "hard", dateKey, adapt }).plan,
@@ -319,6 +330,17 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
       .eq("quest_id", plan.questId)
       .eq("quest_date", data.dateKey)
       .maybeSingle();
+
+    if (existing && existing.status === "in_progress" && !setMatchesAdapt(String((existing as any).set_id ?? ""), adapt)) {
+      // Leftover from a previous board — discard it and fall through to
+      // create a fresh attempt from the student's current pool below.
+      const { error: deleteError } = await admin.from("quest_attempts").delete().eq("id", existing.id);
+      if (deleteError) {
+        if (isMissingSchema(deleteError)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each quest." as const, plan };
+        throw new Error(deleteError.message);
+      }
+      (existing as any) = null;
+    }
 
     if (existing) {
       const publicQuestions = publicAttemptQuestions(existing);
@@ -407,6 +429,12 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
     }
     if (attempt.status !== "in_progress") {
       return { supported: true, blocked: true, scorePercent: attempt.score_pct ?? null, reason: "This quest is already finished. Retakes never earn rewards." as const, plan };
+    }
+    if (!setMatchesAdapt(String((attempt as any).set_id ?? ""), adapt)) {
+      // Wrong-board leftover (e.g. NECO questions for a university student).
+      // Never score it — clear it and ask the student to start fresh.
+      try { await admin.from("quest_attempts").delete().eq("id", attempt.id); } catch {}
+      return { supported: true, blocked: true, scorePercent: null, reason: "This quest was saved for a different track — it has been cleared. Start again to get your current track's questions." as const, plan };
     }
 
     const correct = Array.isArray(attempt.correct_answers) ? attempt.correct_answers : [];
