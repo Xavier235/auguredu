@@ -1,4 +1,4 @@
-const CORE_CACHE = "augur-core-v62";
+const CORE_CACHE = "augur-core-v63";
 // v61: Fix Continue/Start quest buttons — /quests, /admin and /auth now render their child pages (Outlet) so /quests/easy|hard, /admin/payments and /auth/callback actually show — v61 name forces purge of v60 caches.
 // v55: Remove SQL/database/Supabase build info from Quests UI (student-friendly copy only), dedup menu drawer (quickTiles vs All tools overlap removed) — v55 name forces purge of v54 caches.
 // v54: Student Quests under the home greeting — daily easy note-points quest, very hard daily choice of 5,000 points or Premium for a month, 7-day streak bonus, weekly leaderboard, server-recorded attempts and strict bot/anti-farm guards; bank-like wallet unchanged — v54 name forces purge of v53 caches.
@@ -6,7 +6,7 @@ const CORE_CACHE = "augur-core-v62";
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v62";
+const RUNTIME_CACHE = "augur-runtime-v63";
 // v60: Quests fix live — NECO/WAEC answers now mark (dense answers), tapping one quest no longer re-rolls others, university students get university quests only, quest questions on own /quests/easy|hard pages — v60 name forces purge of v59 caches.
 // v59: Course-aware quiz defaults — year + course from profile sets the quiz; new students get 100-level first-year questions; instant score kept — v59 name forces purge of v58 caches.
 // v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.

@@ -1316,6 +1316,14 @@ function NotesMarketPage() {
           </div>
           <h1 className="text-3xl font-semibold tracking-tight leading-tight sm:text-4xl">Notes Market</h1>
           <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">Notes for University, JAMB, WAEC &amp; NECO, written by students. Free notes download now. Paid notes: pay with money or points (1 point = ₦1). Free start: 2,000 points + 300 each month. Basic: 1,500 each month. Premium: 2,500 each month. One buy covers 5 people in your group.</p>
+          <div className="mt-4 rounded-2xl border border-violet-500/30 bg-violet-500/[0.06] p-4">
+            <p className="text-sm font-semibold">Course Access — the paid core</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Peer notes are student trading, not learning built for you. The real product is the textbook taught to your pace: primer + gap-closing quizzes, cheaper than the book.</p>
+            <Link to="/course-pass" className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">
+              <BookOpen className="h-3.5 w-3.5" /> Open Course Access
+            </Link>
+          </div>
+
           {sharedChecked && (
             <div className="mt-4">
               {usingSupabase ? (
