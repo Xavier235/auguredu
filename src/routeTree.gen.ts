@@ -47,6 +47,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibraryItemIdRouteImport } from './routes/library.$itemId'
+import { Route as QuestsKindRouteImport } from './routes/quests.$kind'
 import { Route as ReadPdfIdRouteImport } from './routes/read.$pdfId'
 import { Route as ApiCronPushRouteImport } from './routes/api/cron/push'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
@@ -244,6 +245,11 @@ const LibraryItemIdRoute = LibraryItemIdRouteImport.update({
   path: '/library/$itemId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuestsKindRoute = QuestsKindRouteImport.update({
+  id: '/$kind',
+  path: '/$kind',
+  getParentRoute: () => QuestsRoute,
+} as any)
 const ReadPdfIdRoute = ReadPdfIdRouteImport.update({
   id: '/read/$pdfId',
   path: '/read/$pdfId',
@@ -298,7 +304,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
-  '/quests': typeof QuestsRoute
+  '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/admin/payments': typeof AdminPaymentsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
+  '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
   '/api/cron/push': typeof ApiCronPushRoute
@@ -344,7 +351,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
-  '/quests': typeof QuestsRoute
+  '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -359,6 +366,7 @@ export interface FileRoutesByTo {
   '/admin/payments': typeof AdminPaymentsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
+  '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library': typeof LibraryIndexRoute
   '/api/cron/push': typeof ApiCronPushRoute
@@ -391,7 +399,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/projects': typeof ProjectsRoute
-  '/quests': typeof QuestsRoute
+  '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/admin/payments': typeof AdminPaymentsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/library/$itemId': typeof LibraryItemIdRoute
+  '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
   '/api/cron/push': typeof ApiCronPushRoute
@@ -454,6 +463,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/auth/callback'
     | '/library/$itemId'
+    | '/quests/$kind'
     | '/read/$pdfId'
     | '/library/'
     | '/api/cron/push'
@@ -500,6 +510,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/auth/callback'
     | '/library/$itemId'
+    | '/quests/$kind'
     | '/read/$pdfId'
     | '/library'
     | '/api/cron/push'
@@ -546,6 +557,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/auth/callback'
     | '/library/$itemId'
+    | '/quests/$kind'
     | '/read/$pdfId'
     | '/library/'
     | '/api/cron/push'
@@ -578,7 +590,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ProjectsRoute: typeof ProjectsRoute
-  QuestsRoute: typeof QuestsRoute
+  QuestsRoute: typeof QuestsRouteWithChildren
   QuizRoute: typeof QuizRoute
   ScholarshipsRoute: typeof ScholarshipsRoute
   SearchRoute: typeof SearchRoute
@@ -867,6 +879,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LibraryItemIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quests/$kind': {
+      id: '/quests/$kind'
+      path: '/$kind'
+      fullPath: '/quests/$kind'
+      preLoaderRoute: typeof QuestsKindRouteImport
+      parentRoute: typeof QuestsRoute
+    }
     '/read/$pdfId': {
       id: '/read/$pdfId'
       path: '/read/$pdfId'
@@ -943,6 +962,17 @@ const CampusRouteChildren: CampusRouteChildren = {
 const CampusRouteWithChildren =
   CampusRoute._addFileChildren(CampusRouteChildren)
 
+interface QuestsRouteChildren {
+  QuestsKindRoute: typeof QuestsKindRoute
+}
+
+const QuestsRouteChildren: QuestsRouteChildren = {
+  QuestsKindRoute: QuestsKindRoute,
+}
+
+const QuestsRouteWithChildren =
+  QuestsRoute._addFileChildren(QuestsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -966,7 +996,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ProjectsRoute: ProjectsRoute,
-  QuestsRoute: QuestsRoute,
+  QuestsRoute: QuestsRouteWithChildren,
   QuizRoute: QuizRoute,
   ScholarshipsRoute: ScholarshipsRoute,
   SearchRoute: SearchRoute,

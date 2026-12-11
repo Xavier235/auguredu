@@ -10,11 +10,14 @@ import {
   hasRepeatedPattern,
   isSuspiciousTiming,
   scoreAttempt,
+  findSetById,
+  planForSet,
   type QuestKind,
   type QuestPlan,
   type QuestQuestionView,
 } from "@/lib/quests";
 import { QUIZ_SETS } from "@/data/examBank";
+import { UNIVERSITY_SETS } from "@/data/universityQuests";
 import { difficultyHint } from "@/lib/academic-stage";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,7 +26,8 @@ const startSchema = z.object({ kind: z.enum(["easy", "hard"]), dateKey: z.string
 const submitSchema = z.object({
   kind: z.enum(["easy", "hard"]),
   dateKey: z.string().regex(DATE_RE),
-  answers: z.array(z.number().int().min(0).max(3)).min(1).max(20),
+  // -1 = unanswered (dense arrays, never sparse holes -> never null on the wire).
+  answers: z.array(z.number().int().min(-1).max(3)).min(1).max(20),
 });
 const rewardSchema = z.object({
   dateKey: z.string().regex(DATE_RE),
@@ -97,7 +101,7 @@ export async function getAdaptContext(admin: any, userId: string) {
       .limit(10);
     const rows = (recent ?? []) as any[];
     scores = rows.map((r) => Number(r.score_pct)).filter((n) => Number.isFinite(n));
-    const subjectById = new Map(QUIZ_SETS.map((s) => [s.id, s.subject]));
+    const subjectById = new Map([...QUIZ_SETS, ...UNIVERSITY_SETS].map((s) => [s.id, s.subject]));
     const weak = new Set<string>();
     for (const r of rows) {
       if (Number(r.score_pct) < 60 && r.set_id && subjectById.has(String(r.set_id))) {
@@ -310,7 +314,7 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
 
     const { data: existing } = await admin
       .from("quest_attempts")
-      .select("id,questions,correct_answers,status,score_pct,quest_kind,quest_date,quest_id")
+      .select("id,questions,correct_answers,status,score_pct,quest_kind,quest_date,quest_id,set_id,question_count")
       .eq("user_id", context.userId)
       .eq("quest_id", plan.questId)
       .eq("quest_date", data.dateKey)
@@ -318,10 +322,15 @@ export const startQuestAttempt = createServerFn({ method: "POST" })
 
     if (existing) {
       const publicQuestions = publicAttemptQuestions(existing);
+      // Never re-roll: the plan must describe the stored attempt's set.
+      const storedSet = findSetById(String((existing as any).set_id ?? ""), adapt);
+      const storedPlan = storedSet
+        ? planForSet(storedSet, kind, data.dateKey, publicQuestions.length || Number((existing as any).question_count ?? 0) || undefined, adapt)
+        : plan;
       return {
         supported: true,
         attemptId: existing.id,
-        plan,
+        plan: storedPlan,
         questions: publicQuestions,
         existing: true,
         status: existing.status,
@@ -371,7 +380,8 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
     const today = dateKeyForLagos(new Date());
     if (data.dateKey !== today) throw new Error("That quest is no longer today's quest.");
     const kind = data.kind as QuestKind;
-    const { plan } = buildAttempt({ kind, dateKey: data.dateKey });
+    const adapt = await getAdaptContext(admin, context.userId);
+    const { plan } = buildAttempt({ kind, dateKey: data.dateKey, adapt });
 
     const { data: attempt, error: readError } = await admin
       .from("quest_attempts")
@@ -404,13 +414,22 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
     if (data.answers.length !== questionCount) {
       return { supported: true, blocked: true, scorePercent: null, reason: `Answer all ${questionCount} questions before submitting.` as const, plan };
     }
+    // Dense normalize: anything not a real choice is -1 (unanswered), never a hole/null.
+    const normalizedAnswers: number[] = Array.from({ length: questionCount }, (_, i) => {
+      const v = data.answers[i];
+      return typeof v === "number" && v >= 0 && v <= 3 ? v : -1;
+    });
+    const answeredCount = normalizedAnswers.filter((v) => v >= 0).length;
+    if (answeredCount < questionCount) {
+      return { supported: true, blocked: true, scorePercent: null, reason: `Answer all ${questionCount} questions before submitting (${answeredCount}/${questionCount} answered).` as const, plan };
+    }
 
     const now = new Date();
     const startedAt = new Date(attempt.started_at);
     const elapsedSeconds = Math.max(0, Math.round((now.getTime() - startedAt.getTime()) / 1000));
     const timing = isSuspiciousTiming({ elapsedSeconds, questionCount });
-    const repeated = hasRepeatedPattern(data.answers);
-    const { correct: correctCount, percent } = scoreAttempt(correct, data.answers);
+    const repeated = hasRepeatedPattern(normalizedAnswers);
+    const { correct: correctCount, percent } = scoreAttempt(correct, normalizedAnswers);
     const threshold = kind === "hard" ? HARD_THRESHOLD_PERCENT : EASY_THRESHOLD_PERCENT;
 
     if (timing.suspicious || repeated) {
@@ -419,7 +438,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
         .from("quest_attempts")
         .update({
           status: "quarantined",
-          answers_submitted: data.answers,
+          answers_submitted: normalizedAnswers,
           submitted_at: now.toISOString(),
           updated_at: now.toISOString(),
           score_pct: percent,
@@ -453,7 +472,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
         .from("quest_attempts")
         .update({
           status: "submitted",
-          answers_submitted: data.answers,
+          answers_submitted: normalizedAnswers,
           submitted_at: now.toISOString(),
           updated_at: now.toISOString(),
           score_pct: percent,
@@ -484,7 +503,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
         .from("quest_attempts")
         .update({
           status: "rewarded",
-          answers_submitted: data.answers,
+          answers_submitted: normalizedAnswers,
           submitted_at: now.toISOString(),
           updated_at: now.toISOString(),
           score_pct: percent,
@@ -502,7 +521,7 @@ export const submitQuestAttempt = createServerFn({ method: "POST" })
       .from("quest_attempts")
       .update({
         status: "reward_pending",
-        answers_submitted: data.answers,
+        answers_submitted: normalizedAnswers,
         submitted_at: now.toISOString(),
         updated_at: now.toISOString(),
         score_pct: percent,
@@ -539,7 +558,8 @@ export const chooseQuestReward = createServerFn({ method: "POST" })
     const admin = adminClient();
     const today = dateKeyForLagos(new Date());
     if (data.dateKey !== today) throw new Error("That quest is no longer today's quest.");
-    const { plan } = buildAttempt({ kind: "hard", dateKey: data.dateKey });
+    const adapt = await getAdaptContext(admin, context.userId);
+    const { plan } = buildAttempt({ kind: "hard", dateKey: data.dateKey, adapt });
 
     const { data: attempt, error: readError } = await admin
       .from("quest_attempts")

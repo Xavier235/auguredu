@@ -1,10 +1,15 @@
 import { QUIZ_SETS, type GuestQuestion, type GuestSet } from "@/data/examBank";
+import { UNIVERSITY_SETS, universityPool, type UniversitySet } from "@/data/universityQuests";
 
-// Student quests v54 — progression, not farmable payouts.
-// Easy quests pay only in note points. Hard quests are daily, very hard,
-// and offer a one-time monthly choice. Nothing here touches cash.
+// Student quests v60 — fixed marking, stable daily plans, university-only quests.
+// - Exam-board students (jamb/waec/neco) only ever get their own board's sets.
+// - University students only ever get UNIVERSITY_SETS (GST + department).
+// - A plan depends only on (kind, dateKey, track/board, department, level),
+//   never on weak subjects or average score, so tapping/finishing one quest
+//   can never re-roll the other quest on the same day.
 
 export type QuestKind = "easy" | "hard";
+export type QuestBoard = "jamb" | "waec" | "neco" | "university";
 export type QuestQuestionView = {
   q: string;
   options: string[];
@@ -17,7 +22,7 @@ export type QuestPlan = {
   kind: QuestKind;
   setId: string;
   subject: string;
-  board: "jamb" | "waec" | "neco";
+  board: QuestBoard;
   description: string;
   questionCount: number;
   thresholdPercent: number;
@@ -30,14 +35,6 @@ export type QuestPlan = {
   message: string;
 };
 
-/**
- * Per-student context for adaptive quests (v57).
- * Built server-side from the profile stage + recent quest performance:
- *  - University 100 -> foundation questions, fewer questions.
- *  - University 200+ -> harder, course-specific questions, more questions.
- *  - JAMB / WAEC / NECO -> exam-hard past-question style.
- *  - Weak subjects are prioritised; strong students get very-hard sets.
- */
 export type QuestAdaptContext = {
   track?: string | null;
   level?: string | null;
@@ -49,12 +46,20 @@ export type QuestAdaptContext = {
   courses?: string | null;
 };
 
+export type QuestSetSource = {
+  id: string;
+  subject: string;
+  board: QuestBoard;
+  description: string;
+  questions: GuestQuestion[];
+};
+
 export const EASY_THRESHOLD_PERCENT = 70;
 export const HARD_THRESHOLD_PERCENT = 90;
 export const EASY_QUEST_POINTS = 100;
 export const HARD_QUEST_POINTS = 5000;
 export const STREAK_BONUS_POINTS = 250;
-export const MIN_SECONDS_PER_QUESTION = 8;
+export const MIN_SECONDS_PER_QUESTION = 3;
 export const MAX_SECONDS_PER_QUESTION = 300;
 
 const QUESTION_COUNT: Record<QuestKind, number> = { easy: 8, hard: 10 };
@@ -75,6 +80,14 @@ export function questIdFor(kind: QuestKind, dateKey: string): string {
   return `${kind}-${dateKey}`;
 }
 
+export function boardForAdapt(adapt?: QuestAdaptContext): QuestBoard {
+  const track = String(adapt?.track || "university").toLowerCase().trim();
+  if (track === "jamb" || track === "waec" || track === "neco") return track;
+  // A known department means the student is in university, even if track is blank.
+  if (String(adapt?.department || adapt?.departmentLabel || "").trim()) return "university";
+  return "university";
+}
+
 function fnv1a(input: string): number {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -84,38 +97,38 @@ function fnv1a(input: string): number {
   return Math.abs(hash);
 }
 
-function rank(seed: number, salt: string): number {
-  return fnv1a(`${seed}:${salt}`);
+/** Proper seeded RNG (mulberry32) — all 24 option permutations are reachable. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-/** Stable order for a seeded subset — daily questions are not picked from the client. */
-function seeded<T>(items: T[], seed: number, salt: string): T[] {
-  return [...items]
-    .map((item, index) => ({ item, score: rank(seed, `${salt}:${index}`) }))
-    .sort((a, b) => a.score - b.score)
-    .map((x) => x.item);
-}
-
-function shuffle<T>(items: T[], seed: number, salt: string): T[] {
-  return seeded(items, seed, salt);
-}
-
-function setPool(kind: QuestKind): GuestSet[] {
-  const valid = QUIZ_SETS.filter((s) => s.questions.length >= 8);
-  if (kind === "hard") {
-    const veryHard = valid.filter((s) => s.questions.some((q) => q.difficulty === "hard"));
-    return (veryHard.length >= 4 ? veryHard : valid).toSorted((a, b) => a.id.localeCompare(b.id));
+/** Seeded Fisher-Yates shuffle — uniform, no dominant permutations. */
+export function shuffleArray<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  const rnd = mulberry32(seed);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  return valid.toSorted((a, b) => a.id.localeCompare(b.id));
+  return arr;
 }
 
 function stageLabelFor(adapt?: QuestAdaptContext): string {
   const track = String(adapt?.track || "university").toLowerCase();
   const level = String(adapt?.level || "").trim();
+  const dept = String(adapt?.departmentLabel || adapt?.department || "").trim();
   if (track === "jamb") return "JAMB / UTME";
   if (track === "waec") return "WAEC";
   if (track === "neco") return "NECO";
-  return level ? `University \u00b7 ${level} level` : "University";
+  if (level && dept) return `University · ${dept} · ${level} level`;
+  return level ? `University · ${level} level` : "University";
 }
 
 function levelNumber(adapt?: QuestAdaptContext): number | null {
@@ -129,56 +142,117 @@ function isFoundation(adapt?: QuestAdaptContext): boolean {
   return adapt?.difficultyHint === "easy";
 }
 
-function isStrong(adapt?: QuestAdaptContext): boolean {
-  return adapt?.avgScore != null && adapt.avgScore >= 80;
-}
-
-/** Difficulty and question count adapt to stage and recent performance. */
-function questionCountFor(kind: QuestKind, adapt?: QuestAdaptContext): number {
-  const avg = adapt?.avgScore ?? null;
-  if (kind === "easy") {
-    if (avg != null && avg < 50) return 5;
-    if (avg != null && avg >= 80) return 10;
-    return 8;
-  }
-  if (avg != null && avg >= 80) return 12;
-  if (avg != null && avg < 50) return 8;
-  if (isFoundation(adapt)) return 8;
-  return 10;
+/** Fixed counts — never depend on recent scores, so one quest cannot change the other. */
+function questionCountFor(kind: QuestKind, _adapt?: QuestAdaptContext): number {
+  return QUESTION_COUNT[kind];
 }
 
 function difficultyLabelFor(kind: QuestKind, adapt?: QuestAdaptContext): string {
-  if (isStrong(adapt)) return "Very hard";
+  if (kind === "hard") return "Very hard";
   if (isFoundation(adapt)) return "Foundation";
-  if (adapt?.difficultyHint === "hard") return "Challenging";
   return "Standard";
 }
 
-function chooseSet(kind: QuestKind, dateKey: string, adapt?: QuestAdaptContext): GuestSet {
-  let pool = setPool(kind);
-  const weak = (adapt?.weakSubjects ?? []).map((s) => s.toLowerCase().trim()).filter(Boolean);
-  if (weak.length) {
-    const matches = pool.filter((s) =>
-      weak.some((w) => s.subject.toLowerCase().includes(w) || w.includes(s.subject.toLowerCase()))
-    );
-    if (matches.length) pool = matches;
-  }
-  const seed = fnv1a(`${kind}:${dateKey}`);
-  return pool[seed % pool.length];
+function toSource(s: GuestSet | UniversitySet): QuestSetSource {
+  return {
+    id: s.id,
+    subject: s.subject,
+    board: (s as GuestSet).board ?? "university",
+    description: s.description,
+    questions: s.questions,
+  };
 }
 
-function pickQuestions(set: GuestSet, kind: QuestKind, dateKey: string, count: number, adapt?: QuestAdaptContext): GuestQuestion[] {
+/** The pool a student can ever draw from today. Exam boards and university never mix. */
+export function poolFor(kind: QuestKind, adapt?: QuestAdaptContext): { board: QuestBoard; pool: QuestSetSource[] } {
+  const board = boardForAdapt(adapt);
+  if (board !== "university") {
+    const valid = QUIZ_SETS.filter((s) => s.board === board && s.questions.length >= 8);
+    const sorted = valid.slice().sort((a, b) => a.id.localeCompare(b.id));
+    if (kind === "hard") {
+      const veryHard = sorted.filter((s) => s.questions.some((q) => q.difficulty === "hard"));
+      return { board, pool: (veryHard.length >= 4 ? veryHard : sorted).map(toSource) };
+    }
+    return { board, pool: sorted.map(toSource) };
+  }
+  // University: GST (level-matched) + department sets only.
+  const dept = adapt?.department ?? adapt?.departmentLabel ?? null;
+  const uniSets = universityPool(dept, adapt?.level ?? null);
+  // Prefer sets with hard questions for the hard quest, when enough exist.
+  let pool = uniSets.map(toSource).slice().sort((a, b) => a.id.localeCompare(b.id));
+  if (kind === "hard") {
+    const veryHard = pool.filter((s) => s.questions.some((q) => q.difficulty === "hard"));
+    if (veryHard.length >= 2) pool = veryHard;
+  }
+  return { board, pool };
+}
+
+export function findSetById(setId: string, adapt?: QuestAdaptContext): QuestSetSource | undefined {
+  const id = String(setId || "").trim();
+  if (!id) return undefined;
+  const uni = UNIVERSITY_SETS.find((s) => s.id === id);
+  if (uni) return toSource(uni);
+  const exam = QUIZ_SETS.find((s) => s.id === id);
+  if (exam) return toSource(exam);
+  void adapt;
+  return undefined;
+}
+
+function chooseSet(kind: QuestKind, dateKey: string, adapt?: QuestAdaptContext): QuestSetSource {
+  const { board, pool } = poolFor(kind, adapt);
+  const safePool = pool.length ? pool : QUIZ_SETS.filter((s) => s.questions.length >= 8).map(toSource).slice().sort((a, b) => a.id.localeCompare(b.id));
+  const seed = fnv1a(`${kind}:${dateKey}:${board}:${String(adapt?.department ?? adapt?.departmentLabel ?? "")}:${String(adapt?.level ?? "")}`);
+  return safePool[seed % safePool.length];
+}
+
+function pickQuestions(set: QuestSetSource, kind: QuestKind, dateKey: string, count: number): GuestQuestion[] {
   const seed = fnv1a(`${questIdFor(kind, dateKey)}:${set.id}`);
-  const standardEasy = [...set.questions.filter((q) => q.difficulty === "easy"), ...set.questions.filter((q) => q.difficulty === "standard")];
+  const byTier = (tier: GuestQuestion["difficulty"]) => set.questions.filter((q) => q.difficulty === tier);
   const preferred =
     kind === "hard"
-      ? [...set.questions.filter((q) => q.difficulty === "hard"), ...set.questions.filter((q) => q.difficulty === "standard")]
-      : isStrong(adapt)
-        ? [...set.questions.filter((q) => q.difficulty === "standard"), ...set.questions.filter((q) => q.difficulty === "hard")]
-        : standardEasy;
-  const fallback = set.questions.filter((q) => !preferred.includes(q));
-  const selected = seeded([...preferred, ...fallback], seed, "questions").slice(0, count);
-  return selected.length >= count ? selected : seeded(set.questions, seed, "all").slice(0, count);
+      ? [...byTier("hard"), ...byTier("standard"), ...byTier("easy")]
+      : [...byTier("easy"), ...byTier("standard"), ...byTier("hard")];
+  const chosen = shuffleArray(preferred, seed).slice(0, count);
+  if (chosen.length >= count) return chosen;
+  const rest = set.questions.filter((q) => !chosen.includes(q));
+  return [...chosen, ...shuffleArray(rest, seed + 1).slice(0, count - chosen.length)];
+}
+
+function makePlan(set: QuestSetSource, kind: QuestKind, dateKey: string, count: number, adapt?: QuestAdaptContext): QuestPlan {
+  const thresholdPercent = kind === "hard" ? HARD_THRESHOLD_PERCENT : EASY_THRESHOLD_PERCENT;
+  return {
+    questId: questIdFor(kind, dateKey),
+    questDate: dateKey,
+    kind,
+    setId: set.id,
+    subject: set.subject,
+    board: set.board,
+    description: set.description,
+    questionCount: count,
+    thresholdPercent,
+    reward: kind === "hard" ? "choice" : "points",
+    pointsReward: kind === "hard" ? HARD_QUEST_POINTS : EASY_QUEST_POINTS,
+    premiumReward: kind === "hard",
+    difficultyLabel: difficultyLabelFor(kind, adapt),
+    stageLabel: stageLabelFor(adapt),
+    adaptationNote: `Built for ${stageLabelFor(adapt)} — ${difficultyLabelFor(kind, adapt).toLowerCase()} questions · ${count} questions.`,
+    message:
+      kind === "hard"
+        ? "Very hard daily quest. Score 90% or more to unlock your choice: 5,000 note points or Premium for one month. Note points are for notes only and cannot be withdrawn as cash."
+        : "Easy daily quest. Score 70% or more to earn 100 note points. These points are for notes only and cannot be withdrawn as cash.",
+  };
+}
+
+/** Rebuild the plan for an already-stored attempt (uses its saved set, never re-rolls). */
+export function planForSet(
+  set: QuestSetSource,
+  kind: QuestKind,
+  dateKey: string,
+  count?: number,
+  adapt?: QuestAdaptContext,
+): QuestPlan {
+  const qCount = count && count > 0 ? count : questionCountFor(kind, adapt);
+  return makePlan(set, kind, dateKey, qCount, adapt);
 }
 
 /**
@@ -201,14 +275,14 @@ export function buildAttempt({
 } {
   const set = chooseSet(kind, dateKey, adapt);
   const count = questionCountFor(kind, adapt);
-  const selected = pickQuestions(set, kind, dateKey, count, adapt);
+  const selected = pickQuestions(set, kind, dateKey, count);
   const seed = fnv1a(`${questIdFor(kind, dateKey)}:${set.id}:options`);
   const questions: QuestQuestionView[] = [];
   const correctIndexes: number[] = [];
 
   selected.forEach((question, qIndex) => {
     const indexedOptions = question.options.map((text, optionIndex) => ({ text, isCorrect: optionIndex === question.answer }));
-    const shuffled = shuffle(indexedOptions, fnv1a(`${seed}:${qIndex}`), "options");
+    const shuffled = shuffleArray(indexedOptions, fnv1a(`${seed}:${qIndex}`));
     correctIndexes.push(shuffled.findIndex((o) => o.isCorrect));
     questions.push({
       q: question.q,
@@ -218,33 +292,12 @@ export function buildAttempt({
     });
   });
 
-  const thresholdPercent = kind === "hard" ? HARD_THRESHOLD_PERCENT : EASY_THRESHOLD_PERCENT;
-  const plan: QuestPlan = {
-    questId: questIdFor(kind, dateKey),
-    questDate: dateKey,
-    kind,
-    setId: set.id,
-    subject: set.subject,
-    board: set.board,
-    description: set.description,
-    questionCount: questions.length,
-    thresholdPercent,
-    reward: kind === "hard" ? "choice" : "points",
-    pointsReward: kind === "hard" ? HARD_QUEST_POINTS : EASY_QUEST_POINTS,
-    premiumReward: kind === "hard",
-    difficultyLabel: difficultyLabelFor(kind, adapt),
-    stageLabel: stageLabelFor(adapt),
-    adaptationNote: `Built for ${stageLabelFor(adapt)} \u2014 ${difficultyLabelFor(kind, adapt).toLowerCase()} questions \u00b7 ${count} questions${adapt?.weakSubjects?.length ? " \u00b7 focusing on your weaker topics" : ""}.`,
-    message:
-      kind === "hard"
-        ? "Very hard daily quest. Score 90% or more to unlock your choice: 5,000 note points or Premium for one month. Note points are for notes only and cannot be withdrawn as cash."
-        : "Easy daily quest. Score 70% or more to earn 100 note points. These points are for notes only and cannot be withdrawn as cash.",
-  };
+  const plan = makePlan(set, kind, dateKey, questions.length, adapt);
   return { plan, questions, correctIndexes };
 }
 
-export function getQuestPlan(kind: QuestKind, dateKey: string): QuestPlan {
-  return buildAttempt({ kind, dateKey }).plan;
+export function getQuestPlan(kind: QuestKind, dateKey: string, adapt?: QuestAdaptContext): QuestPlan {
+  return buildAttempt({ kind, dateKey, adapt }).plan;
 }
 
 export function scoreAttempt(correctIndexes: number[], answers: number[]): { correct: number; percent: number } {
@@ -275,16 +328,18 @@ export function isSuspiciousTiming({
 }
 
 export function hasRepeatedPattern(answers: number[]): boolean {
-  if (answers.length < 6) return false;
-  const frequency = answers.reduce<Record<number, number>>((acc, value) => {
+  // -1 means unanswered and must never count as a repeated choice.
+  const answered = answers.filter((v) => typeof v === "number" && v >= 0 && v <= 3);
+  if (answered.length < 6) return false;
+  const frequency = answered.reduce<Record<number, number>>((acc, value) => {
     acc[value] = (acc[value] ?? 0) + 1;
     return acc;
   }, {});
   const highest = Math.max(...Object.values(frequency));
   const repeatsCycle = [1, 2, 3].some((period) =>
-    answers.every((value, index) => value === answers[index % period])
+    answered.every((value, index) => value === answered[index % period]),
   );
-  return highest >= Math.ceil(answers.length * 0.8) || repeatsCycle;
+  return highest >= Math.ceil(answered.length * 0.8) || repeatsCycle;
 }
 
 /** Display helpers: points are a benefits wallet — they buy notes, never cash. */

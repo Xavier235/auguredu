@@ -10,6 +10,7 @@ type Dashboard = {
   supported: boolean;
   dateKey: string;
   attempts?: Record<string, any>;
+  plans?: { easy?: any; hard?: any };
 };
 
 const box = "rounded-3xl border border-violet-500/30 bg-card p-5 text-card-foreground shadow-sm sm:p-7";
@@ -19,8 +20,9 @@ export function QuestRewardClaim({ onClose }: { onClose: () => void }) {
   const dashboardFn = useServerFn(getMyQuestDashboard);
   const rewardFn = useServerFn(chooseQuestReward);
   const dateKey = useMemo(() => dateKeyForLagos(new Date()), []);
-  const hardPlan = useMemo(() => getQuestPlan("hard", dateKey), [dateKey]);
+  const fallbackPlan = useMemo(() => getQuestPlan("hard", dateKey), [dateKey]);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const hardPlan = dashboard?.plans?.hard ?? fallbackPlan;
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [notice, setNotice] = useState("");

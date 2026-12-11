@@ -147,9 +147,17 @@ function QuestsPage() {
                 <Lock className="h-3.5 w-3.5 text-primary" /> Note points only, never cash
               </span>
             </div>
-            <Link to="/beat-augur" className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-2 text-sm font-bold text-primary">
-              <Swords className="h-4 w-4" /> Beat Augur AI — You can&apos;t beat me <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link to="/quests/$kind" search={{ claim: undefined }} params={{ kind: "easy" }} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
+                Start easy quest <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/quests/$kind" search={{ claim: undefined }} params={{ kind: "hard" }} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-5 py-2 text-sm font-bold text-primary">
+                <Swords className="h-4 w-4" /> Start very hard quest <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link to="/beat-augur" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground">
+                Beat Augur AI — You can&apos;t beat me
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -174,7 +182,7 @@ function QuestsPage() {
               </div>
               <div className="rounded-2xl border border-border bg-background/60 p-4">
                 <p className="text-sm font-bold">JAMB / WAEC / NECO</p>
-                <p className="mt-1 text-sm text-muted-foreground">Exam-hard past-question style sets. Your weak subjects get priority until they improve.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Exam-hard past-question style sets for your board — JAMB, WAEC or NECO only.</p>
               </div>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
