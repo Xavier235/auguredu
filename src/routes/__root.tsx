@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { OG_IMAGE, SITE_URL } from "@/lib/seo";
 import { AuthProvider } from "@/hooks/use-auth";
 import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
@@ -99,7 +100,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Predict admission chances at LASU, UNILAG, UI, OAU and more. Forecast CGPA and practise JAMB/WAEC/NECO quizzes free." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:url", content: SITE_URL },
+      { property: "og:image", content: OG_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "Augur.edu — Your grades, without the guesswork" },
       { name: "twitter:title", content: "Augur.edu — Predict Admission, Forecast CGPA" },
+      { name: "twitter:description", content: "Augur.edu predicts Nigerian university admission chances, forecasts CGPA, and helps you study NUC courses with an AI buddy. Free JAMB/WAEC/NECO quiz practice." },
+      { name: "twitter:image", content: OG_IMAGE },
       { name: "google-site-verification", content: "tL1tIoeb_qcFclrnn79WQitPNtGPA0QiBb3RmiaNkDc" },
       { property: "og:site_name", content: "Augur.edu" },
     ],

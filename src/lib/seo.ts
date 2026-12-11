@@ -5,8 +5,7 @@ export const SITE_URL = "https://www.auguredu.com.ng";
 export const SITE_NAME = "Augur.edu";
 
 /** Absolute social preview image used for rich link previews. */
-export const OG_IMAGE =
-  "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/1c173c73-4dfa-4362-a337-0c01592359ab/id-preview-cd263886--a832dfc8-c32b-4bf8-886b-e39fb99b941b.lovable.app-1782738264908.png";
+export const OG_IMAGE = "https://www.auguredu.com.ng/og-image.png";
 
 type SocialArgs = {
   title: string;
