@@ -100,7 +100,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Augur.edu — Predict Admission, Forecast CGPA" },
-      { name: "google-site-verification", content: "b764gfRQ2N6gJW8GIVLD9jHaN25V8Fm4IxMzzsEt2n8" },
+      { name: "google-site-verification", content: "tL1tIoeb_qcFclrnn79WQitPNtGPA0QiBb3RmiaNkDc" },
       { property: "og:site_name", content: "Augur.edu" },
     ],
 
