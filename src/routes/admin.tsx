@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useEffect, useState } from "react";
@@ -53,6 +53,9 @@ function AdminPage() {
     } catch (e: any) { toast.error(e?.message || "Action failed"); }
     setBusy(false);
   };
+
+  const location = useLocation();
+  if (location.pathname.startsWith("/admin/payments")) return <Outlet />;
 
   if (loading || allowed === null) {
     return (

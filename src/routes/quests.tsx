@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
@@ -123,6 +123,9 @@ function QuestsPage() {
       return () => window.clearTimeout(t);
     }
   }, [search.claim]);
+
+  const location = useLocation();
+  if (location.pathname !== "/quests" && location.pathname !== "/quests/") return <Outlet />;
 
   return (
     <>

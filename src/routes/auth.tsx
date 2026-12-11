@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Sparkles, AlertCircle, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +39,9 @@ function AuthPage() {
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
   }, [user, loading, navigate]);
+
+  const authLocation = useLocation();
+  if (authLocation.pathname.startsWith("/auth/callback")) return <Outlet />;
 
   const emailInfo = classifyEmail(email);
   const showConsumerHint = mode === "signup" && email.includes("@") && emailInfo.kind === "consumer";
