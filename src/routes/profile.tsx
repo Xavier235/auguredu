@@ -962,7 +962,7 @@ function DetailModal({
               >
                 <span className="font-medium">{c.course}</span>
                 <span className="text-xs text-muted-foreground">
-                  Cutoff {c.cutoff} • {c.admissionChance}%
+                  Cutoff {c.cutoff ?? "not published"} • {c.admissionChance}%
                 </span>
               </div>
             ))}

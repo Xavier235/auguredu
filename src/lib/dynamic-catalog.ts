@@ -116,8 +116,12 @@ export function toUniversity(entry: SourcedUniversity): University {
     formula: { jamb: 50, postUtme: 30, oLevel: 20 },
     competitivenessMod: 0,
     indigeneBonus: 0,
-    generalCutoff: 180,
-    notes: `Sourced online from ${entry.sourceName}. Verify the latest brochure before applying.`,
+    // Web-sourced universities have no verifiable published general cutoff:
+    // show "not published" rather than inventing a number.
+    generalCutoff: null,
+    cutoffStatus: "not-published",
+    formulaAssumed: true,
+    notes: `Sourced online from ${entry.sourceName}. No published general cutoff on file — confirm the current minimum with JAMB/the university.`,
   };
 }
 
@@ -134,13 +138,10 @@ export function toCourseSourceEntry(entry: SourcedCourse): CourseSourceEntry {
   };
 }
 
-function cutoffForCourse(title: string, department: string): number {
-  const text = `${title} ${department}`.toLowerCase();
-  if (/(medicine|surgery|mbbs|dentistry|law|pharmacy|nursing)/.test(text)) return 250;
-  if (/(computer|engineering|architecture|medicine)/.test(text)) return 230;
-  if (/(science|mathematics|physics|chemistry|biology|accounting|banking|finance)/.test(text)) return 200;
-  if (/(education|history|philosophy|english)/.test(text)) return 180;
-  return 190;
+// Never invent a course cutoff from its title: no published departmental
+// cutoff is on file for web-sourced courses, so this stays null.
+function cutoffForCourse(): number | null {
+  return null;
 }
 
 function interestsForCourse(title: string, department: string): string[] {
@@ -161,7 +162,7 @@ export function toBaseCourse(entry: SourcedCourse): BaseCourse {
   return {
     name: entry.title,
     faculty: entry.department || "General Studies",
-    cutoff: cutoffForCourse(entry.title, entry.department),
+    cutoff: cutoffForCourse(),
     combo: ["science", "arts", "commercial"],
     oLevel: "English + Maths + relevant subjects",
     interests: interestsForCourse(entry.title, entry.department),

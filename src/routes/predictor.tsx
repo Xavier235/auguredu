@@ -31,6 +31,7 @@ import {
   type PredictorResult,
   type CoursePrediction,
   type OLevelGrade,
+  type University,
 } from "@/lib/predictor";
 import {
   Sparkles,
@@ -100,7 +101,7 @@ function PredictorPage() {
     const base = mergeUniversities(UNIVERSITIES, sourcedUnis);
     const name = customUniversity.trim();
     if (!name || base.some((u) => u.name.toLowerCase() === name.toLowerCase())) return base;
-    return [...base, { id: "custom-uni", name, shortName: name, type: "Private" as const, state: "Nigeria", formula: { jamb: 50, postUtme: 30, oLevel: 20 }, competitivenessMod: 0, indigeneBonus: 0, generalCutoff: 180, notes: "Your university — type any name; estimates use a standard screening formula." }];
+    return [...base, { id: "custom-uni", name, shortName: name, type: "Private" as const, state: "Nigeria", formula: { jamb: 50, postUtme: 30, oLevel: 20 }, competitivenessMod: 0, indigeneBonus: 0, generalCutoff: null, cutoffStatus: "not-published" as const, formulaAssumed: true, notes: "Your university — type any name; estimates use a standard screening formula." }];
   }, [sourcedUnis, customUniversity]);
   const extraCourses = useMemo(() => sourcedCourses.map(toBaseCourse), [sourcedCourses]);
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
@@ -154,7 +155,7 @@ function PredictorPage() {
 
   const downloadPdf = () => {
     if (!result) return;
-    generatePdf(input, result);
+    generatePdf(input, result, universities);
   };
 
   const { user } = useAuth();
@@ -225,6 +226,10 @@ function PredictorPage() {
               {uni.shortName} screening: {uni.formula.jamb}% JAMB + {uni.formula.postUtme}% Post-UTME
               {uni.formula.oLevel > 0 ? ` + ${uni.formula.oLevel}% O'Level` : " (O'Level eligibility only)"}
               {uni.indigeneBonus > 0 ? ` • ${uni.state} indigene bonus ~${uni.indigeneBonus} marks` : ""}
+              {uni.generalCutoff !== null
+                ? ` • General cutoff ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum — confirm current year)` : ""}`
+                : " • General cutoff: not published (JAMB 2025 national benchmark: 150+)"}
+              {uni.formulaAssumed ? " • Screening formula assumed (50/30/20) — no published weighting applied" : ""}
             </p>
             <div className="mt-3 flex flex-col gap-2">
               <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
@@ -561,7 +566,7 @@ function ResultPanel({
           icon={Award}
           label="Top course match"
           value={top?.course ?? "—"}
-          hint={top ? `${top.faculty} • Cutoff ${top.cutoff}` : "Adjust your combo"}
+          hint={top ? `${top.faculty} • Cutoff ${top.cutoff ?? "not published"}` : "Adjust your combo"}
           small
         />
       </div>
@@ -694,9 +699,12 @@ function ResultPanel({
       </div>
 
       <p className="pt-2 text-center text-xs text-muted-foreground">
-        Estimates use recent JAMB departmental cutoffs at {result.universityName} and
-        its screening formula. Always confirm with the official brochure for the
-        current admission year.
+        {result.generalCutoff !== null
+          ? `General cutoff ${result.generalCutoff}${result.cutoffSourceYear ? ` is JAMB's ${result.cutoffSourceYear} submitted minimum for ${result.universityName} — confirm the current admission year` : ""}. Course cutoffs above are baseline estimates, not published departmental cutoffs.`
+          : `No published general cutoff found for ${result.universityName} in official sources checked (JAMB 2025 national benchmark: 150+). Course cutoffs above are baseline estimates, not published departmental cutoffs.`}
+        {result.formulaAssumed
+          ? " Screening weights are assumed (50/30/20) for this university."
+          : " Always confirm with the official brochure for the current admission year."}
       </p>
     </div>
   );
@@ -718,7 +726,7 @@ function CourseRow({ c }: { c: CoursePrediction }) {
         <div>
           <div className="font-display text-base font-semibold">{c.course}</div>
           <div className="text-xs text-muted-foreground">
-            {c.faculty} • Cutoff {c.cutoff} • {c.oLevelRequired}
+            {c.faculty} • Cutoff {c.cutoff ?? "not published"} • {c.oLevelRequired}
           </div>
         </div>
         <div className="text-right">
@@ -782,7 +790,7 @@ function MetricCard({
 }
 
 // ============= PDF GENERATION =============
-function generatePdf(input: PredictorInput, result: PredictorResult) {
+function generatePdf(input: PredictorInput, result: PredictorResult, uniList: University[] = UNIVERSITIES) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -847,7 +855,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
   y = 120;
 
   // ========== INPUT SUMMARY ==========
-  const uni = getUniversity(input.universityId, UNIVERSITIES);
+  const uni = getUniversity(input.universityId, uniList);
   heading("Your Profile", 16);
   body(`University: ${uni.name} (${uni.shortName}) — ${uni.type}, ${uni.state} State`);
   body(`JAMB UTME Score: ${input.jambScore} / 400`);
@@ -872,6 +880,13 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
   body(
     `${uni.shortName} computes admission using a weighted formula: ${uni.formula.jamb}% JAMB + ${uni.formula.postUtme}% Post-UTME${uni.formula.oLevel > 0 ? ` + ${uni.formula.oLevel}% O'Level` : ""}.${uni.indigeneBonus > 0 ? ` ${uni.state} State indigenes typically benefit from cutoffs ~${uni.indigeneBonus} marks lower.` : ""}`,
   );
+  body(
+    uni.generalCutoff !== null
+      ? `General cutoff: ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum — confirm the current admission year)` : ""}.`
+      : "General cutoff: not published in official sources checked (JAMB 2025 national benchmark: 150+).",
+  );
+  if (uni.formulaAssumed)
+    body("Screening weights above are assumed (50/30/20) — no published weighting for this university was applied.");
   y += 4;
   divider();
 
@@ -893,7 +908,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
     ensureSpace(60);
     subheading(`${i + 1}.  ${c.course}  —  ${c.admissionChance}% (${c.verdict})`);
     body(`Faculty: ${c.faculty}`);
-    body(`JAMB Cutoff: ${c.cutoff}    •    O'Level Required: ${c.oLevelRequired}`);
+    body(`JAMB Cutoff: ${c.cutoff ?? "not published"}    •    O'Level Required: ${c.oLevelRequired}`);
     body(`Interest fit: ${c.fit}%`);
     y += 4;
   });
@@ -905,7 +920,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
     result.alternativeCourses.forEach((c, i) => {
       ensureSpace(50);
       subheading(`${i + 1}.  ${c.course}  —  ${c.admissionChance}% (${c.verdict})`);
-      body(`${c.faculty}  •  Cutoff ${c.cutoff}  •  ${c.oLevelRequired}`);
+      body(`${c.faculty}  •  Cutoff ${c.cutoff ?? "not published"}  •  ${c.oLevelRequired}`);
       y += 2;
     });
     divider();
@@ -935,7 +950,9 @@ function generatePdf(input: PredictorInput, result: PredictorResult) {
     doc.setFontSize(8);
     doc.setTextColor(140, 140, 160);
     doc.text(
-      `Estimates based on recent ${uni.shortName} JAMB cutoffs. Confirm with the official ${uni.shortName} brochure for the current admission year.`,
+      result.generalCutoff !== null
+        ? `General cutoff ${result.generalCutoff}${result.cutoffSourceYear ? ` (JAMB ${result.cutoffSourceYear} submitted minimum)` : ""}. Course cutoffs are baseline estimates, not published departmental cutoffs. Confirm with the official ${uni.shortName} brochure.`
+        : `No published general cutoff on file for ${uni.shortName} (JAMB 2025 national benchmark: 150+). Course cutoffs are baseline estimates, not published departmental cutoffs.`,
       margin,
       pageH - 24,
     );
