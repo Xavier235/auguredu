@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { classifyEmail, friendlyAuthError } from "@/lib/student-email";
 import { pageMeta, canonical } from "@/lib/seo";
-import { sendMagicLink, signInWithGoogleDirect } from "@/lib/auth-helpers";
+import { sendMagicLink, signInWithGoogle } from "@/lib/auth-helpers";
 import { Mail } from "lucide-react";
 
 
@@ -82,7 +82,14 @@ function AuthPage() {
     setBusy(true);
     setErrorMsg(null);
     try {
-      await signInWithGoogleDirect();
+      const outcome = await signInWithGoogle();
+      if (outcome === "signed-in") {
+        toast.success("Welcome to AugurEdu!");
+        navigate({ to: "/" });
+      } else if (outcome === "dismissed") {
+        setBusy(false);
+      }
+      // "redirecting": the OAuth fallback navigates away on its own.
     } catch (err: unknown) {
       const msg = friendlyAuthError(err instanceof Error ? err.message : undefined);
       toast.error(msg);

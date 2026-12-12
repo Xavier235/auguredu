@@ -38,6 +38,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveAvatarUrl, uploadAvatar } from "@/lib/avatar";
+import { SORTED_UNIVERSITIES } from "@/lib/universities";
 import { RoleBadge } from "@/components/chat-ui";
 import type { PredictorInput, PredictorResult } from "@/lib/predictor";
 
@@ -527,8 +528,14 @@ function ProfilePage() {
                   id="sch"
                   value={form.school || ""}
                   onChange={(e) => setForm({ ...form, school: e.target.value })}
+                  list="augur-university-options"
                   placeholder="e.g. University of Lagos — or type yours"
                 />
+                <datalist id="augur-university-options">
+                  {SORTED_UNIVERSITIES.map((u) => (
+                    <option key={u.id} value={u.name} label={`${u.shortName} — ${u.state}`} />
+                  ))}
+                </datalist>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="lvl">Level</Label>

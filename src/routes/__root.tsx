@@ -113,16 +113,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
 
     links: [
-      { rel: "icon", href: "/favicon.ico", sizes: "16x16 32x32 48x48 64x64 128x128 256x256" },
-      { rel: "icon", href: "/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { rel: "icon", href: "/favicon-16.png", sizes: "16x16", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/favicon.ico", sizes: "16x16 32x32 48x48 64x64 128x128 256x256" },
+      { rel: "shortcut icon", href: "https://www.auguredu.com.ng/favicon.ico" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/favicon-48.png", sizes: "48x48", type: "image/png" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { rel: "apple-touch-icon", href: "https://www.auguredu.com.ng/apple-touch-icon.png" },
       {
         rel: "manifest",
         href: "/manifest.webmanifest",
       },
-      { rel: "icon", href: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { rel: "icon", href: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/icon-192.png", sizes: "192x192", type: "image/png" },
+      { rel: "icon", href: "https://www.auguredu.com.ng/icon-512.png", sizes: "512x512", type: "image/png" },
       { rel: "apple-touch-icon", href: "/icon-180.png", sizes: "180x180" },
       {
         rel: "stylesheet",

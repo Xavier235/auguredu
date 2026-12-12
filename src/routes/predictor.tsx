@@ -33,6 +33,7 @@ import {
   type OLevelGrade,
   type University,
 } from "@/lib/predictor";
+import { searchUniversities, sortUniversities } from "@/lib/universities";
 import {
   Sparkles,
   TrendingUp,
@@ -92,6 +93,7 @@ function PredictorPage() {
   const [sourcedUnis, setSourcedUnis] = useState<SourcedUniversity[]>([]);
   const [sourcedCourses, setSourcedCourses] = useState<SourcedCourse[]>([]);
   const [customUniversity, setCustomUniversity] = useState("");
+  const [uniQuery, setUniQuery] = useState("");
   const [useCustomUniversity, setUseCustomUniversity] = useState(false);
   useEffect(() => {
     setSourcedUnis(loadDynamicUniversities());
@@ -103,6 +105,14 @@ function PredictorPage() {
     if (!name || base.some((u) => u.name.toLowerCase() === name.toLowerCase())) return base;
     return [...base, { id: "custom-uni", name, shortName: name, type: "Private" as const, state: "Nigeria", formula: { jamb: 50, postUtme: 30, oLevel: 20 }, competitivenessMod: 0, indigeneBonus: 0, generalCutoff: null, cutoffStatus: "not-published" as const, formulaAssumed: true, notes: "Your university — type any name; estimates use a standard screening formula." }];
   }, [sourcedUnis, customUniversity]);
+  const sortedUniversities = useMemo(() => sortUniversities(universities), [universities]);
+  const uniSuggestions = useMemo(
+    () =>
+      uniQuery.trim() && !universities.some((u) => u.name.toLowerCase() === uniQuery.trim().toLowerCase())
+        ? searchUniversities(uniQuery, sortedUniversities).slice(0, 6)
+        : [],
+    [uniQuery, sortedUniversities, universities],
+  );
   const extraCourses = useMemo(() => sourcedCourses.map(toBaseCourse), [sourcedCourses]);
   const [input, setInput] = useState<PredictorInput>(DEFAULTS);
   useEffect(() => {
@@ -207,6 +217,52 @@ function PredictorPage() {
             <label className="text-sm font-medium text-muted-foreground">
               Target university
             </label>
+            <input
+              value={uniQuery}
+              onChange={(e) => {
+                const v = e.target.value;
+                setUniQuery(v);
+                const exact = universities.find((u) => u.name.toLowerCase() === v.trim().toLowerCase());
+                if (exact) {
+                  update("universityId", exact.id);
+                  setUseCustomUniversity(false);
+                  return;
+                }
+                const byShort = universities.find(
+                  (u) => u.shortName.toLowerCase().replace(/\s+/g, "") === v.trim().toLowerCase().replace(/\s+/g, ""),
+                );
+                if (byShort) {
+                  update("universityId", byShort.id);
+                  setUseCustomUniversity(false);
+                }
+              }}
+              list="predictor-university-options"
+              placeholder="Search by name or abbreviation — e.g. Lagos, UNILAG, Nsukka"
+              className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary"
+            />
+            <datalist id="predictor-university-options">
+              {sortedUniversities.map((u) => (
+                <option key={u.id} value={u.name} label={`${u.shortName} — ${u.state}`} />
+              ))}
+            </datalist>
+            {uniSuggestions.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {uniSuggestions.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      update("universityId", u.id);
+                      setUseCustomUniversity(false);
+                      setUniQuery(u.name);
+                    }}
+                    className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary"
+                  >
+                    {u.name} ({u.shortName})
+                  </button>
+                ))}
+              </div>
+            )}
             <select
               value={input.universityId}
               onChange={(e) => update("universityId", e.target.value)}
@@ -214,7 +270,7 @@ function PredictorPage() {
             >
               {(["Federal", "State", "Private"] as const).map((group) => (
                 <optgroup key={group} label={`${group} universities`}>
-                  {universities.filter((u) => u.type === group).map((u) => (
+                  {sortedUniversities.filter((u) => u.type === group).map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name} ({u.shortName}) — {u.state}
                     </option>
@@ -227,8 +283,8 @@ function PredictorPage() {
               {uni.formula.oLevel > 0 ? ` + ${uni.formula.oLevel}% O'Level` : " (O'Level eligibility only)"}
               {uni.indigeneBonus > 0 ? ` • ${uni.state} indigene bonus ~${uni.indigeneBonus} marks` : ""}
               {uni.generalCutoff !== null
-                ? ` • General cutoff ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum — confirm current year)` : ""}`
-                : " • General cutoff: not published (JAMB 2025 national benchmark: 150+)"}
+                ? ` • General cutoff ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum${uni.cutoffSource.year >= 2026 ? "" : " — confirm current year"})` : ""}`
+                : " • General cutoff: not published (JAMB 2026 national benchmark: 150+)"}
               {uni.formulaAssumed ? " • Screening formula assumed (50/30/20) — no published weighting applied" : ""}
             </p>
             <div className="mt-3 flex flex-col gap-2">
@@ -238,7 +294,7 @@ function PredictorPage() {
               </label>
               {useCustomUniversity && (
                 <div className="flex gap-2">
-                  <input value={customUniversity} onChange={(e) => { setCustomUniversity(e.target.value); update("universityId", "custom-uni"); }} placeholder="e.g. University of Lagos — or type yours" className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary" />
+                  <input value={customUniversity} onChange={(e) => { setCustomUniversity(e.target.value); update("universityId", "custom-uni"); }} list="predictor-university-options" placeholder="e.g. University of Lagos — or type yours" className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary" />
                   <button type="button" onClick={async () => { const v = customUniversity.trim(); if (!v) return; try { window.localStorage.setItem("auguredu_my_university", v); } catch {} if (user) { await supabase.from("profiles").update({ school: v }).eq("id", user.id); toast.success("Saved to your profile"); } else { toast.success("Saved on this device"); } }} className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">Save to profile</button>
                 </div>
               )}
@@ -700,8 +756,8 @@ function ResultPanel({
 
       <p className="pt-2 text-center text-xs text-muted-foreground">
         {result.generalCutoff !== null
-          ? `General cutoff ${result.generalCutoff}${result.cutoffSourceYear ? ` is JAMB's ${result.cutoffSourceYear} submitted minimum for ${result.universityName} — confirm the current admission year` : ""}. Course cutoffs above are baseline estimates, not published departmental cutoffs.`
-          : `No published general cutoff found for ${result.universityName} in official sources checked (JAMB 2025 national benchmark: 150+). Course cutoffs above are baseline estimates, not published departmental cutoffs.`}
+          ? `General cutoff ${result.generalCutoff}${result.cutoffSourceYear ? ` is JAMB's ${result.cutoffSourceYear} submitted minimum for ${result.universityName}${result.cutoffSourceYear >= 2026 ? "" : " — confirm the current admission year"}` : ""}. Course cutoffs above are baseline estimates, not published departmental cutoffs.`
+          : `No published general cutoff found for ${result.universityName} in official sources checked (JAMB 2026 national benchmark: 150+). Course cutoffs above are baseline estimates, not published departmental cutoffs.`}
         {result.formulaAssumed
           ? " Screening weights are assumed (50/30/20) for this university."
           : " Always confirm with the official brochure for the current admission year."}
@@ -882,8 +938,8 @@ function generatePdf(input: PredictorInput, result: PredictorResult, uniList: Un
   );
   body(
     uni.generalCutoff !== null
-      ? `General cutoff: ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum — confirm the current admission year)` : ""}.`
-      : "General cutoff: not published in official sources checked (JAMB 2025 national benchmark: 150+).",
+      ? `General cutoff: ${uni.generalCutoff}${uni.cutoffSource ? ` (JAMB ${uni.cutoffSource.year} submitted minimum${uni.cutoffSource.year >= 2026 ? "" : " — confirm the current admission year"})` : ""}.`
+      : "General cutoff: not published in official sources checked (JAMB 2026 national benchmark: 150+).",
   );
   if (uni.formulaAssumed)
     body("Screening weights above are assumed (50/30/20) — no published weighting for this university was applied.");
@@ -952,7 +1008,7 @@ function generatePdf(input: PredictorInput, result: PredictorResult, uniList: Un
     doc.text(
       result.generalCutoff !== null
         ? `General cutoff ${result.generalCutoff}${result.cutoffSourceYear ? ` (JAMB ${result.cutoffSourceYear} submitted minimum)` : ""}. Course cutoffs are baseline estimates, not published departmental cutoffs. Confirm with the official ${uni.shortName} brochure.`
-        : `No published general cutoff on file for ${uni.shortName} (JAMB 2025 national benchmark: 150+). Course cutoffs are baseline estimates, not published departmental cutoffs.`,
+        : `No published general cutoff on file for ${uni.shortName} (JAMB 2026 national benchmark: 150+). Course cutoffs are baseline estimates, not published departmental cutoffs.`,
       margin,
       pageH - 24,
     );

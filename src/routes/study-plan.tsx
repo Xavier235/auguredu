@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { LibraryReadingLog } from "@/components/library-reading-log";
+import { SORTED_UNIVERSITIES } from "@/lib/universities";
 import { useServerFn } from "@tanstack/react-start";
 import { getLeaderboard, getMyXp, awardStudyDayXp, XP_PER_STUDIED_DAY } from "@/lib/chat.functions";
 import {
@@ -390,7 +391,12 @@ function StudyPlanPage() {
           <div className="mt-5 flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 sm:flex-row sm:items-center">
             <label className="flex-1 text-sm">
               <span className="font-medium">My university — type yours</span>
-              <input value={myUniversity} onChange={(e) => setMyUniversity(e.target.value)} placeholder="e.g. University of Lagos — or type any university" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+              <input value={myUniversity} onChange={(e) => setMyUniversity(e.target.value)} list="augur-university-options" placeholder="e.g. University of Lagos — or type any university" className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+              <datalist id="augur-university-options">
+                {SORTED_UNIVERSITIES.map((u) => (
+                  <option key={u.id} value={u.name} label={`${u.shortName} — ${u.state}`} />
+                ))}
+              </datalist>
             </label>
             <button type="button" onClick={async () => { const v = myUniversity.trim(); if (!v) return; try { window.localStorage.setItem("auguredu_my_university", v); } catch {} if (user) { await supabase.from("profiles").update({ school: v }).eq("id", user.id); toast.success("Saved to your profile"); } else { toast.success("Saved on this device"); } }} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">Save</button>
           </div>
