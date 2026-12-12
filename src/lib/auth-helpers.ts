@@ -44,7 +44,32 @@ type GisPromptNotification = {
   isDismissedMoment: () => boolean;
   getNotDisplayedReason?: () => string;
   getSkippedReason?: () => string;
+  getDismissedReason?: () => string;
 };
+
+export type GisMomentOutcome = "dismissed" | "fallback" | "await-credential" | "ignore";
+
+/**
+ * Map a GIS prompt moment notification to an outcome.
+ * - "dismissed": the user closed the prompt without a credential — the
+ *   caller resets its busy state; no fallback redirect.
+ * - "fallback": the prompt was not displayed / was skipped (e.g.
+ *   origin not authorized yet) — reject so the hosted OAuth redirect
+ *   fallback runs instead of leaving the button stuck.
+ * - "await-credential": dismissed because a credential was returned —
+ *   the initialize callback is about to deliver it; settling here would
+ *   race (and lose) that callback, so wait for it.
+ * - "ignore": no terminal moment yet.
+ */
+export function gisMomentOutcome(notification: GisPromptNotification): GisMomentOutcome {
+  if (notification.isDismissedMoment()) {
+    return notification.getDismissedReason?.() === "credential_returned"
+      ? "await-credential"
+      : "dismissed";
+  }
+  if (notification.isNotDisplayed() || notification.isSkippedMoment()) return "fallback";
+  return "ignore";
+}
 
 type GoogleIdentityServices = {
   accounts: {
@@ -52,6 +77,7 @@ type GoogleIdentityServices = {
       initialize: (config: {
         client_id: string;
         callback: (response: { credential: string }) => void;
+        error_callback?: (error: { type?: string; message?: string }) => void;
         ux_mode?: string;
         auto_select?: boolean;
         cancel_on_tap_outside?: boolean;
@@ -108,6 +134,21 @@ export async function signInWithGoogle(): Promise<GoogleSignInOutcome> {
         client_id: GOOGLE_CLIENT_ID,
         auto_select: false,
         cancel_on_tap_outside: true,
+        // GIS errors (e.g. origin_mismatch while a newly registered
+        // origin is still propagating, invalid_client) arrive here —
+        // without this the prompt promise never settles and the sign-in
+        // button stays stuck on "Please wait…". Rejecting routes into
+        // the hosted OAuth redirect fallback below.
+        error_callback: (err) => {
+          if (settled) return;
+          settled = true;
+          reject(
+            new Error(
+              err?.message ||
+                `Google sign-in error${err?.type ? ` (${err.type})` : ""}`,
+            ),
+          );
+        },
         callback: async (response) => {
           if (settled) return;
           settled = true;
@@ -125,15 +166,16 @@ export async function signInWithGoogle(): Promise<GoogleSignInOutcome> {
       });
       google.accounts.id.prompt((notification) => {
         if (settled) return;
-        if (notification.isDismissedMoment()) {
-          settled = true;
+        const outcome = gisMomentOutcome(notification);
+        if (outcome === "await-credential" || outcome === "ignore") return;
+        settled = true;
+        if (outcome === "dismissed") {
           resolve("dismissed");
           return;
         }
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          settled = true;
-          reject(new Error("Google prompt unavailable"));
-        }
+        const reason =
+          notification.getNotDisplayedReason?.() || notification.getSkippedReason?.();
+        reject(new Error(reason ? `Google prompt unavailable (${reason})` : "Google prompt unavailable"));
       });
     });
   } catch {

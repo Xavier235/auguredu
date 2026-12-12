@@ -81,20 +81,29 @@ function AuthPage() {
   const handleGoogle = async () => {
     setBusy(true);
     setErrorMsg(null);
+    // "redirecting" means the OAuth fallback is navigating the tab away,
+    // so the busy state correctly stays until the page unloads. Every
+    // other outcome (signed-in navigation, dismissed prompt, or an error
+    // from GIS/the token exchange) must release the buttons — otherwise
+    // a failed/dismissed Google prompt leaves "Please wait…" stuck.
+    let redirecting = false;
     try {
       const outcome = await signInWithGoogle();
+      if (outcome === "redirecting") {
+        redirecting = true;
+        return;
+      }
       if (outcome === "signed-in") {
         toast.success("Welcome to AugurEdu!");
         navigate({ to: "/" });
-      } else if (outcome === "dismissed") {
-        setBusy(false);
       }
-      // "redirecting": the OAuth fallback navigates away on its own.
+      // "dismissed": user closed the prompt — buttons simply re-enable.
     } catch (err: unknown) {
       const msg = friendlyAuthError(err instanceof Error ? err.message : undefined);
       toast.error(msg);
       setErrorMsg(msg);
-      setBusy(false);
+    } finally {
+      if (!redirecting) setBusy(false);
     }
   };
 
