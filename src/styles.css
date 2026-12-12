@@ -125,12 +125,22 @@
   .text-gradient {
     background: linear-gradient(100deg, oklch(0.45 0.14 285) 0%, oklch(0.55 0.13 310) 45%, oklch(0.62 0.16 45) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
   .text-gradient-via {
     background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9, #22d3ee);
     background-size: 300% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
     animation: gradientShift 6s ease infinite;
+  }
+  /* Gradient spans inside headings must not fragment across lines: a
+     wrapped inline box paints its background per fragment instead of
+     clipping it to the glyphs (solid gradient blocks, invisible words).
+     inline-block keeps the phrase on one line box and wraps it whole. */
+  h1 .text-gradient, h2 .text-gradient, h3 .text-gradient,
+  h1 .text-gradient-via, h2 .text-gradient-via, h3 .text-gradient-via {
+    display: inline-block;
   }
   .bg-grid {
     background-image:
@@ -427,8 +437,8 @@ a, button { touch-action: manipulation; }
 :root:not(.dark) .text-white\/20:not(.augur-dark-zone):not(.augur-dark-zone *):not(.btn-futur):not(.btn-futur *) { color: color-mix(in oklab, var(--color-foreground) 56%, transparent); }
 /* Placeholders and gradient headline text */
 :root:not(.dark) ::placeholder { color: color-mix(in oklab, var(--color-foreground) 55%, transparent) !important; }
-:root:not(.dark) .text-gradient { background: linear-gradient(100deg, oklch(0.50 0.14 195) 0%, oklch(0.48 0.15 235) 40%, oklch(0.52 0.17 275) 100%); }
-:root:not(.dark) .text-gradient-via { background: linear-gradient(90deg, oklch(0.52 0.13 195), oklch(0.52 0.15 250), oklch(0.55 0.16 300), oklch(0.52 0.13 195)); }
+:root:not(.dark) .text-gradient { background-image: linear-gradient(100deg, oklch(0.50 0.14 195) 0%, oklch(0.48 0.15 235) 40%, oklch(0.52 0.17 275) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root:not(.dark) .text-gradient-via { background-image: linear-gradient(90deg, oklch(0.52 0.13 195), oklch(0.52 0.15 250), oklch(0.55 0.16 300), oklch(0.52 0.13 195)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Dark scrims -> light surfaces in light mode */
 :root:not(.dark) .bg-black\/30:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(1 0 0 / 0.78); }
 :root:not(.dark) .bg-black\/80:not(.augur-dark-zone):not(.augur-dark-zone *) { background-color: oklch(0.22 0.05 260 / 0.50); }
