@@ -12,6 +12,8 @@ import {
 } from "@/lib/quests.functions";
 import { dateKeyForLagos, type QuestKind, type QuestQuestionView } from "@/lib/quests";
 import { ArrowLeft, Check, Crown, Loader2, Lock, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { ConfettiBurst, QuestionSkeleton, SuccessCheck } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/quests/$kind")({
   component: QuestKindPage,
@@ -117,6 +119,11 @@ function QuestKindPage() {
     try {
       const result: any = await submitFn({ data: { kind, dateKey, answers } });
       setSubmitResult(result);
+      if (!result.blocked && result.supported !== false) {
+        if (Number(result.pointsAwarded ?? 0) > 0) toast.success(`+${Number(result.pointsAwarded).toLocaleString()} note points added to your wallet.`);
+        else if (result.premiumAwarded) toast.success("Premium for one month is active.");
+        else if (result.passed || result.awarded) toast.success("Quest complete — reward added to your wallet.");
+      }
       if (result.supported === false) setNotice("Your points land the moment you finish — check your wallet after each quest.");
       else if (result.blocked) setNotice(String(result.reason ?? "This run was blocked."));
       else setNotice(String(result.reason ?? ""));
@@ -138,6 +145,9 @@ function QuestKindPage() {
     try {
       const result: any = await rewardFn({ data: { dateKey, choice } });
       setSubmitResult({ ...(submitResult ?? {}), ...result });
+      if (!result.blocked && result.supported !== false) {
+        toast.success(choice === "points" ? "5,000 note points added to your wallet." : "Premium for one month is active.");
+      }
       setNotice(String(result.reason ?? ""));
       try { const dash: any = await dashboardFn({ data: { dateKey } }); setDashboard(dash); } catch {}
     } catch (e: any) {
@@ -198,7 +208,10 @@ function QuestKindPage() {
           )}
 
           {user && loading && (
-            <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Opening your quest…</p>
+            <div className="mt-6 space-y-3">
+              <p className="sr-only">Opening your quest…</p>
+              <QuestionSkeleton count={2} />
+            </div>
           )}
 
           {user && !loading && (!attempt || attempt.questions.length === 0) && (
@@ -250,7 +263,9 @@ function QuestKindPage() {
               )}
 
               {submitResult && (
-                <div className="mt-5 rounded-2xl border border-border bg-muted/70 p-4">
+                <div className="relative mt-5 overflow-hidden rounded-2xl border border-border bg-muted/70 p-4">
+                  <ConfettiBurst show={Boolean(submitResult.passed || submitResult.awarded) && !submitResult.blocked} />
+                  {Boolean(submitResult.passed || submitResult.awarded) && !submitResult.blocked ? <SuccessCheck className="mb-2 h-10 w-10 text-emerald-500" /> : null}
                   <p className="text-lg font-bold">{submitResult.blocked ? "This run was blocked." : submitResult.passed ? "Well done!" : submitResult.awarded ? "Reward added!" : "Good try."}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {submitResult.scorePercent != null ? `Server score: ${submitResult.scorePercent}%` : ""}

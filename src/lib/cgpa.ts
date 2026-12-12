@@ -116,7 +116,7 @@ export type StudyPlanInput = {
   weeklyStudyHours: number;
   attendancePct: number;
   sleepHoursPerNight: number;
-  level: "100" | "200" | "300" | "400" | "500";
+  level: "100" | "200" | "300" | "400" | "500" | "600";
 };
 
 export type StudyPlanResult = {
@@ -153,7 +153,7 @@ export function buildStudyPlan(input: StudyPlanInput): StudyPlanResult {
   const attendancePenalty = input.attendancePct < 75 ? 1.2 : 1;
   const sleepPenalty = input.sleepHoursPerNight < 6 ? 1.15 : 1;
   const levelMultiplier =
-    input.level === "400" || input.level === "500" ? 1.15 : 1;
+    input.level === "400" || input.level === "500" || input.level === "600" ? 1.15 : 1;
 
   const hoursPerUnit =
     baseHoursPerUnit * attendancePenalty * sleepPenalty * levelMultiplier;
@@ -189,7 +189,7 @@ export function buildStudyPlan(input: StudyPlanInput): StudyPlanResult {
   actions.push("Group courses by difficulty; spend 60% of hours on the hardest 30%.");
   actions.push("Do one past-question session per course every week.");
   actions.push("Form a 3-person study group for collaborative problem-solving.");
-  if (input.level === "400" || input.level === "500") {
+  if (input.level === "400" || input.level === "500" || input.level === "600") {
     actions.push("Carve out a fixed daily slot for project / seminar work.");
   }
 

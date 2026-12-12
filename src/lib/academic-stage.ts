@@ -203,7 +203,7 @@ export function inferAcademicStage(
   };
 }
 
-/** University level → quiz difficulty scaling (explicit 100→200→300→400). */
+/** University level → quiz difficulty scaling (explicit 100→200→300→400→500→600). */
 export function levelDifficulty(level?: string | null, scores: number[] = []): "easy" | "standard" | "hard" {
   const n = parseLevel(level);
   const lvl = n ?? 100;
@@ -214,7 +214,7 @@ export function levelDifficulty(level?: string | null, scores: number[] = []): "
 }
 export function levelLabel(level?: string | null): string {
   const n = parseLevel(level) ?? 100;
-  return `${Math.min(400, Math.max(100, n))}-level`;
+  return `${Math.min(600, Math.max(100, n))}-level`;
 }
 /** Order questions so easy comes first at 100, hard-heavy at 300/400. */
 export function sortQuestionsByLevel<T extends { difficulty?: string }>(qs: T[], level?: string | null): T[] {
@@ -232,7 +232,7 @@ export function sortQuestionsByLevel<T extends { difficulty?: string }>(qs: T[],
  *  - Year only                -> that year, generic/university difficulty.
  *  - Course only / neither    -> 100-level (first-year questions). */
 export type QuizDefault = {
-  level: string; // "100" | "200" | "300" | "400"
+  level: string; // "100" | "200" | "300" | "400" | "500" | "600"
   departmentId: string | null; // catalogue department id, e.g. "csc"
   departmentLabel: string | null;
   courseCode: string | null;
@@ -283,11 +283,17 @@ export function resolveQuizDefault(
       if (hit) { courseCode = hit.code; break; }
     }
   }
-  // Fall back to the first course in the student's department at their level.
+  // Fall back to the nearest course in the student's department at/below
+  // their level. Never silently assign a 100-level course to a 500/600
+  // student (most departments have no 500/600 catalogue courses), and
+  // never assign a higher-level course to a lower-level student.
   if (!courseCode && departmentId && courses.length) {
     const inDept = courses.filter((c) => c.department === departmentId);
     const atLevel = inDept.find((c) => c.level === lvlStr) ?? inDept.find((c) => parseLevel(c.level) === lvl);
-    courseCode = (atLevel ?? inDept[0] ?? null)?.code ?? null;
+    const nearestBelow = atLevel ? null : inDept
+      .filter((c) => (parseLevel(c.level) ?? 0) <= lvl)
+      .sort((a, b) => (parseLevel(b.level) ?? 0) - (parseLevel(a.level) ?? 0))[0];
+    courseCode = (atLevel ?? nearestBelow ?? null)?.code ?? null;
   }
   const hasLevel = levelNum !== null;
   const hasLevelCourse = hasLevel && !!departmentId;

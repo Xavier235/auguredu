@@ -15,6 +15,7 @@ import { ThesisSync } from "@/components/thesis-sync";
 import { CodeChecker } from "@/components/code-checker";
 import { SeminarGenerator } from "@/components/seminar-generator";
 import { getMyProfileBadges } from "@/lib/chat.functions";
+import { SearchClearButton } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/courses")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -164,6 +165,7 @@ function CoursesPage() {
             <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-5 py-3">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, title or topic — try &quot;thermodynamics&quot;, &quot;contract law&quot; or &quot;CSC 201&quot;" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+              {q ? <SearchClearButton onClear={() => setQ("")} /> : null}
             </div>
             <button type="submit" className="btn-futur inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Scrape notes</button>
           </div>

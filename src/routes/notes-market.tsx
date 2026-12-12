@@ -11,6 +11,8 @@ import { reviewSubmittedNote } from "@/lib/notes-review.functions";
 import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
+import { toast } from "sonner";
+import { AnimatedNumber } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/notes-market")({
   head: () => ({
@@ -853,7 +855,7 @@ function NotesMarketPage() {
       setHasPriorPurchase(true);
       await creditSeller(l.sellerId, l.priceNaira, l.id, true, ptsCost);
       void notifyNotes("note_purchase", "You bought a note", "You paid " + fmtPts(ptsCost) + " (\u20a6" + l.priceNaira + ") for \u201c" + l.title + "\u201d. It is ready to download.");
-      alert("Done! The seller got the money. Your download is ready.");
+      toast.success("Done! The seller got the money. Your download is ready.");
       if (selected?.id === l.id) setSelected(l);
     } finally { setPaying(null); }
   };
@@ -876,7 +878,7 @@ function NotesMarketPage() {
       } catch {}
       setShowBuyPoints(false);
       void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(nw.points) + ".");
-      alert(`${fmtPts(pts)} credited to your wallet.`);
+      toast.success(`${fmtPts(pts)} credited to your wallet.`);
     };
     try {
       const pubKey = getPaystackPublicKey();
@@ -1464,7 +1466,7 @@ function NotesMarketPage() {
                 </div>
                 <div className="rounded-xl border border-border bg-background/70 px-3 py-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Points</p>
-                  <p className="mt-0.5 text-lg font-bold leading-tight">{fmtPts(wallet.points)}{isPremium ? " · Premium" : ""}</p>
+                  <p className="mt-0.5 text-lg font-bold leading-tight"><AnimatedNumber value={wallet.points} format={(n) => fmtPts(n)} />{isPremium ? " · Premium" : ""}</p>
                   <p className="text-xs leading-tight text-muted-foreground">Use these to buy notes</p>
                 </div>
                 <div className="rounded-xl border border-border bg-background/70 px-3 py-2">

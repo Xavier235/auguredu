@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { resolveQuizDefault, type QuizDefault } from "@/lib/academic-stage";
 import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
+import { ConfettiBurst, SuccessCheck } from "@/components/micro-interactions";
 import type { GuestQuestion } from "@/data/examBank";
 
 const DEPT_LABEL: Record<QuizDepartment, string> = { arts: "Arts", commercial: "Commercial", science: "Science" };
@@ -52,7 +53,7 @@ function QuizPage() {
         } catch {}
         let sp: any = null;
         try {
-          const { data } = await supabase.from("study_profiles").select("track, level, department, courses").eq("user_id", user.id).maybeSingle() as any;
+          const { data } = await supabase.from("study_profiles").select("track, level, department, courses, stream").eq("user_id", user.id).maybeSingle() as any;
           sp = data ?? null;
         } catch {}
         const lvl = sp?.level ?? profLevel ?? null;
@@ -61,6 +62,9 @@ function QuizPage() {
           COURSES as any,
           DEPARTMENTS as any
         ));
+        // Auto-filter board sets to the student's stream (track stream "art" = quiz dept "arts").
+        const streamDept = sp?.stream === "science" || sp?.stream === "commercial" ? sp.stream : sp?.stream === "art" ? "arts" : null;
+        if (streamDept) setDeptFilter(streamDept);
       } catch {}
     })();
   }, [user?.id]);
@@ -134,7 +138,7 @@ function QuizPage() {
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Quiz — JAMB, WAEC {"&"} NECO</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Exam-board practice only — JAMB, WAEC and NECO questions across Arts, Commercial and Science subjects, in instant sets. Pick a subject, answer, and get your score with explanations right away.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link to="/exam" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">University quizzes — harder as you climb levels (100 → 400)</Link>
+            <Link to="/exam" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">University quizzes — harder as you climb levels (100 → 600)</Link>
             <Link to="/cbt" className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold">Timed CBT simulator</Link>
             <Link to="/snap" className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold">Snap-to-solve</Link>
             <Link to="/scholarships" className="inline-flex min-h-[44px] items-center rounded-full border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold">Scholarships</Link>
@@ -178,7 +182,7 @@ function QuizPage() {
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-primary">
                   <span>{s.board.toUpperCase()} style</span>
                   {departmentsOf(s).map((d) => (
-                    <span key={d} className={`rounded-full border px-2 py-0.5 normal-case tracking-normal ${d === "arts" ? "border-violet-400/40 text-violet-300 dark:text-violet-300" : d === "commercial" ? "border-amber-400/40 text-amber-600 dark:text-amber-300" : "border-sky-400/40 text-sky-600 dark:text-sky-300"}`}>{DEPT_LABEL[d]}</span>
+                    <span key={d} className={`rounded-full border px-2 py-0.5 normal-case tracking-normal ${d === "arts" ? "border-violet-400/40 text-violet-600 dark:text-violet-300" : d === "commercial" ? "border-amber-400/40 text-amber-600 dark:text-amber-300" : "border-sky-400/40 text-sky-600 dark:text-sky-300"}`}>{DEPT_LABEL[d]}</span>
                   ))}
                 </div>
                 <h2 className="mt-2 font-display text-xl font-semibold">{s.subject}</h2>
@@ -221,7 +225,9 @@ function QuizPage() {
 
         {set && submitted && (
           <div className="mt-10 space-y-6">
-            <div className="rounded-3xl border border-border bg-card p-8 text-center">
+            <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-8 text-center">
+              <ConfettiBurst show={runQuestions.length > 0 && score / runQuestions.length >= 0.7} />
+              {runQuestions.length > 0 && score / runQuestions.length >= 0.7 ? <SuccessCheck className="mx-auto mb-3 h-12 w-12 text-emerald-500" /> : null}
               <div className="font-display text-6xl font-bold text-primary">{score}/{runQuestions.length}</div>
               <p className="mt-2 text-xs font-semibold text-emerald-300">Auto-marked instantly · {score} correct · {runQuestions.length - score} wrong</p>
               <p className="mt-2 text-muted-foreground">{Math.round(score / runQuestions.length * 100)}% · Attempt {attempt} — {score / runQuestions.length >= 0.7 ? "Strong. Keep this momentum." : score / runQuestions.length >= 0.4 ? "Solid start. Review the explanations below." : "Good first attempt. Work through the explanations and retry."}</p>
@@ -234,7 +240,7 @@ function QuizPage() {
             {runQuestions.map((q, qi) => {
               const ok = picked[qi] === q.answer;
               return (
-                <div key={qi} className="rounded-3xl border border-border bg-card p-6">
+                <div key={qi} className={`rounded-3xl border border-border bg-card p-6 ${ok ? "" : "augur-shake"}`} style={ok ? undefined : { animationDelay: `${Math.min(qi, 8) * 70}ms` }}>
                   <div className="flex items-start gap-2">{ok ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-300" /> : <XCircle className="mt-0.5 h-5 w-5 text-rose-300" />}{q.q}</div>
                   <p className="mt-3 text-sm text-muted-foreground">Your answer: <span className={ok ? "text-emerald-200" : "text-rose-200"}>{q.options[picked[qi] ?? -1] ?? "—"}</span>{!ok && <> · Correct: <span className="text-emerald-200">{q.options[q.answer]}</span></>}</p>
                   <p className="mt-2 text-sm text-muted-foreground">{q.explanation}</p>

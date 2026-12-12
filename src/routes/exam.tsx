@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
+import { ConfettiBurst, QuestionSkeleton, SuccessCheck } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
@@ -382,7 +383,7 @@ function ExamPage() {
                 >
                   <option value="easy">Easy warm up (100-level)</option>
                   <option value="standard">Standard exam level (200-level)</option>
-                  <option value="hard">Hard, top scorer level (300/400-level)</option>
+                  <option value="hard">Hard, top scorer level (300-level and above)</option>
                 </select>
               </label>
               <label className="text-sm">
@@ -422,6 +423,8 @@ function ExamPage() {
             )}
           </div>
         )}
+
+        {loading && <QuestionSkeleton count={2} />}
 
         {questions && q && !submitted && (
           <div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -570,8 +573,9 @@ function ExamPage() {
 
         {questions && submitted && (
           <div className="mt-8 grid gap-5 xl:grid-cols-2">
-            <div className="rounded-3xl border border-border bg-card p-6 text-center xl:col-span-2">
-              <Trophy className="mx-auto h-8 w-8 text-primary" />
+            <div className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 text-center xl:col-span-2">
+              <ConfettiBurst show={pct >= 70} />
+              {pct >= 70 ? <SuccessCheck className="mx-auto h-10 w-10 text-emerald-500" /> : <Trophy className="mx-auto h-8 w-8 text-primary" />}
               <h2 className="mt-3 font-display text-2xl font-bold">
                 {score} of {questions.length} correct
               </h2>
@@ -609,7 +613,7 @@ function ExamPage() {
             {questions.map((qq, i) => {
               const right = answers[i] === qq.answer;
               return (
-                <div key={i} className="rounded-2xl border border-border bg-card p-5">
+                <div key={i} className={`rounded-2xl border border-border bg-card p-5 ${right ? "" : "augur-shake"}`} style={right ? undefined : { animationDelay: `${Math.min(i, 8) * 70}ms` }}>
                   <div className="flex items-start gap-2">
                     {right ? (
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />

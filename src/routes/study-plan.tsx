@@ -241,7 +241,7 @@ function StudyPlanPage() {
   const [weeklyStudyHours, setWeeklyStudyHours] = useState(15);
   const [attendancePct, setAttendancePct] = useState(80);
   const [sleepHours, setSleepHours] = useState(6);
-  const [level, setLevel] = useState<"100" | "200" | "300" | "400" | "500">("200");
+  const [level, setLevel] = useState<"100" | "200" | "300" | "400" | "500" | "600">("200");
 
   // Streak state — loaded from localStorage on mount
   const [streak, setStreak] = useState<StreakState>({
@@ -595,7 +595,7 @@ function StudyPlanPage() {
                 onChange={(e) => setLevel(e.target.value as typeof level)}
                 className="w-full rounded-xl border border-border bg-surface/60 px-3 py-2.5 text-sm outline-none"
               >
-                {["100", "200", "300", "400", "500"].map((l) => (
+                {["100", "200", "300", "400", "500", "600"].map((l) => (
                   <option key={l} value={l}>
                     {l} level
                   </option>

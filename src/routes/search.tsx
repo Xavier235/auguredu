@@ -332,7 +332,7 @@ function SearchPage() {
                   setValue("");
                   inputRef.current?.focus();
                 }}
-                className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+                className="augur-dissolve-in rounded-full p-1 text-muted-foreground hover:bg-muted"
                 aria-label="Clear"
               >
                 <X className="h-3.5 w-3.5" />

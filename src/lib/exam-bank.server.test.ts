@@ -21,10 +21,11 @@ describe("exam question bank", () => {
     ).toBeNull();
   });
 
-  it("does not claim bank coverage for NECO or university courses that have no prepared set", () => {
-    expect(
-      buildBankPaper({ board: "neco", subject: "Biology", count: 20, difficulty: "standard", randomise: true }),
-    ).toBeNull();
+  it("builds a NECO Biology paper from the bank, but does not claim coverage for university courses with no prepared set", () => {
+    // NECO/WAEC banks were added after this test was written (140bff2):
+    // NECO Biology now has a prepared 20-question set, so it builds.
+    const neco = buildBankPaper({ board: "neco", subject: "Biology", count: 20, difficulty: "standard", randomise: true });
+    expect(neco?.questions).toHaveLength(20);
     expect(
       buildBankPaper({ board: "jamb", subject: "PHT 301 Neurological Physiotherapy I", count: 20, difficulty: "standard", randomise: true }),
     ).toBeNull();

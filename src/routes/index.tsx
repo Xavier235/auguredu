@@ -263,7 +263,7 @@ const TOOLS = [
   {
     icon: ClipboardList,
     title: "Quizzes",
-    body: "Quizzes have their own page — JAMB / WAEC / NECO plus university tests, harder as you climb 100 → 400 level, with instant scores.",
+    body: "Quizzes have their own page — JAMB / WAEC / NECO plus university tests, harder as you climb 100 → 600 level, with instant scores.",
     to: "/quiz" as const,
     cta: "Open the quizzes page",
     more: [
@@ -337,7 +337,7 @@ function MoreTools() {
     { label: "Notes market", to: "/notes-market" as const },
     { label: "Campus", to: "/campus" as const },
     { label: "Premium Toolbox", to: "/premium-tools" as const },
-    { label: "Study plan", to: "/study-plan" as const },
+    { label: "CBT simulator", to: "/cbt" as const },
     { label: "Timetable", to: "/timetable" as const },
   ];
   return (
@@ -453,41 +453,6 @@ function GuestHome() {
         </div>
       </section>
 
-      {/* Plain text sections (no card chrome): tips + plans + fallbacks, never a dead end */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
-          Study tips that actually stick
-        </h2>
-        <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-          <li>Spaced repetition — Augur spaces your quizzes for you.</li>
-          <li>Past questions first — drill verified papers before new notes.</li>
-          <li>Protect your sleep — keep timetable alerts on. Tired brains forget.</li>
-        </ul>
-        <p className="mt-6 text-sm text-muted-foreground">
-          Free ₦0 forever · Basic ₦5,000/mo · Lecturer ₦8,000/mo —{" "}
-          <Link to="/pricing" className="font-semibold text-primary hover:underline">
-            See pricing
-          </Link>
-          {" · "}
-          <Link to="/courses" className="font-semibold text-primary hover:underline">
-            Course notes
-          </Link>
-          {" · "}
-          <Link to="/campus" className="font-semibold text-primary hover:underline">
-            Campus
-          </Link>
-          {" · "}
-          <Link to="/chat" className="font-semibold text-primary hover:underline">
-            Chat
-          </Link>
-        </p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          No access yet? Try one without signing up:{" "}
-          <Link to="/quiz" className="font-semibold text-primary hover:underline">Open the quizzes page</Link>
-          {" or "}
-          <Link to="/snap" className="font-semibold text-primary hover:underline">snap a question</Link>.
-        </p>
-      </section>
     </>
   );
 }
@@ -513,11 +478,6 @@ function DashboardHome() {
 
       {/* Continue — what to do next, what you missed (personalized, kept working) */}
       <DashboardContinue />
-
-      {/* Featured carousel (signed-in) */}
-      <div className="pt-8">
-        <FeaturedCarousel />
-      </div>
 
       {/* Consolidated tools — 5 key cards (merges Quiz/Exam/CBT, Professor/Buddy, Predictor/CGPA, Notes/Market, Homework/Timetable) */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">

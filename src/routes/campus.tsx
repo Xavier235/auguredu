@@ -831,7 +831,7 @@ function CampusPage() {
               type="button"
               aria-label="Clear search"
               onClick={() => setChatQuery("")}
-              className="rounded-full px-2 py-1 text-xs font-semibold text-[#8696A0] hover:bg-white/10"
+              className="augur-dissolve-in rounded-full px-2 py-1 text-xs font-semibold text-[#8696A0] hover:bg-white/10"
             >
               Clear
             </button>

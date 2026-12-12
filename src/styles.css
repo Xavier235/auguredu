@@ -410,6 +410,8 @@ a, button { touch-action: manipulation; }
 :root:not(.dark) .text-cyan-300:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.12 210); }
 :root:not(.dark) .text-cyan-100\/90:not(.augur-dark-zone):not(.augur-dark-zone *),
 :root:not(.dark) .text-cyan-200\/70:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.12 210); }
+:root:not(.dark) .text-amber-100:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-amber-100\/90:not(.augur-dark-zone):not(.augur-dark-zone *),
 :root:not(.dark) .text-amber-200:not(.augur-dark-zone):not(.augur-dark-zone *),
 :root:not(.dark) .text-amber-300:not(.augur-dark-zone):not(.augur-dark-zone *),
 :root:not(.dark) .text-amber-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.47 0.13 70); }
@@ -595,3 +597,93 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 @media (pointer: coarse) {
   button, a, [role="button"] { min-height: 44px; }
 }
+
+/* ===== Augur micro-interactions (feedback only; from Debola's TikTok roundup) ===== */
+@keyframes augur-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+.augur-shake { animation: augur-shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+
+@keyframes augur-number-pop {
+  0% { transform: perspective(300px) rotateX(0deg) scale(1); }
+  40% { transform: perspective(300px) rotateX(-18deg) scale(1.18); }
+  100% { transform: perspective(300px) rotateX(0deg) scale(1); }
+}
+.augur-number-pop { animation: augur-number-pop 0.45s cubic-bezier(.22,1,.36,1) both; transform-origin: center; }
+
+.augur-confetti-piece {
+  position: absolute; top: -12px; opacity: 0;
+  animation-name: augur-confetti-fall;
+  animation-timing-function: cubic-bezier(.21,.61,.35,1);
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+}
+@keyframes augur-confetti-fall {
+  0% { opacity: 1; transform: translate3d(0,0,0) rotate(0deg); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--augur-drift, 0px), 260px, 0) rotate(var(--augur-spin, 360deg)); }
+}
+
+.augur-check-circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: augur-draw 0.6s ease forwards; }
+.augur-check-path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: augur-draw 0.35s 0.45s ease forwards; }
+@keyframes augur-draw { to { stroke-dashoffset: 0; } }
+
+@keyframes augur-dissolve {
+  from { opacity: 0; transform: scale(0.85); filter: blur(2px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+.augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .augur-shake, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
+  .augur-confetti-piece { opacity: 0; }
+  .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }
+}
+
+/* ===== Light mode: coloured tiles adapt (dark-mode colours -> light variants) =====
+   Dark mode is untouched: every rule below is scoped to :root:not(.dark).
+   Campus (.augur-dark-zone) stays always-dark by design. */
+:root:not(.dark) .text-violet-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-violet-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-violet-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.47 0.16 290); }
+:root:not(.dark) .text-sky-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-sky-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.12 230); }
+:root:not(.dark) .text-orange-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-orange-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.52 0.14 55); }
+:root:not(.dark) .text-yellow-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-yellow-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.55 0.13 85); }
+:root:not(.dark) .text-rose-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.16 25); }
+:root:not(.dark) .text-red-200:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-red-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-red-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.18 27); }
+:root:not(.dark) .text-cyan-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.12 210); }
+:root:not(.dark) .text-gray-100:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-gray-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: var(--color-muted-foreground); }
+:root:not(.dark) .text-indigo-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-indigo-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.14 265); }
+:root:not(.dark) .text-purple-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-purple-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.47 0.15 300); }
+:root:not(.dark) .text-pink-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-pink-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.16 340); }
+:root:not(.dark) .text-teal-300:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .text-teal-400:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.11 175); }
+/* Hover-only pale text (onboarding Back/Skip, footer links) */
+:root:not(.dark) .hover\:text-white:hover:not(.augur-dark-zone):not(.augur-dark-zone *) { color: var(--color-foreground); }
+:root:not(.dark) .hover\:text-cyan-200:hover:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .hover\:text-cyan-300:hover:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.48 0.12 210); }
+:root:not(.dark) .hover\:text-rose-300:hover:not(.augur-dark-zone):not(.augur-dark-zone *),
+:root:not(.dark) .hover\:text-red-300:hover:not(.augur-dark-zone):not(.augur-dark-zone *) { color: oklch(0.50 0.16 25); }
+/* Text on always-coloured surfaces stays white in light mode */
+:root:not(.dark) .augur-keep-white { color: oklch(0.99 0.005 260) !important; }
+:root:not(.dark) [class*="bg-gradient-to-"] .text-white,
+:root:not(.dark) [class*="bg-sky-500"] .text-white,
+:root:not(.dark) [class*="bg-amber-500"] .text-white,
+:root:not(.dark) [class*="bg-orange-500"] .text-white,
+:root:not(.dark) [class*="bg-violet-500"] .text-white,
+:root:not(.dark) [class*="bg-rose-500"] .text-white,
+:root:not(.dark) [class*="bg-pink-500"] .text-white,
+:root:not(.dark) [class*="bg-indigo-500"] .text-white,
+:root:not(.dark) [class*="bg-cyan-500"] .text-white { color: oklch(0.99 0.005 260) !important; }

@@ -82,7 +82,7 @@ export function AvatarInitials({
   const cls = size === "sm" ? "h-8 w-8 text-[10px]" : size === "lg" ? "h-12 w-12 text-sm" : "h-11 w-11 text-[11px]";
   if (resolved && !broken) {
     return (
-      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
+      <span className={`augur-keep-white relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
         {initials || "?"}
         <img
           src={resolved}
@@ -96,7 +96,7 @@ export function AvatarInitials({
     );
   }
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
+    <span className={`augur-keep-white flex shrink-0 items-center justify-center rounded-full font-bold text-white ${cls} ${className}`} style={{ background: avatarColorFor(name) }}>
       {initials || "?"}
     </span>
   );

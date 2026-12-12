@@ -525,8 +525,12 @@ export function normalizeDepartmentId(raw?: string | null): string | null {
  */
 export function universityPool(department?: string | null, level?: string | null): UniversitySet[] {
   // Levels may arrive as "400" or "400 level" — always compare digits only.
+  // 500/600 students use the top GST band (400): no GST sets exist above
+  // 400, and an empty GST pool would fall back to every GST level mixed.
+  // Department sets are not level-filtered, so dept students are unaffected.
   const digits = String(level ?? "").replace(/[^0-9]/g, "");
-  const levelStr = digits ? digits : String(level ?? "").trim();
+  const levelNum = digits ? parseInt(digits, 10) : NaN;
+  const levelStr = Number.isFinite(levelNum) ? String(Math.min(Math.max(levelNum, 100), 400)) : String(level ?? "").trim();
   const deptId = normalizeDepartmentId(department);
   const gst = UNIVERSITY_SETS.filter((s) => {
     const isGst = s.departments.includes("*");

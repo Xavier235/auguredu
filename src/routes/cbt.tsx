@@ -7,6 +7,7 @@ import { QUIZ_SETS } from "@/data/examBank";
 import type { GuestQuestion } from "@/data/examBank";
 import { Timer, Calculator, Flag, CheckCircle2, XCircle, RotateCcw, ArrowLeft, ArrowRight, Delete } from "lucide-react";
 import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
+import { ConfettiBurst, SuccessCheck } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/cbt")({
   head: () => ({
@@ -217,7 +218,9 @@ function CbtPage() {
         )}
 
         {submitted && (
-          <section className="mt-4 rounded-3xl border border-border bg-card p-5">
+          <section className="relative mt-4 overflow-hidden rounded-3xl border border-border bg-card p-5">
+            <ConfettiBurst show={questions.length > 0 && score / questions.length >= 0.7} />
+            {questions.length > 0 && score / questions.length >= 0.7 ? <SuccessCheck className="mb-3 h-10 w-10 text-emerald-500" /> : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-2xl font-semibold">Score: {score}/{questions.length}</h2>
               <span className="rounded-full border border-border px-3 py-1.5 text-xs">Time used {fmt(elapsed)} · Attempt {attempt}</span>
@@ -231,7 +234,7 @@ function CbtPage() {
               {questions.map((qq, i) => {
                 const ok = answers[i] === qq.answer;
                 return (
-                  <div key={i} className={`rounded-2xl border p-4 ${ok ? "border-emerald-500/40" : "border-rose-500/40"}`}>
+                  <div key={i} className={`rounded-2xl border p-4 ${ok ? "border-emerald-500/40" : "border-rose-500/40 augur-shake"}`} style={ok ? undefined : { animationDelay: `${Math.min(i, 8) * 70}ms` }}>
                     <div className="flex items-start gap-2 text-sm">
                       {ok ? <CheckCircle2 className="h-4 w-4 mt-0.5 text-emerald-500 shrink-0" /> : <XCircle className="h-4 w-4 mt-0.5 text-rose-500 shrink-0" />}
                       <div className="flex-1">

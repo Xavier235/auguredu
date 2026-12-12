@@ -5,6 +5,8 @@ import { chooseQuestReward, getMyQuestDashboard } from "@/lib/quests.functions";
 import { dateKeyForLagos, getQuestPlan, lockedWalletText } from "@/lib/quests";
 import { QuestsCard } from "@/components/quests-card";
 import { ArrowLeft, Check, Coins, Crown, Loader2, Lock } from "lucide-react";
+import { toast } from "sonner";
+import { ConfettiBurst } from "@/components/micro-interactions";
 
 type Dashboard = {
   supported: boolean;
@@ -57,6 +59,9 @@ export function QuestRewardClaim({ onClose }: { onClose: () => void }) {
     try {
       const next: any = await rewardFn({ data: { dateKey, choice } });
       setResult(next);
+      if (!next.blocked && next.supported !== false) {
+        toast.success(choice === "points" ? "5,000 note points added to your wallet." : "Premium for one month is active.");
+      }
       setLocked(true);
       setNotice(String(next.reason ?? ""));
       void refresh();
@@ -96,7 +101,8 @@ export function QuestRewardClaim({ onClose }: { onClose: () => void }) {
             Your points land the moment you finish — check your wallet after each quest. Your quest result is safe.
           </div>
         ) : alreadyClaimed ? (
-          <div className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5" aria-live="polite">
+          <div className="relative mt-6 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5" aria-live="polite">
+            <ConfettiBurst show />
             <div className="flex items-start gap-3">
               <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"><Check className="h-5 w-5" /></span>
               <div>

@@ -10,7 +10,7 @@ export type LibraryItem = {
   courseCode: string;
   department: string;
   faculty: string;
-  level: "100" | "200" | "300" | "400";
+  level: "100" | "200" | "300" | "400" | "500" | "600";
   minutes: number;
   xp: number;
   premium: boolean;

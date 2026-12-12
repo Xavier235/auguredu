@@ -367,7 +367,7 @@ function ScholarshipsPage() {
     (async () => {
       const { data } = await supabase.from("profiles").select("level").eq("id", user.id).maybeSingle();
       const lv = (data as { level?: string | null } | null)?.level ?? "";
-      if (lv.includes("100") || lv.includes("200") || lv.includes("300") || lv.includes("400") || lv.includes("500")) {
+      if (lv.includes("100") || lv.includes("200") || lv.includes("300") || lv.includes("400") || lv.includes("500") || lv.includes("600")) {
         setLevel("Undergraduate");
         setProfileNote("Matched to your profile level: Undergraduate.");
       } else if (lv.includes("Master") || lv.includes("PG") || lv.includes("Post")) {
