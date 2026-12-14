@@ -47,6 +47,12 @@ function freshState(now = Date.now()): ProfessorFreeState {
   return { windowStart: now, used: 0, remaining: PROFESSOR_FREE_BUDGET, refreshInMs: PROFESSOR_FREE_WINDOW_MS, exhausted: false };
 }
 
+/** SSR/hydration-safe placeholder: identical on server and first client render.
+ *  The real stored window is loaded in useEffect after mount (see /chat). */
+export function initialProfessorFreeState(): ProfessorFreeState {
+  return { windowStart: 0, used: 0, remaining: PROFESSOR_FREE_BUDGET, refreshInMs: PROFESSOR_FREE_WINDOW_MS, exhausted: false };
+}
+
 export function getProfessorFreeState(userId?: string | null, now = Date.now()): ProfessorFreeState {
   const key = winKey(userId);
   let stored: { windowStart: number; used: number } | null = null;

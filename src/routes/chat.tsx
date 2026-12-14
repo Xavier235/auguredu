@@ -57,6 +57,7 @@ import { askLecturer, getMyMemory, clearMyMemory } from "@/lib/chat.functions";
 import { messagesToPdf, slugForFile } from "@/lib/chat-pdf";
 import {
   getProfessorFreeState,
+  initialProfessorFreeState,
   consumeProfessorTokens,
   saveLastProfessorPrompt,
   getLastProfessorPrompt,
@@ -147,8 +148,8 @@ function ChatPage() {
   const [tier, setTier] = useState<string>("free");
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
-  const [profFree, setProfFree] = useState<ProfessorFreeState>(() => getProfessorFreeState(null));
-  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [profFree, setProfFree] = useState<ProfessorFreeState>(() => initialProfessorFreeState());
+  const [nowTick, setNowTick] = useState(0);
   const [showProfExhausted, setShowProfExhausted] = useState(false);
 
   const isPremium = !!tier && tier !== "free";
@@ -174,6 +175,7 @@ function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
   useEffect(() => {
+    setNowTick(Date.now());
     setProfFree(getProfessorFreeState(user?.id));
     const id = window.setInterval(() => {
       setNowTick(Date.now());
