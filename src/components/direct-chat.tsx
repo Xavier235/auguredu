@@ -6,6 +6,9 @@ import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTi
 import { ProfileSheet } from "@/components/profile-sheet";
 import { ArrowLeft } from "lucide-react";
 import type { Role } from "@/lib/roles";
+import { useServerFn } from "@tanstack/react-start";
+import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
+import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
 import { Link } from "@tanstack/react-router";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string; read_at?: string | null };
@@ -64,6 +67,24 @@ export function DirectChat({
     return true;
   };
 
+  const checkMsg = useServerFn(checkChatMessage);
+  const getBan = useServerFn(getMyChatBanStatus);
+  const [banStatus, setBanStatus] = useState<ChatBanStatus | null>(null);
+  const refreshBan = async () => {
+    try {
+      const st = await getBan({});
+      setBanStatus(st as ChatBanStatus);
+      return st as ChatBanStatus;
+    } catch {
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    void refreshBan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
   const load = useCallback(async () => {
     // Mark incoming messages as read so unread badges clear.
     await supabase.from("direct_messages").update({ read_at: new Date().toISOString() } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null);
@@ -86,7 +107,9 @@ export function DirectChat({
       error = retry.error;
     }
     if (error) toast.error(error.message);
-    setMessages(((data ?? []) as any[]).map((m: any) => ({ image_url: null, ...m })) as Msg[]);
+    const loadedRows = ((data ?? []) as any[]).map((m: any) => ({ image_url: null, ...m })) as Msg[];
+    // Hide already-sent 18+ text until the owner sweep unsends it for good.
+    setMessages(loadedRows.filter((m) => !isTextBlockedByModeration(m.body ?? "")));
     setLoading(false);
   }, [userId, peerId]);
 
@@ -100,7 +123,10 @@ export function DirectChat({
         (p) => {
           const m = p.new as Msg;
           // Dedupe: self-DM echoes back to the sender too.
-          if (m.sender_id === peerId || peerId === userId) setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+          if (m.sender_id === peerId || peerId === userId) {
+            if (isTextBlockedByModeration(m.body ?? "")) return;
+            setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+          }
         },
       )
       .on(
@@ -111,6 +137,22 @@ export function DirectChat({
           if (u.read_at) {
             setMessages((prev) => prev.map((x) => (x.id === u.id ? { ...x, read_at: u.read_at } : x)));
           }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${userId}` },
+        (p) => {
+          const old = p.old as Msg;
+          if (old?.id) setMessages((prev) => prev.filter((x) => x.id !== old.id));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "direct_messages", filter: `sender_id=eq.${userId}` },
+        (p) => {
+          const old = p.old as Msg;
+          if (old?.id) setMessages((prev) => prev.filter((x) => x.id !== old.id));
         },
       )
       .subscribe();
@@ -195,10 +237,25 @@ export function DirectChat({
     return url;
   }
 
+  /** Remove an uploaded campus-images object (used when moderation blocks it). */
+  async function deleteCampusImage(url: string) {
+    const marker = "/campus-images/";
+    const idx = url.indexOf(marker);
+    if (idx < 0) return;
+    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
+    try {
+      await supabase.storage.from("campus-images").remove([path]);
+    } catch {}
+  }
+
   async function send() {
     if (sending || uploadingImage) return;
     const body = text.trim();
     if (!body && !pendingImage) return;
+    if (banStatus?.banned) {
+      toast.error(chatBanBannerText(banStatus) ?? "You are banned from chat");
+      return;
+    }
     // Defensive: must be signed in in Supabase, otherwise RLS rejects the row.
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.id) {
@@ -225,6 +282,27 @@ export function DirectChat({
         }
         setUploadingImage(false);
       }
+    }
+    // Server moderation gate: 18+ text/pictures block here and record a
+    // strike (week -> month -> permanent chat ban). Text stays in the box
+    // for editing; an explicit picture is cleared and its upload deleted.
+    try {
+      const verdict: any = await checkMsg({
+        data: { source: "direct", text: body || undefined, imageUrl: imageUrl ?? undefined },
+      });
+      if (!verdict?.allowed) {
+        if (imageUrl) await deleteCampusImage(imageUrl);
+        if (verdict?.category === "explicit_image") clearPendingImage();
+        setSending(false);
+        await refreshBan();
+        toast.error(verdict?.message ?? "Blocked by chat moderation");
+        return;
+      }
+    } catch {
+      setSending(false);
+      if (imageUrl) await deleteCampusImage(imageUrl);
+      toast.error("Could not check your message for safety - please try again");
+      return;
     }
     const baseRow = {
       sender_id: senderId,
@@ -323,12 +401,18 @@ export function DirectChat({
         <div ref={endRef} />
       </div>
 
+      {banStatus?.banned ? (
+        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-200">
+          {chatBanBannerText(banStatus)}
+        </div>
+      ) : null}
       <ChatComposer
         value={text}
         onChange={setText}
         onSend={send}
         sending={sending || uploadingImage}
-        placeholder="Type a message"
+        placeholder={banStatus?.banned ? "Chat is banned" : "Type a message"}
+        disabled={!!banStatus?.banned}
         onImageSelect={onImageSelect}
         imagePreview={pendingImage}
         onClearImage={clearPendingImage}

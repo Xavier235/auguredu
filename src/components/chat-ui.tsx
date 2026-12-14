@@ -358,6 +358,7 @@ export function ChatComposer({
   onSend,
   sending,
   placeholder,
+  disabled,
   onImageSelect,
   imagePreview,
   onClearImage,
@@ -367,6 +368,8 @@ export function ChatComposer({
   onSend: () => void;
   sending: boolean;
   placeholder: string;
+  /** When true (e.g. chat ban), the composer cannot be used. */
+  disabled?: boolean;
   /** Optional: image button (paperclip/camera) next to the text input. */
   onImageSelect?: (file: File) => void;
   /** Pending photo preview shown above the input row. */
@@ -383,7 +386,7 @@ export function ChatComposer({
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [value]);
 
-  const canSend = value.trim().length > 0 || !!imagePreview;
+  const canSend = !disabled && (value.trim().length > 0 || !!imagePreview);
 
   return (
     <div className="sticky bottom-0 z-10 w-full min-w-0 max-w-full border-t border-white/10 bg-[#0B141A]/95 px-2 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-3">
@@ -425,7 +428,7 @@ export function ChatComposer({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              disabled={sending}
+              disabled={sending || disabled}
               aria-label="Send a photo"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
             >
@@ -434,7 +437,7 @@ export function ChatComposer({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              disabled={sending}
+              disabled={sending || disabled}
               aria-label="Take or choose a photo"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
             >
@@ -454,13 +457,14 @@ export function ChatComposer({
               }
             }}
             placeholder={placeholder}
+            disabled={disabled}
             rows={1}
             className="max-h-[120px] min-w-0 w-full resize-none bg-transparent py-2.5 text-base leading-relaxed text-gray-100 outline-none placeholder:text-gray-400"
           />
         </div>
         <button
           onClick={onSend}
-          disabled={sending || !canSend}
+          disabled={sending || disabled || !canSend}
           aria-label="Send message"
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00A884] text-[#06251F] shadow-lg shadow-[#00A884]/25 transition-transform hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
         >

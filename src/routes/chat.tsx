@@ -54,6 +54,8 @@ import { copyText } from "@/lib/clipboard";
 import { toast } from "sonner";
 import { z } from "zod";
 import { askLecturer, getMyMemory, clearMyMemory } from "@/lib/chat.functions";
+import { getMyChatBanStatus } from "@/lib/moderation.functions";
+import { chatBanBannerText, type ChatBanStatus } from "@/lib/moderation";
 import { messagesToPdf, slugForFile } from "@/lib/chat-pdf";
 import {
   getProfessorFreeState,
@@ -126,6 +128,7 @@ function ChatPage() {
   const genCards = useServerFn(generateFlashcardsFromAttachment);
   const summarise = useServerFn(summariseAttachment);
   const ask = useServerFn(askLecturer);
+  const getBan = useServerFn(getMyChatBanStatus);
 
   const getUsageFn = useServerFn(getMyUsage);
   const getBadgesFn = useServerFn(getMyProfileBadges);
@@ -148,6 +151,7 @@ function ChatPage() {
   const [tier, setTier] = useState<string>("free");
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [chatBan, setChatBan] = useState<ChatBanStatus | null>(null);
   const [profFree, setProfFree] = useState<ProfessorFreeState>(() => initialProfessorFreeState());
   const [nowTick, setNowTick] = useState(0);
   const [showProfExhausted, setShowProfExhausted] = useState(false);
@@ -184,6 +188,18 @@ function ChatPage() {
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+  useEffect(() => {
+    if (!user) return;
+    getBan({})
+      .then((st: any) => setChatBan(st as ChatBanStatus))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  async function refreshChatBan() {
+    try {
+      setChatBan((await getBan({})) as ChatBanStatus);
+    } catch {}
+  }
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -350,6 +366,10 @@ function ChatPage() {
     const sendAsProfessor = forceRoom ? forceRoom === "professor" : isProfessor;
     if (!text.trim() && !pendingAttachment) return;
     if (sending) return;
+    if (chatBan?.banned) {
+      toast.error(chatBanBannerText(chatBan) ?? "You are banned from chat");
+      return;
+    }
     setBanner(null);
     let threadId = activeIdParam;
     if (!threadId) {
@@ -428,7 +448,8 @@ function ChatPage() {
       refreshUsage();
     } catch (e: any) {
       const msg = String(e.message ?? "Failed to send");
-      if (/Premium feature|limit reached/i.test(msg)) setBanner(msg);
+      if (/Premium feature|limit reached|blocked|banned|18\+/i.test(msg)) setBanner(msg);
+      if (/blocked|banned|18\+/i.test(msg)) void refreshChatBan();
       toast.error(msg);
       setMessages((cur) => cur.filter((m) => m.id !== optimistic.id));
     } finally {
@@ -923,13 +944,21 @@ function ChatPage() {
                   </Link>
                 </p>
               )}
+              {chatBan?.banned ? (
+                <div role="alert" className="mb-2 flex items-center justify-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-3 py-2 text-center text-xs text-red-200">
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span>{chatBanBannerText(chatBan)}</span>
+                </div>
+              ) : null}
               {banner && (
                 <div className="mb-2 flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-200">
                   <Lock className="h-3.5 w-3.5 shrink-0" />
                   <span>{banner}</span>
-                  <Link to="/pricing" className="font-semibold underline underline-offset-2">
-                    Upgrade
-                  </Link>
+                  {/banned/i.test(banner) ? null : (
+                    <Link to="/pricing" className="font-semibold underline underline-offset-2">
+                      Upgrade
+                    </Link>
+                  )}
                 </div>
               )}
 
@@ -977,6 +1006,7 @@ function ChatPage() {
                     el.style.height = Math.min(el.scrollHeight, 120) + "px";
                   }}
                   placeholder="Ask Augur\u2026"
+                  disabled={!!chatBan?.banned}
                   rows={1}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
@@ -992,7 +1022,7 @@ function ChatPage() {
                 />
                 <button
                   type="submit"
-                  disabled={sending || (!input.trim() && !pendingAttachment)}
+                  disabled={sending || !!chatBan?.banned || (!input.trim() && !pendingAttachment)}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   aria-label="Send"
                 >

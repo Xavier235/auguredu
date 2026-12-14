@@ -9,6 +9,9 @@ import { Link } from "@tanstack/react-router";
 import { AvatarInitials, RoleBadge } from "@/components/chat-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { resolveRole, type Role } from "@/lib/roles";
+import { useServerFn } from "@tanstack/react-start";
+import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
+import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
 
 type Msg = {
   id: string;
@@ -21,6 +24,7 @@ type Msg = {
 };
 
 function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; userId: string; senderName: string }) {
+  const checkMsg = useServerFn(checkChatMessage);
   const [on, setOn] = useState(false);
   const [left, setLeft] = useState(25 * 60);
   const [note, setNote] = useState("");
@@ -50,6 +54,18 @@ function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; user
     const body = note.trim();
     if (!body || posting) return;
     setPosting(true);
+    try {
+      const verdict: any = await checkMsg({ data: { source: "group", text: body } });
+      if (!verdict?.allowed) {
+        setPosting(false);
+        toast.error(verdict?.message ?? "Blocked by chat moderation");
+        return;
+      }
+    } catch {
+      setPosting(false);
+      toast.error("Could not check your note for safety - please try again");
+      return;
+    }
     const { error } = await (supabase as any)
       .from("study_group_messages")
       .insert({ group_id: groupId, user_id: userId, sender_name: senderName, body: `📝 Study-room note:\n${body}` });
@@ -103,6 +119,7 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
   const [name, setName] = useState(groupName);
   const [muted, setMuted] = useState(() => { try { return (JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[]).includes(`group-${groupId}`); } catch { return false; } });
   const [busy, setBusy] = useState(false);
+  const checkMsg = useServerFn(checkChatMessage);
   const isOwner = ownerId === userId;
   async function saveName() {
     if (!name.trim() || busy) return;
@@ -150,6 +167,19 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
       const { error: upErr } = await supabase.storage.from("campus-images").upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
       if (upErr) throw upErr;
       const url = supabase.storage.from("campus-images").getPublicUrl(path).data.publicUrl;
+      // A group picture is visible to every member, so it goes through the
+      // same 18+ picture check before it can be saved.
+      let verdict: any = null;
+      try {
+        verdict = await checkMsg({ data: { source: "group", imageUrl: url } });
+      } catch {
+        verdict = null;
+      }
+      if (!verdict?.allowed) {
+        try { await supabase.storage.from("campus-images").remove([path]); } catch {}
+        toast.error(verdict?.message ?? "We could not check that picture, so it was not saved.");
+        return;
+      }
       const { error } = await (supabase as any).from("study_groups").update({ picture_url: url }).eq("id", groupId);
       if (error) toast.error(error.message); else { setGroupPictureUrl(url); toast.success("Group picture updated"); }
     } catch (e: any) { toast.error(e?.message ?? "Could not update picture"); }
@@ -212,6 +242,22 @@ export function GroupChat({
   const [groupPictureUrl, setGroupPictureUrl] = useState<string | null>(null);
   const [groupNameLocal, setGroupNameLocal] = useState<string>(groupName ?? "");
   const { user: meUser } = useAuth();
+  const checkMsg = useServerFn(checkChatMessage);
+  const getBan = useServerFn(getMyChatBanStatus);
+  const [banStatus, setBanStatus] = useState<ChatBanStatus | null>(null);
+  const refreshBan = async () => {
+    try {
+      const st = await getBan({});
+      setBanStatus(st as ChatBanStatus);
+      return st as ChatBanStatus;
+    } catch {
+      return null;
+    }
+  };
+  useEffect(() => {
+    void refreshBan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const imageColumnRef = useRef<boolean | null>(null);
@@ -298,7 +344,8 @@ export function GroupChat({
       .order("created_at", { ascending: true })
       .limit(200);
     if (error) toast.error(error.message);
-    setMessages((data ?? []) as Msg[]);
+    // Hide already-sent 18+ text until the owner sweep unsends it for good.
+    setMessages(((data ?? []) as Msg[]).filter((m) => !isTextBlockedByModeration(m.body ?? "")));
     // Read receipts: fetch per-member last_read_at + mark ourselves read.
     try {
       const nowIso = new Date().toISOString();
@@ -336,8 +383,10 @@ export function GroupChat({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "study_group_messages", filter: `group_id=eq.${groupId}` },
         (payload) => {
+          const incoming = payload.new as Msg;
+          if (isTextBlockedByModeration(incoming.body ?? "")) return;
           setMessages((prev) =>
-            prev.some((m) => m.id === (payload.new as Msg).id) ? prev : [...prev, payload.new as Msg],
+            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
           );
         },
       )
@@ -355,6 +404,14 @@ export function GroupChat({
         (p) => {
           const r = p.new as any;
           if (r?.user_id && r?.last_read_at) setReadMap((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "study_group_messages", filter: `group_id=eq.${groupId}` },
+        (p) => {
+          const old = p.old as Msg;
+          if (old?.id) setMessages((prev) => prev.filter((x) => x.id !== old.id));
         },
       )
       .subscribe();
@@ -461,10 +518,25 @@ export function GroupChat({
     return url;
   }
 
+  /** Remove an uploaded campus-images object (used when moderation blocks it). */
+  async function deleteCampusImage(url: string) {
+    const marker = "/campus-images/";
+    const idx = url.indexOf(marker);
+    if (idx < 0) return;
+    const path = decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
+    try {
+      await supabase.storage.from("campus-images").remove([path]);
+    } catch {}
+  }
+
   async function send() {
     if (sending || uploadingImage) return;
     const body = text.trim();
     if (!body && !pendingImage) return;
+    if (banStatus?.banned) {
+      toast.error(chatBanBannerText(banStatus) ?? "You are banned from chat");
+      return;
+    }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.id) {
       toast.error("Not signed in — sign in again, then send");
@@ -486,6 +558,27 @@ export function GroupChat({
         }
         setUploadingImage(false);
       }
+    }
+    // Server moderation gate: 18+ text/pictures block here and record a
+    // strike (week -> month -> permanent chat ban). Text stays in the box
+    // for editing; an explicit picture is cleared and its upload deleted.
+    try {
+      const verdict: any = await checkMsg({
+        data: { source: "group", text: body || undefined, imageUrl: imageUrl ?? undefined },
+      });
+      if (!verdict?.allowed) {
+        if (imageUrl) await deleteCampusImage(imageUrl);
+        if (verdict?.category === "explicit_image") clearPendingImage();
+        setSending(false);
+        await refreshBan();
+        toast.error(verdict?.message ?? "Blocked by chat moderation");
+        return;
+      }
+    } catch {
+      setSending(false);
+      if (imageUrl) await deleteCampusImage(imageUrl);
+      toast.error("Could not check your message for safety - please try again");
+      return;
     }
     const baseRow = { group_id: groupId, user_id: user.id, sender_name: senderName, body } as any;
     const row = imageUrl ? { ...baseRow, image_url: imageUrl } as any : baseRow;
@@ -591,12 +684,18 @@ export function GroupChat({
         <div ref={endRef} />
       </div>
 
+      {banStatus?.banned ? (
+        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-200">
+          {chatBanBannerText(banStatus)}
+        </div>
+      ) : null}
       <ChatComposer
         value={text}
         onChange={setText}
         onSend={send}
         sending={sending || uploadingImage}
-        placeholder="Type a message"
+        placeholder={banStatus?.banned ? "Chat is banned" : "Type a message"}
+        disabled={!!banStatus?.banned}
         onImageSelect={onImageSelect}
         imagePreview={pendingImage}
         onClearImage={clearPendingImage}

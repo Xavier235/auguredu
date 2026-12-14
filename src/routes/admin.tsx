@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { isAdmin, getAdminStats, setUserTier } from "@/lib/admin.functions";
+import { moderateExistingChats } from "@/lib/moderation.functions";
 import { formatNaira, tierLabel } from "@/lib/payments-config";
 import { toast } from "sonner";
 import { Loader2, ShieldAlert, Users, Crown, Banknote, TrendingUp } from "lucide-react";
@@ -23,9 +24,12 @@ function AdminPage() {
   const check = useServerFn(isAdmin);
   const stats = useServerFn(getAdminStats);
   const setTier = useServerFn(setUserTier);
+  const sweep = useServerFn(moderateExistingChats);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [data, setData] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
+  const [sweepResult, setSweepResult] = useState<any | null>(null);
   const [months, setMonths] = useState<Record<string, number | "">>({});
 
   useEffect(() => {
@@ -52,6 +56,18 @@ function AdminPage() {
       refresh();
     } catch (e: any) { toast.error(e?.message || "Action failed"); }
     setBusy(false);
+  };
+
+  const runSweep = async () => {
+    setSweeping(true);
+    try {
+      const r: any = await sweep();
+      setSweepResult(r);
+      toast.success(r?.deleted ? `Unsent ${r.deleted} 18+ message(s)` : "Sweep complete - nothing to unsend");
+    } catch (e: any) {
+      toast.error(e?.message || "Sweep failed");
+    }
+    setSweeping(false);
   };
 
   const location = useLocation();
@@ -99,6 +115,22 @@ function AdminPage() {
               <div className="text-[11px] text-muted-foreground">{c.sub}</div>
             </div>
           ))}
+        </div>
+
+        <div className="mt-6 glass rounded-3xl p-6">
+          <h2 className="font-display text-lg font-semibold">Chat safety sweep</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Reads recent Augur AI, Professor, DM and group messages and pictures. Anything 18+ already sent is unsent (deleted) here, and the sender gets a strike: a week-long chat ban first, a month second, permanent on the third.
+          </p>
+          <button disabled={sweeping} onClick={runSweep} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+            {sweeping ? "Scanning chats…" : "Scan and unsend 18+ messages"}
+          </button>
+          {sweepResult ? (
+            <p className="mt-3 text-sm">
+              Scanned {sweepResult.scanned} messages · unsent {sweepResult.deleted} ({sweepResult.deletedText} text, {sweepResult.deletedImage} pictures) · checked {sweepResult.imagesChecked} pictures · struck {sweepResult.usersStruck} user(s)
+              {sweepResult.skippedImageChecks ? ` · ${sweepResult.skippedImageChecks} picture check(s) skipped (per-run budget)` : ""}
+            </p>
+          ) : null}
         </div>
 
         <div className="mt-6 glass rounded-3xl p-6">

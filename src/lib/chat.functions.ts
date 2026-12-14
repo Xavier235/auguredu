@@ -7,6 +7,7 @@ import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 import { REPLY_STYLES, REPLY_STYLE_KEYS, EXAM_BLOCK_MESSAGE, matchesExamQuestion, liveExamQuestions } from "@/lib/reply-style";
 import { callGemini, GEMINI_FAST_MODEL, GEMINI_PRO_MODEL } from "@/lib/gemini";
+import { assertChatAllowed, guardAssistantText } from "@/lib/moderation.server";
 
 const MODEL = GEMINI_FAST_MODEL;
 // Professor Access runs on the stronger Gemini Pro model for accuracy.
@@ -622,16 +623,27 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       throw new Error(EXAM_BLOCK_MESSAGE);
     }
 
-    await enforceQuota(supabase, userId, "chat");
-    const tier = await getTier(supabase, userId);
-    const budget = isPremiumTier(tier) ? TIER_BUDGET.premium : TIER_BUDGET.free;
-
-    // Sign attachments
+    // Sign attachments first so pictures can be checked before anything
+    // is saved or quota is spent.
     const signed: Attachment[] = [];
     for (const a of data.attachments) {
       const url = await signAttachment(supabase, a.path);
       if (url) signed.push({ url, name: a.name, mimeType: a.mimeType });
     }
+
+    // Chat moderation: banned users and 18+ text/pictures are blocked here,
+    // before the user message is inserted. A proven offence records a
+    // strike (week -> month -> permanent chat ban).
+    await assertChatAllowed({
+      userId,
+      source: "augur_ai",
+      text: data.content,
+      imageUrls: signed.filter((a) => a.mimeType?.startsWith("image/")).map((a) => a.url),
+    });
+
+    await enforceQuota(supabase, userId, "chat");
+    const tier = await getTier(supabase, userId);
+    const budget = isPremiumTier(tier) ? TIER_BUDGET.premium : TIER_BUDGET.free;
 
     // Insert user message
     const { error: userErr } = await (supabase as any).from("chat_messages_v2").insert({
@@ -689,8 +701,10 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       messages.push({ role: h.role, content: parts.length > 1 ? parts : text });
     }
 
-    const assistantContent = cleanAugurText(
-      await callGateway(messages, AI_MODELS.fast.model, { maxTokens: budget.maxTokens }),
+    const assistantContent = guardAssistantText(
+      cleanAugurText(
+        await callGateway(messages, AI_MODELS.fast.model, { maxTokens: budget.maxTokens }),
+      ),
     );
 
     // Save assistant reply WITHOUT `sources` — the live table has no such
@@ -1011,6 +1025,10 @@ export const askLecturer = createServerFn({ method: "POST" })
       throw new Error(EXAM_BLOCK_MESSAGE);
     }
 
+    // Chat moderation: banned users and 18+ text are blocked before the
+    // question is saved. A proven offence records a strike.
+    await assertChatAllowed({ userId, source: "professor", text: data.question });
+
     // Last 20 turns only, 2000 chars each (was 200 x 4000 — very slow + heavy).
     const { data: past } = await (supabase as any)
       .from("chat_messages_v2")
@@ -1045,7 +1063,7 @@ export const askLecturer = createServerFn({ method: "POST" })
 
     // Professor always uses the deep/pro model — the request's model field is
     // ignored so "fast Professor" can never happen (and vice versa below).
-    const reply = cleanAugurText(
+    const reply = guardAssistantText(cleanAugurText(
       await callGateway(
         [
           {
@@ -1058,7 +1076,7 @@ export const askLecturer = createServerFn({ method: "POST" })
         AI_MODELS.deep.model,
         { maxTokens: PROFESSOR_MAX_TOKENS },
       ),
-    );
+    ));
 
     // No `sources` column in the live table — never insert it.
     await (supabase as any).from("chat_messages_v2").insert({
