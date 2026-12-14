@@ -120,7 +120,7 @@ function AdminPage() {
         <div className="mt-6 glass rounded-3xl p-6">
           <h2 className="font-display text-lg font-semibold">Chat safety sweep</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reads recent Augur AI, Professor, DM and group messages and pictures. Anything 18+ already sent is unsent (deleted) here, and the sender gets a strike: a week-long chat ban first, a month second, permanent on the third.
+            Reads recent Augur AI, Professor, DM and group messages and pictures. Anything 18+ already sent is unsent (deleted) here, and the sender gets a strike: a week-long chat ban first, a month second, permanent on the third. An automatic hourly scan runs this same sweep in the background too — this button just runs it right now.
           </p>
           <button disabled={sweeping} onClick={runSweep} className="mt-3 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {sweeping ? "Scanning chats…" : "Scan and unsend 18+ messages"}

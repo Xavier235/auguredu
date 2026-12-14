@@ -448,13 +448,18 @@ async function loadSweepRows(): Promise<SweepRow[]> {
 }
 
 /**
- * Owner-triggered sweep of recent chats. Violating messages are deleted
- * (unsent for everyone) and their senders get at most one strike in this
- * sweep. The admin caller is never struck by their own sweep. Picture
+ * Sweep of recent chats, run manually from /admin or automatically by the
+ * scheduled moderation cron. Violating messages are deleted (unsent for
+ * everyone) and their senders get at most one strike in this sweep. The
+ * admin/owner is never struck by a sweep (pass their user id as
+ * adminUserId; the cron resolves the owner from ADMIN_EMAIL). Picture
  * checks are budgeted per run so one sweep cannot burn unlimited quota;
  * rows whose picture was skipped are left in place and counted.
  */
-export async function sweepExistingChats(adminUserId: string): Promise<SweepResult> {
+export async function sweepExistingChats(
+  adminUserId?: string | null,
+  options?: { imageBudget?: number },
+): Promise<SweepResult> {
   const rows = await loadSweepRows();
   const result: SweepResult = {
     scanned: rows.length,
@@ -466,7 +471,7 @@ export async function sweepExistingChats(adminUserId: string): Promise<SweepResu
     usersStruck: 0,
   };
   const struck = new Set<string>();
-  let imageBudget = SWEEP_IMAGE_BUDGET;
+  let imageBudget = Math.max(0, options?.imageBudget ?? SWEEP_IMAGE_BUDGET);
   const db = admin();
 
   for (const row of rows) {

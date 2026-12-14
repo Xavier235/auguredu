@@ -50,6 +50,7 @@ import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibraryItemIdRouteImport } from './routes/library.$itemId'
 import { Route as QuestsKindRouteImport } from './routes/quests.$kind'
 import { Route as ReadPdfIdRouteImport } from './routes/read.$pdfId'
+import { Route as ApiCronModerationSweepRouteImport } from './routes/api/cron/moderation-sweep'
 import { Route as ApiCronPushRouteImport } from './routes/api/cron/push'
 import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
 import { Route as ApiVoiceSpeakRouteImport } from './routes/api/voice/speak'
@@ -261,6 +262,11 @@ const ReadPdfIdRoute = ReadPdfIdRouteImport.update({
   path: '/read/$pdfId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronModerationSweepRoute = ApiCronModerationSweepRouteImport.update({
+  id: '/api/cron/moderation-sweep',
+  path: '/api/cron/moderation-sweep',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronPushRoute = ApiCronPushRouteImport.update({
   id: '/api/cron/push',
   path: '/api/cron/push',
@@ -329,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/cron/moderation-sweep': typeof ApiCronModerationSweepRoute
   '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
@@ -377,6 +384,7 @@ export interface FileRoutesByTo {
   '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library': typeof LibraryIndexRoute
+  '/api/cron/moderation-sweep': typeof ApiCronModerationSweepRoute
   '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
@@ -426,6 +434,7 @@ export interface FileRoutesById {
   '/quests/$kind': typeof QuestsKindRoute
   '/read/$pdfId': typeof ReadPdfIdRoute
   '/library/': typeof LibraryIndexRoute
+  '/api/cron/moderation-sweep': typeof ApiCronModerationSweepRoute
   '/api/cron/push': typeof ApiCronPushRoute
   '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
   '/api/voice/speak': typeof ApiVoiceSpeakRoute
@@ -476,6 +485,7 @@ export interface FileRouteTypes {
     | '/quests/$kind'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/cron/moderation-sweep'
     | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
@@ -524,6 +534,7 @@ export interface FileRouteTypes {
     | '/quests/$kind'
     | '/read/$pdfId'
     | '/library'
+    | '/api/cron/moderation-sweep'
     | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/quests/$kind'
     | '/read/$pdfId'
     | '/library/'
+    | '/api/cron/moderation-sweep'
     | '/api/cron/push'
     | '/api/paystack/webhook'
     | '/api/voice/speak'
@@ -618,6 +630,7 @@ export interface RootRouteChildren {
   LibraryItemIdRoute: typeof LibraryItemIdRoute
   ReadPdfIdRoute: typeof ReadPdfIdRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
+  ApiCronModerationSweepRoute: typeof ApiCronModerationSweepRoute
   ApiCronPushRoute: typeof ApiCronPushRoute
   ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
   ApiVoiceSpeakRoute: typeof ApiVoiceSpeakRoute
@@ -913,6 +926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReadPdfIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/moderation-sweep': {
+      id: '/api/cron/moderation-sweep'
+      path: '/api/cron/moderation-sweep'
+      fullPath: '/api/cron/moderation-sweep'
+      preLoaderRoute: typeof ApiCronModerationSweepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/push': {
       id: '/api/cron/push'
       path: '/api/cron/push'
@@ -1032,6 +1052,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryItemIdRoute: LibraryItemIdRoute,
   ReadPdfIdRoute: ReadPdfIdRoute,
   LibraryIndexRoute: LibraryIndexRoute,
+  ApiCronModerationSweepRoute: ApiCronModerationSweepRoute,
   ApiCronPushRoute: ApiCronPushRoute,
   ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
   ApiVoiceSpeakRoute: ApiVoiceSpeakRoute,
