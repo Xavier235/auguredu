@@ -146,12 +146,12 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
     setBusy(true);
     try {
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const path = `group-${groupId}/${Date.now()}.${ext}`;
+      const path = `${userId}/groups/${groupId}/${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage.from("campus-images").upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
       if (upErr) throw upErr;
       const url = supabase.storage.from("campus-images").getPublicUrl(path).data.publicUrl;
       const { error } = await (supabase as any).from("study_groups").update({ picture_url: url }).eq("id", groupId);
-      if (error) toast.error(error.message); else toast.success("Group picture updated");
+      if (error) toast.error(error.message); else { setGroupPictureUrl(url); toast.success("Group picture updated"); }
     } catch (e: any) { toast.error(e?.message ?? "Could not update picture"); }
     finally { setBusy(false); }
   }
@@ -166,10 +166,10 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">
+          {isOwner && <label className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">
             Change picture
             <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void changePic(f); e.target.value = ""; }} />
-          </label>
+          </label>}
           <button type="button" onClick={toggleMute} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">{muted ? "Unmute" : "Mute"}</button>
           <a href="/campus" className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold hover:bg-accent">Add members (Campus → Groups)</a>
         </div>
@@ -209,6 +209,7 @@ export function GroupChat({
   const [readMap, setReadMap] = useState<Record<string, string>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [groupOwnerId, setGroupOwnerId] = useState<string | null>(null);
+  const [groupPictureUrl, setGroupPictureUrl] = useState<string | null>(null);
   const [groupNameLocal, setGroupNameLocal] = useState<string>(groupName ?? "");
   const { user: meUser } = useAuth();
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -315,8 +316,12 @@ export function GroupChat({
         .from("study_group_reads")
         .upsert({ group_id: groupId, user_id: userId, last_read_at: nowIso }, { onConflict: "group_id,user_id" });
       setReadMap((prev) => ({ ...prev, [userId]: nowIso }));
-      const { data: grp } = await (supabase as any).from("study_groups").select("created_by, name").eq("id", groupId).maybeSingle();
-      if (grp) { setGroupOwnerId((grp as any).created_by ?? null); if ((grp as any).name) setGroupNameLocal((grp as any).name); }
+      const { data: grp } = await (supabase as any).from("study_groups").select("created_by, name, picture_url").eq("id", groupId).maybeSingle();
+      if (grp) {
+        setGroupOwnerId((grp as any).created_by ?? null);
+        if ((grp as any).name) setGroupNameLocal((grp as any).name);
+        setGroupPictureUrl((grp as any).picture_url ?? null);
+      }
     } catch {}
     setLoading(false);
   }, [groupId, userId]);
@@ -523,7 +528,7 @@ export function GroupChat({
           </Link>
         )}
         <div className="min-w-0 flex-1">
-          <ChatHeader name={groupName ?? "Study group"} subtitle={typeof memberCount === "number" ? `${memberCount} member${memberCount === 1 ? "" : "s"}` : undefined} />
+          <ChatHeader name={groupNameLocal || groupName || "Study group"} avatarUrl={groupPictureUrl} subtitle={typeof memberCount === "number" ? `${memberCount} member${memberCount === 1 ? "" : "s"}` : undefined} />
         </div>
       </div>
       <div className="border-b border-border/60 px-3 py-2">
