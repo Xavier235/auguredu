@@ -60,7 +60,7 @@ export function FirstLoginTutorial() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex items-end justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4" role="dialog" aria-label={isUpdate ? "New in Augur" : "Quick tour"}>
-      <div className="pointer-events-auto relative max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6">
+      <div data-lenis-prevent="" className="pointer-events-auto relative max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:p-6">
         <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-violet-500/25 bg-violet-500/10 text-primary">
           <S.icon className="h-5 w-5" />
         </div>

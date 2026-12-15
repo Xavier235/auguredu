@@ -83,7 +83,8 @@ function useLandingMotion() {
           smoothWheel: true,
           syncTouch: false,
           duration: 1.1,
-          prevent: (node: HTMLElement) => !!node.closest("[data-lenis-prevent]"),
+          prevent: (node: HTMLElement) =>
+            !!node.closest('[data-lenis-prevent], [role="dialog"], [role="menu"], [role="listbox"]'),
         });
 
         const tick = (time: number) => {
