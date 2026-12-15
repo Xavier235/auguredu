@@ -20,7 +20,7 @@ const DEPT_LABEL: Record<QuizDepartment, string> = { arts: "Arts", commercial: "
 export const Route = createFileRoute("/quiz")({
   head: () => ({
     meta: pageMeta({
-      title: "Quiz — JAMB/WAEC/NECO | Augur.edu",
+      title: "JAMB, WAEC & NECO Prep in Nigeria | Augur.edu",
       description: "Free instant practice quizzes for JAMB, WAEC and NECO across Arts, Commercial and Science subjects — English, Mathematics, Physics, Chemistry, Biology, Literature, Government, Economics, Accounts and more. Start now, get your score and explanations instantly — no sign-in needed.",
       path: "/quiz",
     }),

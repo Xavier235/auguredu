@@ -56,7 +56,7 @@ export const Route = createFileRoute("/predictor")({
   }),
   head: () => ({
     meta: pageMeta({
-      title: "Nigerian University Admission Predictor | Augur.edu",
+      title: "University Admission Predictor in Nigeria | Augur.edu",
       description:
         "Predict the course you can study at LASU, UNILAG, UI, OAU, UNN, ABU and more from your JAMB, Post-UTME and O'Level scores.",
       path: "/predictor",

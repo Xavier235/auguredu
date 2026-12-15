@@ -14,14 +14,16 @@ Augur.edu serves Nigerian secondary school leavers, undergraduates and postgradu
 
 ## Key pages
 
-- /: overview of every Augur tool
-- /predictor: Nigerian university admission predictor
-- /cgpa: CGPA forecaster
-- /library: NUC course library
-- /study-plan: personal study workflow and streaks
-- /chat: Augur AI study buddy
-- /how-it-works: how the prediction models work
-- /upgrade: premium plans, paid by naira bank transfer
+- [Overview](https://www.auguredu.com.ng/): overview of every Augur tool
+- [Nigerian university admission predictor](https://www.auguredu.com.ng/predictor)
+- [CGPA forecaster](https://www.auguredu.com.ng/cgpa)
+- [JAMB, WAEC and NECO prep quizzes](https://www.auguredu.com.ng/quiz)
+- [JAMB CBT simulator](https://www.auguredu.com.ng/cbt)
+- [NUC course library](https://www.auguredu.com.ng/library)
+- [Personal study workflow and streaks](https://www.auguredu.com.ng/study-plan)
+- [Augur AI study buddy](https://www.auguredu.com.ng/chat)
+- [How the prediction models work](https://www.auguredu.com.ng/how-it-works)
+- [Premium plans](https://www.auguredu.com.ng/upgrade): premium plans, paid by naira bank transfer
 
 ## Notes
 

@@ -1,3 +1,35 @@
+# AI search and assistant crawlers are welcome on public pages.
+# Personal and admin areas stay closed to every crawler, AI included.
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /settings
+Disallow: /profile
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /settings
+Disallow: /profile
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /settings
+Disallow: /profile
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /settings
+Disallow: /profile
+
+User-agent: CCBot
+Allow: /
+Disallow: /admin/
+Disallow: /settings
+Disallow: /profile
+
 User-agent: *
 Allow: /
 
