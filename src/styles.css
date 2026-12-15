@@ -584,6 +584,7 @@ a, button { touch-action: manipulation; }
 .fc-cgpa{right:calc(120 * var(--u)); top:calc(430 * var(--u)); animation:floaty 9s ease-in-out infinite reverse}
 @keyframes floaty{ 0%,100%{translate:0 0} 50%{translate:0 -12px} }
 @media (prefers-reduced-motion:reduce){ .fc-adm,.fc-cgpa{animation:none} }
+@media (prefers-reduced-motion:reduce){ .orb-float,.orb-float-slow{animation:none} }
 @media (max-width:579px), (max-height:620px){ .float-card{display:none} }
 
 

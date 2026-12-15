@@ -243,7 +243,7 @@ export function SiteHeader() {
       {open && (
         <div id="mobile-nav" className="fixed inset-x-0 top-[65px] z-[99] xl:hidden">
           <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 top-[65px] bg-black/40" />
-          <div role="dialog" aria-label="Menu" className="relative mx-4 mt-2 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
+          <div role="dialog" aria-label="Menu" data-lenis-prevent="" className="relative mx-4 mt-2 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
             <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />

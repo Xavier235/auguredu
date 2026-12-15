@@ -47,6 +47,89 @@ const card =
 const primaryBtn =
   "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90";
 
+// --- Landing motion (Debola saved reference 6: GSAP + Lenis + React Bits) ---
+// Lenis smooth wheel scroll + GSAP ScrollTrigger reveals, guest landing only.
+// Dynamically imported so app routes never pay for it. Inner scroll areas keep
+// native scrolling via data-lenis-prevent. Skipped entirely under
+// prefers-reduced-motion; touch scrolling stays native (syncTouch off) so
+// phones stay fast.
+function useLandingMotion() {
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    const prevScrollBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = "auto";
+
+    (async () => {
+      try {
+        const [{ default: Lenis }, gsapModule, scrollTriggerModule] = await Promise.all([
+          import("lenis"),
+          import("gsap"),
+          import("gsap/ScrollTrigger"),
+        ]);
+        if (cancelled) return;
+        const gsap = gsapModule.default;
+        const ScrollTrigger =
+          scrollTriggerModule.ScrollTrigger ?? scrollTriggerModule.default;
+        gsap.registerPlugin(ScrollTrigger);
+
+        const lenis = new Lenis({
+          smoothWheel: true,
+          syncTouch: false,
+          duration: 1.1,
+          prevent: (node: HTMLElement) => !!node.closest("[data-lenis-prevent]"),
+        });
+
+        const tick = (time: number) => {
+          lenis.raf(time * 1000);
+        };
+        gsap.ticker.add(tick);
+        gsap.ticker.lagSmoothing(0);
+        lenis.on("scroll", ScrollTrigger.update);
+
+        const ctx = gsap.context(() => {
+          root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
+            gsap.fromTo(
+              el,
+              { opacity: 0, y: 24 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.7,
+                ease: "power3.out",
+                scrollTrigger: { trigger: el, start: "top 88%", once: true },
+              },
+            );
+          });
+        }, root);
+
+        cleanup = () => {
+          ctx.revert();
+          gsap.ticker.remove(tick);
+          lenis.destroy();
+        };
+        ScrollTrigger.refresh();
+      } catch {
+        // Motion is progressive enhancement: the page stays usable without it.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+      document.documentElement.style.scrollBehavior = prevScrollBehavior;
+    };
+  }, []);
+
+  return ref;
+}
+
 // --- Featured carousel: accessible, swipeable, 6s autoplay, pause on hover/focus/touch ---
 type Slide = {
   icon: typeof Sparkles;
@@ -149,7 +232,7 @@ function FeaturedCarousel() {
   };
 
   return (
-    <section aria-label="Featured tools" className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+    <section aria-label="Featured tools" data-reveal className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
       <div
         role="region"
         aria-roledescription="carousel"
@@ -308,7 +391,7 @@ function ConsolidatedTools() {
   return (
     <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {TOOLS.map((t) => (
-        <div key={t.title} className={card + " flex flex-col"}>
+        <div key={t.title} data-reveal className={card + " flex flex-col"}>
           <span className={chip}>
             <t.icon className="h-5 w-5" />
           </span>
@@ -357,11 +440,19 @@ function MoreTools() {
 }
 
 function GuestHome() {
+  const motionRef = useLandingMotion();
   return (
-    <>
+    <div ref={motionRef}>
       {/* Hero — guests only */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-14 pb-10 md:pt-24 md:pb-12">
-        <div className="mx-auto max-w-3xl text-center">
+      <section className="relative mx-auto max-w-7xl overflow-hidden px-4 sm:px-6 pt-14 pb-10 md:pt-24 md:pb-12">
+        {/* Aurora accent: original local build in the React Bits spirit
+            (reference 6) - two soft drifting glows behind the hero.
+            Decorative only, pointer-events off, stills under reduced motion. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="orb orb-float -left-20 -top-20 h-60 w-60 bg-violet-500/25 sm:h-72 sm:w-72" />
+          <div className="orb orb-float-slow -right-16 top-28 h-52 w-52 bg-orange-400/20 sm:h-64 sm:w-64" />
+        </div>
+        <div className="relative mx-auto max-w-3xl text-center" data-reveal>
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             Made for Nigerian students
@@ -413,7 +504,7 @@ function GuestHome() {
 
       {/* Consolidated tools — 5 key cards */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <h2 className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
+        <h2 data-reveal className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">
           Your tools, in one place
         </h2>
         <ConsolidatedTools />
@@ -422,7 +513,7 @@ function GuestHome() {
 
       {/* Profile + final CTA merged — 6th key card (3 steps inline, no extra cards) */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
-        <div className={card + " md:p-8"}>
+        <div data-reveal className={card + " md:p-8"}>
           <div className="flex flex-col items-start gap-4 md:flex-row md:items-center">
             <div className={chip}>
               <UserRound className="h-5 w-5" />
@@ -453,7 +544,7 @@ function GuestHome() {
         </div>
       </section>
 
-    </>
+    </div>
   );
 }
 
