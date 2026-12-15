@@ -185,7 +185,7 @@ function CbtPage() {
                   const isMarked = marked.has(i);
                   const isCur = i === index;
                   return (
-                    <button key={i} onClick={() => setIndex(i)} className={`min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold ${isCur ? "border-primary bg-primary text-primary-foreground" : isMarked ? "border-amber-400 bg-amber-500/20" : done ? "border-emerald-500/60 bg-emerald-500/15" : "border-border bg-background"}`}>{i + 1}</button>
+                    <button key={i} onClick={() => setIndex(i)} aria-label={`Go to question ${i + 1}`} className={`min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold ${isCur ? "border-primary bg-primary text-primary-foreground" : isMarked ? "border-amber-400 bg-amber-500/20" : done ? "border-emerald-500/60 bg-emerald-500/15" : "border-border bg-background"}`}>{i + 1}</button>
                   );
                 })}
               </div>

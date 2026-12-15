@@ -89,7 +89,7 @@ export function LectureRecorder({ onTranscript }: { onTranscript: (text: string)
           {live ? `Live: ${live}` : "Listening… speak into the mic. Nothing blocks you if transcription is unavailable."}
         </p>
       )}
-      <textarea
+      <textarea aria-label="Lecture transcript"
         value={manual}
         onChange={(e) => setManual(e.target.value)}
         placeholder="Paste or type your lecture transcript here (fallback when mic/transcription is blocked)"

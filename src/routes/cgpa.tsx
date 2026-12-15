@@ -165,7 +165,7 @@ function CgpaPage() {
               <span className="mb-1 block text-xs uppercase tracking-widest text-muted-foreground">
                 Matric number
               </span>
-              <input
+              <input aria-label="Matric number"
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value.toUpperCase())}
                 placeholder="e.g. 210401234 or RUN/CMP/21/1001"
@@ -410,12 +410,12 @@ function CgpaPage() {
                     key={i}
                     className="grid grid-cols-4 sm:grid-cols-12 items-center gap-2 rounded-xl border border-border/60 bg-surface/40 p-2"
                   >
-                    <input
+                    <input aria-label={`Course code for course ${i + 1}`}
                       value={c.code}
                       onChange={(e) => updateCourse(i, { code: e.target.value })}
                       className="col-span-4 sm:col-span-3 rounded-md bg-transparent px-2 py-1.5 text-sm outline-none focus:bg-surface"
                     />
-                    <input
+                    <input aria-label={`Units for course ${i + 1}`}
                       type="number"
                       min={1}
                       max={6}
@@ -425,7 +425,7 @@ function CgpaPage() {
                       }
                       className="col-span-2 rounded-md bg-surface/60 px-2 py-1.5 text-center text-sm outline-none"
                     />
-                    <input
+                    <input aria-label={`CA score out of 30 for course ${i + 1}`}
                       type="number"
                       min={0}
                       max={30}
@@ -437,7 +437,7 @@ function CgpaPage() {
                       }
                       className="col-span-2 rounded-md bg-surface/60 px-2 py-1.5 text-center text-sm outline-none"
                     />
-                    <input
+                    <input aria-label={`Exam score out of 70 for course ${i + 1}`}
                       type="number"
                       min={0}
                       max={70}

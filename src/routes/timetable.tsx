@@ -55,9 +55,9 @@ function TimetablePage() {
         <div className="glass mt-10 rounded-3xl p-6">
           <div className="flex flex-wrap gap-3 items-end">
             <select aria-label="Day" value={day} onChange={e => setDay(Number(e.target.value))} className="min-h-[44px] rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm">{DAYS.map((d,i) => <option key={d} value={i}>{d}</option>)}</select>
-            <input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject e.g. Mathematics" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
-            <input type="time" value={time} onChange={e => setTime(e.target.value)} className="min-h-[44px] rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm" />
-            <input value={goal} onChange={e => setGoal(e.target.value)} placeholder="Goal e.g. Past questions" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
+            <input aria-label="Subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject e.g. Mathematics" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
+            <input aria-label="Time" type="time" value={time} onChange={e => setTime(e.target.value)} className="min-h-[44px] rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm" />
+            <input aria-label="Goal" value={goal} onChange={e => setGoal(e.target.value)} placeholder="Goal e.g. Past questions" className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50" />
             <button onClick={add} className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> Add</button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

@@ -194,7 +194,7 @@ function ProjectsPage() {
             <ListTree className="h-4 w-4 text-primary" /> Research outline builder
           </h2>
           <div className="mt-4 flex flex-wrap gap-2">
-            <input
+            <input aria-label="Project topic"
               value={chosen}
               onChange={(e) => setChosen(e.target.value)}
               placeholder="Paste or type your project topic"

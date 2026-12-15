@@ -180,7 +180,7 @@ export function SiteHeader() {
                 <Search className="h-4 w-4 text-muted-foreground" />
               </button>
               {searchOpen && (
-                <input
+                <input aria-label="Search Augur"
                   autoFocus
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -246,7 +246,7 @@ export function SiteHeader() {
           <div role="dialog" aria-label="Menu" data-lenis-prevent="" className="relative mx-4 mt-2 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
             <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+              <input aria-label="Search Augur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
             </form>
 
             <nav aria-label="Main navigation" className="grid min-w-0 grid-cols-2 gap-2">

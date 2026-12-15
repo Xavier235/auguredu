@@ -87,7 +87,7 @@ function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; user
           Reset
         </button>
       </div>
-      <textarea
+      <textarea aria-label="Shared notes for the room"
         value={note}
         onChange={(e) => {
           setNote(e.target.value);
@@ -191,7 +191,7 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
       <div className="mt-2 space-y-2">
         {isOwner && (
           <div className="flex items-center gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none" />
+            <input aria-label="Group name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name" className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none" />
             <button type="button" onClick={saveName} disabled={busy} className="rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Save</button>
           </div>
         )}

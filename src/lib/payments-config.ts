@@ -60,7 +60,7 @@ export const PLANS: Record<
       "2,500 pts/month for Notes Market (1 pt = ₦1)",
       "Exam Countdown Plan (lecturer only)",
       "Theory Answer Marking (lecturer only)",
-      "Priority receipt review",
+      "Manual receipt review after bank transfer",
     ],
   },
   lecturer_yearly: {
@@ -73,10 +73,10 @@ export const PLANS: Record<
     perks: [
       "Everything in Lecturer Premium Monthly",
       "Save ₦66,000 vs monthly billing",
-      "Unlimited lecturer questions (fair use)",
+      "Unlimited lecturer questions",
       "Personal exam and semester coach",
       "Past-question walkthroughs on demand",
-      "Receipts approved within the hour",
+      "Receipt review usually within a few hours",
     ],
   },
   pro_monthly: {

@@ -125,7 +125,7 @@ function PricingPage() {
             <h2 className="font-display text-xl font-semibold">Have a referral code?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Enter it for 60% off selected plans.</p>
             <div className="mt-4 flex gap-2">
-              <input
+              <input aria-label="Referral code"
                 value={referral}
                 onChange={(e) => setReferral(e.target.value)}
                 placeholder="Enter code"

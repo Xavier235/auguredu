@@ -173,7 +173,7 @@ function AdminPage() {
                   </div>
                   <div className="text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · {u.id.slice(0, 8)}…</div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <select value={months[u.id] ?? ""} onChange={(e) => setMonths((m) => ({ ...m, [u.id]: e.target.value === "" ? "" : Number(e.target.value) }))} className="rounded-full border border-border bg-background px-3 py-1.5 text-xs">
+                    <select aria-label={`Subscription length for ${u.display_name || "Student"}`} value={months[u.id] ?? ""} onChange={(e) => setMonths((m) => ({ ...m, [u.id]: e.target.value === "" ? "" : Number(e.target.value) }))} className="rounded-full border border-border bg-background px-3 py-1.5 text-xs">
                       <option value="">Lifetime / none</option><option value="1">1 month</option><option value="3">3 months</option><option value="12">12 months</option>
                     </select>
                     <button disabled={busy} onClick={() => grant(u.id, "pro")} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">Grant Basic</button>

@@ -416,7 +416,7 @@ function ScholarshipsPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="text-xs text-muted-foreground">Level</label>
-              <select value={level} onChange={(e) => setLevel(e.target.value)} className={selectCls}>
+              <select aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)} className={selectCls}>
                 <option value="All">All levels</option>
                 <option value="Undergraduate">Undergraduate</option>
                 <option value="Postgraduate">Postgraduate</option>
@@ -425,14 +425,14 @@ function ScholarshipsPage() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground">Course / department</label>
-              <select value={course} onChange={(e) => setCourse(e.target.value)} className={selectCls}>
+              <select aria-label="Course / department" value={course} onChange={(e) => setCourse(e.target.value)} className={selectCls}>
                 <option value="All">All courses</option>
                 {COURSE_FILTERS.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>
               <label className="text-xs text-muted-foreground">State / region</label>
-              <select value={region} onChange={(e) => setRegion(e.target.value)} className={selectCls}>
+              <select aria-label="State / region" value={region} onChange={(e) => setRegion(e.target.value)} className={selectCls}>
                 <option value="All">All regions</option>
                 {REGION_FILTERS.map((r) => <option key={r} value={r}>{r}</option>)}
                 <option value="International">International</option>

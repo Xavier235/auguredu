@@ -516,6 +516,7 @@ function ExamPage() {
                 <button
                   key={i}
                   onClick={() => setIndex(i)}
+                  aria-label={`Go to question ${i + 1}`}
                   className={`min-h-[44px] min-w-[44px] rounded-md border text-[11px] font-semibold ${
                     i === index
                       ? "border-primary bg-primary text-primary-foreground"

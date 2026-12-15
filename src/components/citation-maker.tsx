@@ -35,9 +35,9 @@ export function CitationMaker() {
       <div className="text-sm font-semibold">Citation maker — APA & Harvard</div>
       <p className="mt-1 text-xs text-muted-foreground">For term papers and assignments. Type it once, copy it into your references.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-4">
-        <input className={inputCls} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author e.g. Adebayo T. O." />
-        <input className={inputCls} value={year} onChange={(e) => setYear(e.target.value)} placeholder="Year e.g. 2023" />
-        <input className={inputCls + " sm:col-span-2"} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title e.g. Cellular Biology" />
+        <input aria-label="Author" className={inputCls} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author e.g. Adebayo T. O." />
+        <input aria-label="Year" className={inputCls} value={year} onChange={(e) => setYear(e.target.value)} placeholder="Year e.g. 2023" />
+        <input aria-label="Title" className={inputCls + " sm:col-span-2"} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title e.g. Cellular Biology" />
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-xs">
         {(["book", "journal", "web"] as const).map((k) => (

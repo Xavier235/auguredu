@@ -227,7 +227,7 @@ export function AugurBubble() {
           <div className="border-t border-border p-3">
             <div className="mb-2"><ReplyStylePicker value={style} onChange={setStyle} /></div>
             <div className="flex items-center gap-2">
-              <input
+              <input aria-label="Ask Augur anything"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {

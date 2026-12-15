@@ -162,7 +162,7 @@ function AdminPayments() {
 
                 {r.status === "pending" && (
                   <div className="mt-3 space-y-2 border-t border-border pt-3">
-                    <input
+                    <input aria-label="Optional note to user"
                       value={notes[r.id] ?? ""}
                       onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                       placeholder="Optional note to user"

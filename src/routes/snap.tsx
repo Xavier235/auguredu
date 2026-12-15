@@ -114,7 +114,7 @@ function SnapPage() {
             </div>
           )}
           <label className="mt-4 block text-xs text-muted-foreground">Type the question too (helps Augur read it)</label>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="e.g. Solve 2x + 6 = 14" className="mt-1 w-full rounded-2xl border border-border bg-background p-4 text-sm" />
+          <textarea aria-label="Type the question too" value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="e.g. Solve 2x + 6 = 14" className="mt-1 w-full rounded-2xl border border-border bg-background p-4 text-sm" />
           <button onClick={solve} disabled={busy} className="mt-4 w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy ? "Solving..." : "Solve step-by-step"}
           </button>

@@ -313,7 +313,7 @@ function SearchPage() {
         <div className="relative mt-8">
           <div className="flex items-center gap-2 rounded-full border border-border bg-background/60 px-4 py-2">
             <Search className="h-4 w-4 text-muted-foreground" />
-            <input
+            <input aria-label="Search Augur"
               ref={inputRef}
               autoFocus
               value={value}

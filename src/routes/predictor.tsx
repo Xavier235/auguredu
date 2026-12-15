@@ -217,7 +217,7 @@ function PredictorPage() {
             <label className="text-sm font-medium text-muted-foreground">
               Target university
             </label>
-            <input
+            <input aria-label="Target university"
               value={uniQuery}
               onChange={(e) => {
                 const v = e.target.value;
@@ -263,7 +263,7 @@ function PredictorPage() {
                 ))}
               </div>
             )}
-            <select
+            <select aria-label="Target university"
               value={input.universityId}
               onChange={(e) => update("universityId", e.target.value)}
               className="mt-3 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm font-medium text-foreground focus:border-primary focus:outline-none"
@@ -294,7 +294,7 @@ function PredictorPage() {
               </label>
               {useCustomUniversity && (
                 <div className="flex gap-2">
-                  <input value={customUniversity} onChange={(e) => { setCustomUniversity(e.target.value); update("universityId", "custom-uni"); }} list="predictor-university-options" placeholder="e.g. University of Lagos — or type yours" className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary" />
+                  <input aria-label="Custom university" value={customUniversity} onChange={(e) => { setCustomUniversity(e.target.value); update("universityId", "custom-uni"); }} list="predictor-university-options" placeholder="e.g. University of Lagos — or type yours" className="flex-1 rounded-xl border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-primary" />
                   <button type="button" onClick={async () => { const v = customUniversity.trim(); if (!v) return; try { window.localStorage.setItem("auguredu_my_university", v); } catch {} if (user) { await supabase.from("profiles").update({ school: v }).eq("id", user.id); toast.success("Saved to your profile"); } else { toast.success("Saved on this device"); } }} className="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">Save to profile</button>
                 </div>
               )}
@@ -333,7 +333,7 @@ function PredictorPage() {
                   <div className="mb-1.5 text-xs text-muted-foreground">
                     {O_LEVEL_LABELS[i]}
                   </div>
-                  <select
+                  <select aria-label={O_LEVEL_LABELS[i]}
                     value={g}
                     onChange={(e) => updateGrade(i, e.target.value as OLevelGrade)}
                     className="w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm font-medium text-foreground focus:border-primary focus:outline-none"
@@ -494,7 +494,7 @@ function SliderField({
           <span className="text-sm font-normal text-muted-foreground">{suffix}</span>
         </span>
       </div>
-      <input
+      <input aria-label={label}
         type="range"
         min={min}
         max={max}

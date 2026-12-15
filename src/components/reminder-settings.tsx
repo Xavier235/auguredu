@@ -154,19 +154,19 @@ export function ReminderSettings() {
       <div className="rounded-2xl border border-border/60 p-4 space-y-3">
         <p className="text-sm font-medium">Add a reminder</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <input
+          <input aria-label="Reminder title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title e.g. Morning quiz"
             className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50"
           />
-          <input
+          <input aria-label="Reminder time"
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
             className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm"
           />
-          <input
+          <input aria-label="Reminder note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Note e.g. 10 questions before school"

@@ -265,7 +265,7 @@ function UpgradePage() {
 
             <div className="mt-5">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Referral code (optional)</span>
-              <input
+              <input aria-label="Referral code (optional)"
                 value={referral}
                 onChange={(e) => setReferral(e.target.value)}
                 placeholder="Enter code"

@@ -446,7 +446,7 @@ export function ChatComposer({
           </>
         ) : null}
         <div className="flex min-h-[44px] min-w-0 flex-1 items-center rounded-full bg-[#202C33] px-3 sm:px-4">
-          <textarea
+          <textarea aria-label="Message"
             ref={taRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}

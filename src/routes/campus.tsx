@@ -819,7 +819,7 @@ function CampusPage() {
 
         <div className="mt-3 flex items-center gap-3 rounded-full bg-[#202C33] px-4 py-1.5 shadow-inner">
           <Search className="h-5 w-5 shrink-0 text-[#8696A0]" />
-          <input
+          <input aria-label="Search people and groups"
             ref={searchRef}
             value={chatQuery}
             onChange={(e) => setChatQuery(e.target.value)}
@@ -1077,7 +1077,7 @@ function CampusPage() {
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
-                    <input
+                    <input aria-label="Search groups"
                       value={groupQuery}
                       onChange={(e) => setGroupQuery(e.target.value)}
                       placeholder="Search by name, topic, school or department"
@@ -1247,11 +1247,11 @@ function CampusPage() {
               <button type="button" onClick={() => setShowCreate(false)} className="rounded-full p-2 text-white/60 hover:bg-white/10" aria-label="Close new group">×</button>
             </div>
             <div className="mt-4 grid gap-3">
-              <input value={newGroup.name} onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} placeholder="Group name, e.g. CSC 201 night readers" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
-              <input value={newGroup.topic} onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })} placeholder="What you are studying" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+              <input aria-label="Group name" value={newGroup.name} onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} placeholder="Group name, e.g. CSC 201 night readers" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+              <input aria-label="What you are studying" value={newGroup.topic} onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })} placeholder="What you are studying" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
               <div className="grid gap-3 sm:grid-cols-2">
-                <input value={newGroup.meeting_place} onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })} placeholder="Meeting place, e.g. Main library" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
-                <input value={newGroup.meeting_time} onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })} placeholder="Meeting time, e.g. Tue and Thu 6pm" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+                <input aria-label="Meeting place" value={newGroup.meeting_place} onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })} placeholder="Meeting place, e.g. Main library" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+                <input aria-label="Meeting time" value={newGroup.meeting_time} onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })} placeholder="Meeting time, e.g. Tue and Thu 6pm" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
               </div>
               <button onClick={createGroup} disabled={creating} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#00A884] px-5 py-3 text-sm font-bold text-[#06251F] disabled:opacity-60">
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create group

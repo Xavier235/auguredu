@@ -996,7 +996,7 @@ function ChatPage() {
                   📸
                 </button>
                 <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
-                <textarea
+                <textarea aria-label="Message Augur"
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => {
