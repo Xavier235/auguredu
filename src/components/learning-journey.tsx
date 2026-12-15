@@ -26,11 +26,10 @@ export function LearningJourney() {
       try {
         const { data } = await supabase.from("study_profiles").select("track, department, level, school, created_at").eq("user_id", user.id).maybeSingle();
         const d: any = data ?? {};
-        let examDate: string | null = null;
-        try {
-          const { data: prof } = await supabase.from("profiles").select("exam_date").eq("id", user.id).maybeSingle();
-          examDate = (prof as any)?.exam_date ?? null;
-        } catch {}
+        // profiles has no exam_date column (verified live: 42703 column does
+        // not exist) - exam dates come from the timetable lookup below, so
+        // examDate stays null here rather than firing a query that always 400s.
+        const examDate: string | null = null;
         const profile: any = { study_type: d.track, track: d.track, level: d.level, department: d.department, school: d.school, created_at: d.created_at, exam_date: examDate };
         const daysActive = d.created_at ? Math.max(0, Math.floor((Date.now() - new Date(d.created_at).getTime()) / 86400000)) : null;
         const sug = inferAcademicStage(profile, { examDate, daysActive });

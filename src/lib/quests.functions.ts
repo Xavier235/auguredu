@@ -48,7 +48,7 @@ function isMissingSchema(error: any): boolean {
 
 /**
  * Per-student adaptation context (v57): the profile stage
- * (study_type/track + level) plus recent quest performance.
+ * (track/level from study_profiles, level from profiles) plus recent quest performance.
  * University 100 gets foundation questions; University 200+ gets harder,
  * course-specific questions; JAMB/WAEC/NECO gets exam-hard sets.
  * Weak subjects are prioritised; strong students get very-hard sets.
@@ -58,12 +58,13 @@ export async function getAdaptContext(admin: any, userId: string) {
   let track = "university";
   let level: string | null = null;
   try {
+    // profiles has no study_type/track columns (they live on study_profiles,
+    // read just below) - selecting them here always 400s. Only level is on profiles.
     const { data: profile } = await admin
       .from("profiles")
-      .select("study_type,track,level")
+      .select("level")
       .eq("id", userId)
       .maybeSingle();
-    track = String((profile as any)?.study_type || (profile as any)?.track || "university");
     level = ((profile as any)?.level ?? null) as string | null;
   } catch {
     // Profile read failed — fall back to university defaults.
