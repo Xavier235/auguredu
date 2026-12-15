@@ -113,7 +113,7 @@ export function AppSplash() {
           <span className="app-splash__shine-sweep" />
           <img
             src="/icon-512.png"
-            alt=""
+            alt="Augur.edu"
             draggable={false}
             className="app-splash__icon"
           />

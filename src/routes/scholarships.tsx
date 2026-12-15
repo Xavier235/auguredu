@@ -406,7 +406,7 @@ function ScholarshipsPage() {
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground"><GraduationCap className="h-3 w-3 text-primary" /> Scholarship finder — verified, no fake deadlines</div>
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs text-muted-foreground"><GraduationCap className="h-3 w-3 text-primary" /> Scholarship finder — checked against each funder's page</div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Scholarships</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Nigerian and international scholarships, checked against each funder&apos;s own page. If a deadline isn&apos;t published, we say so — always confirm on the official page before you apply.</p>
           {profileNote && <p className="mt-2 text-xs text-primary">{profileNote} <Link to="/profile" className="underline">Update your level</Link></p>}

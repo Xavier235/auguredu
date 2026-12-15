@@ -23,6 +23,7 @@ function Page() {
           <p><strong className="text-white">How do I pay?</strong> Choose a plan on the Pricing page. Paystack (test mode in this build) or bank transfer to the Opay details shown there — include your AUG reference code in the narration so we can match it fast.</p>
           <p><strong className="text-white">Can guests use everything?</strong> Yes — Predictor, Quiz and Course notes work without sign-in. Sign in to save history, unlock AI explanations and track progress.</p>
           <p><strong className="text-white">Contact support:</strong> email ayindeadebola9@gmail.com with your account email and reference code (if you paid). We reply within 1-2 business days.</p>
+          <p><strong className="text-white">How do I delete my data?</strong> Delete saved predictions anytime from your profile. To request deletion of your account and associated data, email support from your account email.</p>
           <p><strong className="text-white">Keyboard tips:</strong> use the search bar in the header to jump to tools, and Ask Augur (bottom-right) for quick help on any page.</p>
 
         </div>

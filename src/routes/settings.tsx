@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, Play } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, Play, Trash2 } from "lucide-react";
 import { StudyProfileForm } from "@/components/study-profile-form";
 import { PageHero } from "@/components/page-hero";
 import { ReminderSettings } from "@/components/reminder-settings";
@@ -197,6 +197,26 @@ function SettingsPage() {
             <Button variant="outline" className="mt-4" onClick={replayTutorial}>
               <Play className="mr-2 h-3.5 w-3.5" /> Show tour again
             </Button>
+          </section>
+
+          <section className="glass rounded-3xl p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <Trash2 className="h-4 w-4 text-primary" /> Your data
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Delete saved predictions anytime from your{" "}
+              <Link to="/profile" className="underline underline-offset-4 hover:text-foreground">profile</Link>.
+              To request deletion of your account and associated data, email support from your account email — see{" "}
+              <Link to="/help" className="underline underline-offset-4 hover:text-foreground">Help &amp; contact</Link>.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button variant="outline" asChild>
+                <Link to="/profile">Open profile</Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/help">Help &amp; contact</Link>
+              </Button>
+            </div>
           </section>
 
           <section className="glass rounded-3xl p-6">
