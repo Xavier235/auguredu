@@ -19,10 +19,12 @@ function Page() {
         <h1 className="font-display text-4xl font-semibold">Privacy policy</h1>
         <div className="glass mt-8 rounded-3xl p-8 space-y-4 text-sm leading-relaxed text-muted-foreground">
 
-          <p>We store only what you need: your account email (via Supabase/Google sign-in), your profile details, saved predictions and study activity, so we can personalise your dashboard and history.</p>
-          <p>Support messages and payment receipts (e.g. bank transfer confirmations) are used only to activate your plan and help you.</p>
-          <p>You can delete saved predictions anytime from your profile, and request account deletion by contacting support. We do not sell your data.</p>
-          <p>Local quiz/planner history stays on your device unless you sign in.</p>
+          <p>We store your account email (via Supabase/Google sign-in), profile details, saved predictions, study activity, support messages and payment receipts (such as bank-transfer confirmations) to run your account, personalise your dashboard, activate plans you pay for and help you.</p>
+          <p>Your processors are Supabase (account/database/storage), Google sign-in, and Paystack or bank transfer for payments you choose. We do not sell your personal data.</p>
+          <p>Quiz/planner history stays on your device unless you are signed in.</p>
+          <p>You can delete saved predictions anytime from your profile, and you can email support from your account email to request account/data deletion. Contact: <a href="mailto:ayindeadebola9@gmail.com" className="underline hover:text-cyan-200">ayindeadebola9@gmail.com</a>.</p>
+          <p>After deletion, we keep only payment records needed for accounts/fraud.</p>
+          <p>AugurEdu is for users aged 13 and over. Under-18s should use AugurEdu with a parent/guardian or school permission, and payments should be made with that permission.</p>
 
         </div>
       </main>

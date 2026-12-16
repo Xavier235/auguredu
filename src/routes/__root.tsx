@@ -17,6 +17,7 @@ import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
 import { PwaPrompt } from "@/components/pwa-prompt";
+import { CookieBanner } from "@/components/cookie-banner";
 import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
@@ -187,6 +188,7 @@ function RootComponent() {
           <AugurBubble />
           <Onboarding />
           <PwaPrompt />
+          <CookieBanner />
           <ReminderChecker />
           <Toaster />
         </AuthProvider>

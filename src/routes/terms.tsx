@@ -22,6 +22,9 @@ function Page() {
           <p>Augur.edu provides educational predictions and practice material. Predictions are estimates, not official results from JAMB, WAEC, NECO or any university.</p>
           <p>Quiz questions are original practice items modelled on exam patterns — not past papers — and may differ from live papers.</p>
           <p>Premium plans (payable via Paystack or bank transfer) unlock features per the plan description at purchase. Test-mode payments use no real keys in this build.</p>
+          <p>Notes in the marketplace are submitted by sellers and remain their responsibility; check a note before you rely on it.</p>
+          <p>AugurEdu may remove content or accounts that break these terms or the law.</p>
+          <p>AugurEdu is for users aged 13 and over. Under-18s should use AugurEdu with a parent/guardian or school permission, and payments should be made with that permission.</p>
           <p>You are responsible for verifying cutoffs, deadlines and requirements with official sources before making decisions.</p>
 
         </div>

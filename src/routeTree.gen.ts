@@ -18,6 +18,7 @@ import { Route as CampusRouteImport } from './routes/campus'
 import { Route as CbtRouteImport } from './routes/cbt'
 import { Route as CgpaRouteImport } from './routes/cgpa'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CookiePolicyRouteImport } from './routes/cookie-policy'
 import { Route as CoursePassRouteImport } from './routes/course-pass'
 import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ExamRouteImport } from './routes/exam'
@@ -34,6 +35,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ScholarshipsRouteImport } from './routes/scholarships'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -100,6 +102,11 @@ const CgpaRoute = CgpaRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CookiePolicyRoute = CookiePolicyRouteImport.update({
+  id: '/cookie-policy',
+  path: '/cookie-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoursePassRoute = CoursePassRouteImport.update({
@@ -180,6 +187,11 @@ const QuestsRoute = QuestsRouteImport.update({
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScholarshipsRoute = ScholarshipsRouteImport.update({
@@ -303,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/cookie-policy': typeof CookiePolicyRoute
   '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
@@ -319,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/projects': typeof ProjectsRoute
   '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -352,6 +366,7 @@ export interface FileRoutesByTo {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/cookie-policy': typeof CookiePolicyRoute
   '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
@@ -368,6 +383,7 @@ export interface FileRoutesByTo {
   '/projects': typeof ProjectsRoute
   '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -402,6 +418,7 @@ export interface FileRoutesById {
   '/cbt': typeof CbtRoute
   '/cgpa': typeof CgpaRoute
   '/chat': typeof ChatRoute
+  '/cookie-policy': typeof CookiePolicyRoute
   '/course-pass': typeof CoursePassRoute
   '/courses': typeof CoursesRoute
   '/exam': typeof ExamRoute
@@ -418,6 +435,7 @@ export interface FileRoutesById {
   '/projects': typeof ProjectsRoute
   '/quests': typeof QuestsRouteWithChildren
   '/quiz': typeof QuizRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/scholarships': typeof ScholarshipsRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -453,6 +471,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/cookie-policy'
     | '/course-pass'
     | '/courses'
     | '/exam'
@@ -469,6 +488,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/quests'
     | '/quiz'
+    | '/refund-policy'
     | '/scholarships'
     | '/search'
     | '/settings'
@@ -502,6 +522,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/cookie-policy'
     | '/course-pass'
     | '/courses'
     | '/exam'
@@ -518,6 +539,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/quests'
     | '/quiz'
+    | '/refund-policy'
     | '/scholarships'
     | '/search'
     | '/settings'
@@ -551,6 +573,7 @@ export interface FileRouteTypes {
     | '/cbt'
     | '/cgpa'
     | '/chat'
+    | '/cookie-policy'
     | '/course-pass'
     | '/courses'
     | '/exam'
@@ -567,6 +590,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/quests'
     | '/quiz'
+    | '/refund-policy'
     | '/scholarships'
     | '/search'
     | '/settings'
@@ -601,6 +625,7 @@ export interface RootRouteChildren {
   CbtRoute: typeof CbtRoute
   CgpaRoute: typeof CgpaRoute
   ChatRoute: typeof ChatRoute
+  CookiePolicyRoute: typeof CookiePolicyRoute
   CoursePassRoute: typeof CoursePassRoute
   CoursesRoute: typeof CoursesRoute
   ExamRoute: typeof ExamRoute
@@ -617,6 +642,7 @@ export interface RootRouteChildren {
   ProjectsRoute: typeof ProjectsRoute
   QuestsRoute: typeof QuestsRouteWithChildren
   QuizRoute: typeof QuizRoute
+  RefundPolicyRoute: typeof RefundPolicyRoute
   ScholarshipsRoute: typeof ScholarshipsRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -700,6 +726,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cookie-policy': {
+      id: '/cookie-policy'
+      path: '/cookie-policy'
+      fullPath: '/cookie-policy'
+      preLoaderRoute: typeof CookiePolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/course-pass': {
@@ -812,6 +845,13 @@ declare module '@tanstack/react-router' {
       path: '/quiz'
       fullPath: '/quiz'
       preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/scholarships': {
@@ -1023,6 +1063,7 @@ const rootRouteChildren: RootRouteChildren = {
   CbtRoute: CbtRoute,
   CgpaRoute: CgpaRoute,
   ChatRoute: ChatRoute,
+  CookiePolicyRoute: CookiePolicyRoute,
   CoursePassRoute: CoursePassRoute,
   CoursesRoute: CoursesRoute,
   ExamRoute: ExamRoute,
@@ -1039,6 +1080,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsRoute: ProjectsRoute,
   QuestsRoute: QuestsRouteWithChildren,
   QuizRoute: QuizRoute,
+  RefundPolicyRoute: RefundPolicyRoute,
   ScholarshipsRoute: ScholarshipsRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,

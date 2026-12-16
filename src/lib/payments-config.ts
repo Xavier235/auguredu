@@ -53,7 +53,7 @@ export const PLANS: Record<
     featured: true,
     perks: [
       "Everything in Basic + Premium Toolbox",
-      "Lecturer chat with Augur — 30 questions a day",
+      "Lecturer chat with Augur — unlimited questions",
       "WAEC, NECO and JAMB drill modes",
       "Live web look-ups for fresh exam news",
       "Worked examples and step-by-step solutions",
