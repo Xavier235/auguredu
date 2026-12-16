@@ -22,7 +22,7 @@ function Page() {
           <p>We store only what you need: your account email (via Supabase/Google sign-in), your profile details, saved predictions and study activity, so we can personalise your dashboard and history.</p>
           <p>Support messages and payment receipts (e.g. bank transfer confirmations) are used only to activate your plan and help you.</p>
           <p>You can delete saved predictions anytime from your profile, and request account deletion by contacting support. We do not sell your data.</p>
-          <p>Analytics: basic usage counts help us improve the product. Local quiz/planner history stays on your device unless you sign in.</p>
+          <p>Local quiz/planner history stays on your device unless you sign in.</p>
 
         </div>
       </main>
