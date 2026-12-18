@@ -4,37 +4,133 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/hooks/use-theme";
+import { useReplyStyle } from "@/hooks/use-reply-style";
+import { REPLY_STYLES, type ReplyStyle } from "@/lib/reply-style";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, Play, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, Play, Trash2, UserRound, Palette, MessageSquareText, Scale, LifeBuoy, Cookie } from "lucide-react";
 import { StudyProfileForm } from "@/components/study-profile-form";
 import { PageHero } from "@/components/page-hero";
 import { ReminderSettings } from "@/components/reminder-settings";
 import { PushSettings } from "@/components/push-settings";
+import { TwoFactorSettings } from "@/components/two-factor-settings";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
       { title: "Account settings — Augur.edu" },
-      { name: "description", content: "Update your password, manage your account and sign out." },
+      { name: "description", content: "Update your profile, security, two-factor sign-in, notifications and preferences." },
     ],
   }),
   component: SettingsPage,
 });
 
+const PROFILE_LEVELS = ["Prospective (JAMB)", "100L", "200L", "300L", "400L", "500L", "600L", "Graduate"];
+const SUPPORT_EMAIL = "ayindeadebola9@gmail.com";
+
+const JUMP_LINKS: { href: string; label: string }[] = [
+  { href: "#account", label: "Account" },
+  { href: "#profile-basics", label: "Profile" },
+  { href: "#security", label: "Security & 2FA" },
+  { href: "#study-profile", label: "Study profile" },
+  { href: "#preferences", label: "Preferences" },
+  { href: "#privacy-help", label: "Privacy & help" },
+  { href: "#session", label: "Session" },
+];
+
 function SettingsPage() {
   const { user, loading, signOut } = useAuth();
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
+  const [replyStyle, setReplyStyle] = useReplyStyle();
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Profile basics (profiles table row) — same fields and save path as /profile.
+  const [profileForm, setProfileForm] = useState({ display_name: "", username: "", level: "", bio: "" });
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [usernameError, setUsernameError] = useState("");
+
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
   }, [loading, user, navigate]);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    (async () => {
+      const { data } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (!alive) return;
+      const p = data as any;
+      setProfileForm({
+        display_name: p?.display_name ?? user.user_metadata?.display_name ?? "",
+        username: p?.username ?? "",
+        level: p?.level ?? "",
+        bio: p?.bio ?? "",
+      });
+      setProfileLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [user]);
+
+  const saveProfileBasics = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const username = profileForm.username.trim().replace(/^@/, "").toLowerCase();
+    setUsernameError("");
+    if (!/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)) {
+      setUsernameError("Use 3–24 lowercase letters, numbers or underscores.");
+      toast.error("That username is not valid.");
+      return;
+    }
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("username", username)
+      .neq("id", user.id)
+      .maybeSingle();
+    if (existing) {
+      setUsernameError("That username is already taken.");
+      toast.error("That username is already taken.");
+      return;
+    }
+    setProfileSaving(true);
+    const payload = {
+      id: user.id,
+      display_name: profileForm.display_name.trim() || null,
+      username,
+      level: profileForm.level || null,
+      bio: profileForm.bio.trim() || null,
+    };
+    // Update-then-insert, exactly like the profile page save.
+    let error: any = null;
+    const { data: updatedRows, error: updateErr } = await supabase
+      .from("profiles")
+      .update({ display_name: payload.display_name, username: payload.username, level: payload.level, bio: payload.bio })
+      .eq("id", user.id)
+      .select("id");
+    if (updateErr) {
+      error = updateErr;
+    } else if (!updatedRows || updatedRows.length === 0) {
+      const { error: insertErr } = await supabase.from("profiles").insert(payload);
+      error = insertErr;
+    }
+    setProfileSaving(false);
+    if (error) {
+      const msg = error.code === "23505" ? "That username is already taken." : error.message;
+      setUsernameError(msg);
+      toast.error(msg);
+      return;
+    }
+    setProfileForm((f) => ({ ...f, username }));
+    toast.success("Profile saved");
+  };
 
   const updatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,6 +165,24 @@ function SettingsPage() {
     navigate({ to: "/home-preview" });
   };
 
+  const showCookieNoticeAgain = () => {
+    try { localStorage.removeItem("auguredu_cookie_notice_acknowledged"); } catch {}
+    try { window.dispatchEvent(new Event("auguredu:show-cookie-notice")); } catch {}
+    toast.success("Cookie notice shown again");
+  };
+
+  const signInProviders = Array.from(
+    new Set(
+      [
+        user?.app_metadata?.provider,
+        ...(((user as any)?.identities ?? []) as any[]).map((i) => i.provider),
+      ].filter(Boolean) as string[],
+    ),
+  );
+  const signInMethodLabel = signInProviders.length
+    ? signInProviders.map((p) => (p === "email" ? "Email & password" : p === "google" ? "Google" : p)).join(" + ")
+    : "—";
+
   return (
     <div className="bg-grid min-h-screen">
       <SiteHeader />
@@ -84,12 +198,24 @@ function SettingsPage() {
             align="left"
             eyebrow="Your account"
             title={<>Account <span className="text-gradient">settings</span></>}
-            lede={<>Manage your login, password and session.</>}
+            lede={<>Your profile, security, study details, notifications and preferences — all in one place.</>}
           />
         </div>
 
+        <nav aria-label="Settings sections" className="mt-6 flex flex-wrap gap-2">
+          {JUMP_LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              className="rounded-full border border-border bg-surface/50 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground"
+            >
+              {l.label}
+            </a>
+          ))}
+        </nav>
+
         <div className="mt-8 grid gap-6">
-          <section className="glass rounded-3xl p-6">
+          <section id="account" className="glass scroll-mt-28 rounded-3xl p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <Mail className="h-4 w-4 text-primary" /> Account
             </h2>
@@ -97,6 +223,10 @@ function SettingsPage() {
               <div className="flex items-center justify-between border-b border-border/40 pb-2">
                 <dt className="text-muted-foreground">Email</dt>
                 <dd className="font-medium">{user?.email}</dd>
+              </div>
+              <div className="flex items-center justify-between border-b border-border/40 pb-2">
+                <dt className="text-muted-foreground">Sign-in method</dt>
+                <dd className="font-medium">{signInMethodLabel}</dd>
               </div>
               <div className="flex items-center justify-between border-b border-border/40 pb-2">
                 <dt className="text-muted-foreground">User ID</dt>
@@ -111,7 +241,123 @@ function SettingsPage() {
             </dl>
           </section>
 
-          <section className="glass rounded-3xl p-6">
+          <section id="profile-basics" className="glass scroll-mt-28 rounded-3xl p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <UserRound className="h-4 w-4 text-primary" /> Profile basics
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              The name, username, level and bio people see on your profile. School, department and
+              study details are saved just below.
+            </p>
+            <form onSubmit={saveProfileBasics} className="mt-5 grid gap-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="display-name">Display name</Label>
+                  <Input
+                    id="display-name"
+                    value={profileForm.display_name}
+                    onChange={(e) => setProfileForm({ ...profileForm, display_name: e.target.value })}
+                    placeholder="Your name"
+                    disabled={profileLoading}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    value={profileForm.username}
+                    onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                    placeholder="username"
+                    disabled={profileLoading}
+                  />
+                  {usernameError && <p className="text-xs text-destructive">{usernameError}</p>}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-level">Level</Label>
+                <select
+                  id="profile-level"
+                  value={profileForm.level}
+                  onChange={(e) => setProfileForm({ ...profileForm, level: e.target.value })}
+                  disabled={profileLoading}
+                  className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                >
+                  <option value="">Choose your level</option>
+                  {PROFILE_LEVELS.map((l) => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bio">Bio</Label>
+                <textarea
+                  id="bio"
+                  value={profileForm.bio}
+                  onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                  placeholder="A line about you and what you're studying"
+                  rows={3}
+                  disabled={profileLoading}
+                  className="w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <Button type="submit" disabled={profileSaving || profileLoading}>
+                  {profileSaving ? "Saving…" : "Save profile"}
+                </Button>
+              </div>
+            </form>
+          </section>
+
+          <section id="security" className="glass scroll-mt-28 rounded-3xl p-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+              <ShieldCheck className="h-4 w-4 text-primary" /> Security &amp; two-factor sign-in
+            </h2>
+            <div className="mt-5">
+              <TwoFactorSettings />
+            </div>
+            <div className="mt-8 border-t border-border/40 pt-6">
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+                <KeyRound className="h-4 w-4 text-primary" /> Change password
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Use at least 6 characters. You'll stay signed in on this device. Accounts that only
+                sign in with Google don't have an AugurEdu password to change here.
+              </p>
+              <form onSubmit={updatePassword} className="mt-5 grid gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pw">New password</Label>
+                  <Input
+                    id="pw"
+                    type="password"
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    placeholder="••••••••"
+                    minLength={6}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pw2">Confirm password</Label>
+                  <Input
+                    id="pw2"
+                    type="password"
+                    value={pw2}
+                    onChange={(e) => setPw2(e.target.value)}
+                    placeholder="••••••••"
+                    minLength={6}
+                    required
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <Button type="submit" disabled={busy}>
+                    {busy ? "Updating…" : "Update password"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section id="study-profile" className="glass scroll-mt-28 rounded-3xl p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <Users className="h-4 w-4 text-primary" /> Study profile
             </h2>
@@ -123,67 +369,120 @@ function SettingsPage() {
             </div>
           </section>
 
-          <section className="glass rounded-3xl p-6">
+          <section id="preferences" className="glass scroll-mt-28 rounded-3xl p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-              <KeyRound className="h-4 w-4 text-primary" /> Change password
+              <Palette className="h-4 w-4 text-primary" /> Preferences &amp; notifications
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Use at least 6 characters. You'll stay signed in on this device.
-            </p>
-            <form onSubmit={updatePassword} className="mt-5 grid gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="pw">New password</Label>
-                <Input
-                  id="pw"
-                  type="password"
-                  value={pw}
-                  onChange={(e) => setPw(e.target.value)}
-                  placeholder="••••••••"
-                  minLength={6}
-                  required
-                />
+
+            <div className="mt-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Appearance</p>
+                  <p className="text-xs text-muted-foreground">Light or dark theme on this device.</p>
+                </div>
+                <div className="flex rounded-full border border-border p-1" role="group" aria-label="Appearance">
+                  {(["light", "dark"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTheme(t)}
+                      aria-pressed={theme === t}
+                      className={`rounded-full px-4 py-1.5 text-xs font-medium capitalize ${
+                        theme === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="pw2">Confirm password</Label>
-                <Input
-                  id="pw2"
-                  type="password"
-                  value={pw2}
-                  onChange={(e) => setPw2(e.target.value)}
-                  placeholder="••••••••"
-                  minLength={6}
-                  required
-                />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-5">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-sm font-medium">
+                    <MessageSquareText className="h-4 w-4 text-primary" /> How Augur replies
+                  </p>
+                  <p className="text-xs text-muted-foreground">Used in Augur chat on this device.</p>
+                </div>
+                <select
+                  value={replyStyle}
+                  onChange={(e) => setReplyStyle(e.target.value as ReplyStyle)}
+                  aria-label="How Augur replies"
+                  className="rounded-full border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+                >
+                  {(Object.keys(REPLY_STYLES) as ReplyStyle[]).map((k) => (
+                    <option key={k} value={k}>{REPLY_STYLES[k].label}</option>
+                  ))}
+                </select>
               </div>
-              <div className="md:col-span-2">
-                <Button type="submit" disabled={busy}>
-                  {busy ? "Updating…" : "Update password"}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-5">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-sm font-medium">
+                    <Cookie className="h-4 w-4 text-primary" /> Cookie notice
+                  </p>
+                  <p className="text-xs text-muted-foreground">Show the short cookie notice again.</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={showCookieNoticeAgain}>
+                  Show again
                 </Button>
               </div>
-            </form>
-          </section>
+            </div>
 
-          <section className="glass rounded-3xl p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-              <BellRing className="h-4 w-4 text-primary" /> Push notifications
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Real Web Push — arrives even when Augur is closed.
-            </p>
-            <div className="mt-5">
-              <PushSettings />
+            <div className="mt-8 border-t border-border/40 pt-6">
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+                <BellRing className="h-4 w-4 text-primary" /> Push notifications
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Real Web Push — arrives even when Augur is closed.
+              </p>
+              <div className="mt-5">
+                <PushSettings />
+              </div>
+            </div>
+
+            <div className="mt-8 border-t border-border/40 pt-6">
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+                <BellRing className="h-4 w-4 text-primary" /> Study &amp; prediction reminders
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Daily quiz + timetable + prediction reminders in this app.
+              </p>
+              <div className="mt-5">
+                <ReminderSettings />
+              </div>
             </div>
           </section>
 
-          <section className="glass rounded-3xl p-6">
+          <section id="privacy-help" className="glass scroll-mt-28 rounded-3xl p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-              <BellRing className="h-4 w-4 text-primary" /> Study & prediction reminders
+              <Scale className="h-4 w-4 text-primary" /> Privacy, policies &amp; help
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Daily quiz + timetable + prediction reminders in this app.
+              How AugurEdu handles your data, payments and cookies — and how to reach support.
             </p>
-            <div className="mt-5">
-              <ReminderSettings />
+            <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <Link to="/privacy" className="rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50">
+                Privacy policy
+              </Link>
+              <Link to="/terms" className="rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50">
+                Terms of use
+              </Link>
+              <Link to="/refund-policy" className="rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50">
+                Refund policy
+              </Link>
+              <Link to="/cookie-policy" className="rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50">
+                Cookie policy
+              </Link>
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50"
+              >
+                Email support: {SUPPORT_EMAIL}
+              </a>
+              <Link to="/help" className="inline-flex items-center gap-2 rounded-2xl border border-border/60 bg-surface/40 px-4 py-3 hover:border-primary/50">
+                <LifeBuoy className="h-4 w-4 text-primary" /> Help &amp; contact
+              </Link>
             </div>
           </section>
 
@@ -192,7 +491,7 @@ function SettingsPage() {
               <Play className="h-4 w-4 text-primary" /> Help tour
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Show the first-login tour again — Predictor, Course notes, Exams & Quiz, Campus and Homework.
+              Show the first-login tour again — Predictor, Course notes, Exams &amp; Quiz, Campus and Homework.
             </p>
             <Button variant="outline" className="mt-4" onClick={replayTutorial}>
               <Play className="mr-2 h-3.5 w-3.5" /> Show tour again
@@ -219,7 +518,7 @@ function SettingsPage() {
             </div>
           </section>
 
-          <section className="glass rounded-3xl p-6">
+          <section id="session" className="glass scroll-mt-28 rounded-3xl p-6">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
               <LogOut className="h-4 w-4 text-accent" /> Session
             </h2>

@@ -11,6 +11,10 @@ export function CookieBanner() {
     try {
       if (localStorage.getItem(STORAGE_KEY)) setAcknowledged(true);
     } catch {}
+    // Settings offers "show again" so people can re-read the notice.
+    const showAgain = () => setAcknowledged(false);
+    window.addEventListener("auguredu:show-cookie-notice", showAgain);
+    return () => window.removeEventListener("auguredu:show-cookie-notice", showAgain);
   }, []);
 
   const acknowledge = () => {

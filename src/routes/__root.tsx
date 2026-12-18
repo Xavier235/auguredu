@@ -18,6 +18,7 @@ import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
 import { PwaPrompt } from "@/components/pwa-prompt";
 import { CookieBanner } from "@/components/cookie-banner";
+import { MfaChallengeGate } from "@/components/mfa-challenge-gate";
 import { ReminderChecker } from "@/components/reminder-checker";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
@@ -205,6 +206,7 @@ function RootComponent() {
           <PwaPrompt />
           <CookieBanner />
           <ReminderChecker />
+          <MfaChallengeGate />
           <Toaster />
         </AuthProvider>
       </ThemeProvider>
