@@ -127,6 +127,52 @@ export const Route = createFileRoute("/api/paystack/webhook")({
               // a signed webhook for the wrong amount, wrong currency, or a
               // different user's metadata must not activate premium.
               const currency = String(data.currency ?? "").toUpperCase();
+              // Phase 2 wallet credits: points packs and cash note sales are
+              // credited here (service role) after signature verification, so
+              // popup onSuccess alone can never mint points or seller cash.
+              const guardFailed = () =>
+                new Response(JSON.stringify({ received: true, ignored: true, reason: "guard_failed" }), { status: 200, headers: { "Content-Type": "application/json" } });
+              if (String(meta.kind || "").trim() === "points_purchase") {
+                const pts = Number(meta.points);
+                const amountOk = Number.isFinite(amountKobo) && Number.isInteger(pts) && pts >= 1 && pts <= 1500 &&
+                  amountKobo >= pts * 100 && amountKobo <= Math.round(pts * 100 * 1.06);
+                if (!userIdMeta || currency !== "NGN" || !amountOk) {
+                  console.warn("[paystack webhook] points_purchase guard failed; not crediting", ref, { currency, amountKobo, points: meta.points, userIdMeta });
+                  return guardFailed();
+                }
+                const { error: creditError } = await admin.rpc("credit_points_purchase", {
+                  p_user_id: userIdMeta, p_points: pts, p_amount_naira: pts, p_reference: ref,
+                });
+                if (creditError) {
+                  console.error("[paystack webhook] points credit failed", ref, creditError.message);
+                  return new Response(JSON.stringify({ error: "points credit failed" }), { status: 500, headers: { "Content-Type": "application/json" } });
+                }
+                return new Response(JSON.stringify({ received: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+              }
+              if (meta.listing) {
+                const listingId = String(meta.listing).trim();
+                const uuidOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(listingId);
+                if (!userIdMeta || !uuidOk || currency !== "NGN") {
+                  console.warn("[paystack webhook] note sale guard failed; not crediting", ref, { currency, userIdMeta, listingId });
+                  return guardFailed();
+                }
+                const { data: listing } = await admin.from("notes_market_listings").select("id, price_naira, seller_id").eq("id", listingId).maybeSingle();
+                const price = Number(listing?.price_naira ?? 0);
+                const amountOk = price > 0 && Number.isFinite(amountKobo) &&
+                  amountKobo >= price * 100 && amountKobo <= Math.round(price * 100 * 1.06);
+                if (!listing || !amountOk || (listing.seller_id && String(listing.seller_id) === userIdMeta)) {
+                  console.warn("[paystack webhook] note sale guard failed; not crediting", ref, { currency, userIdMeta, listingId, price, sellerId: listing?.seller_id, amountKobo });
+                  return guardFailed();
+                }
+                const { error: creditError } = await admin.rpc("credit_verified_note_sale", {
+                  p_buyer_id: userIdMeta, p_listing_id: listingId, p_amount_naira: price, p_reference: ref,
+                });
+                if (creditError) {
+                  console.error("[paystack webhook] note sale credit failed", ref, creditError.message);
+                  return new Response(JSON.stringify({ error: "note sale credit failed" }), { status: 500, headers: { "Content-Type": "application/json" } });
+                }
+                return new Response(JSON.stringify({ received: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+              }
               const planForGuard = String(row?.plan || planRaw || "").trim();
               const knownPlan = (PLANS as Record<string, { priceNaira: number } | undefined>)[planForGuard];
               if (knownPlan) {

@@ -329,6 +329,164 @@ export const verifyPaystackPayment = createServerFn({ method: "POST" })
     }
   });
 
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function fetchVerifiedTransaction(reference: string) {
+  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${getSecretKey()}` },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.status || json.data?.status !== "success") {
+    return { ok: false as const, message: json.message || "Verification failed", data: json.data ?? null };
+  }
+  return { ok: true as const, message: "", data: json.data };
+}
+
+function amountWithinFeeMargin(amountKobo: number, expectedKobo: number): boolean {
+  return Number.isFinite(amountKobo) && amountKobo >= expectedKobo && amountKobo <= Math.round(expectedKobo * 1.06);
+}
+
+/**
+ * Verify a points-pack payment and credit points server-side.
+ * The credit goes through the service-role-only credit_points_purchase RPC,
+ * so the browser popup's onSuccess alone can no longer mint points.
+ * When Paystack is not configured this returns mock test_mode and credits
+ * nothing (the client keeps its device-local demo behaviour in that case).
+ */
+export const verifyPointsPurchasePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ reference: z.string().trim().min(5).max(64) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const reference = data.reference.trim();
+    const { userId } = context as unknown as { userId: string };
+
+    if (!isConfigured()) {
+      return { mock: true as const, status: "test_mode" as const, credited: false, duplicate: false, reference, points_balance: null as number | null, message: "Paystack not configured on the server — nothing was credited." };
+    }
+
+    const v = await fetchVerifiedTransaction(reference);
+    if (!v.ok) {
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, reference, points_balance: null as number | null, message: v.message };
+    }
+    const tx = v.data as any;
+    const metadata = tx.metadata ?? {};
+    const currency = String(tx.currency ?? "").toUpperCase();
+    const points = Number(metadata.points);
+    const amountKobo = Number(tx.amount ?? 0);
+    if (
+      currency !== "NGN" ||
+      String(metadata.user_id ?? "") !== userId ||
+      String(metadata.kind ?? "") !== "points_purchase" ||
+      !Number.isInteger(points) || points < 1 || points > 1500 ||
+      !amountWithinFeeMargin(amountKobo, points * 100)
+    ) {
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, reference, points_balance: null as number | null, message: "Payment verified, but it does not match this points purchase." };
+    }
+
+    try {
+      const admin = supabaseAdmin as any;
+      const { data: rows, error } = await admin.rpc("credit_points_purchase", {
+        p_user_id: userId, p_points: points, p_amount_naira: points, p_reference: reference,
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      const already = !!row?.already_credited;
+      return {
+        mock: false as const,
+        status: "success" as const,
+        credited: !already,
+        duplicate: already,
+        reference,
+        points_balance: row?.points_balance != null ? Number(row.points_balance) : null,
+        message: already ? "Points were already credited for this payment." : "Points credited to your wallet.",
+      };
+    } catch (e) {
+      console.error("[points purchase verify] credit failed", e);
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, reference, points_balance: null as number | null, message: "Payment verified, but the points could not be credited. Please contact support with this reference." };
+    }
+  });
+
+/**
+ * Verify a cash note purchase and credit the seller server-side.
+ * Price and seller are read from the listing row; the credit goes through
+ * the service-role-only credit_verified_note_sale RPC. A listing that only
+ * exists on this device (no database row) returns local_only so the client
+ * can still unlock it locally without any wallet credit.
+ */
+export const verifyNotePurchasePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ reference: z.string().trim().min(5).max(64), listingId: z.string().trim().min(1).max(128) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const reference = data.reference.trim();
+    const listingId = data.listingId.trim();
+    const { userId } = context as unknown as { userId: string };
+
+    if (!isConfigured()) {
+      return { mock: true as const, status: "test_mode" as const, credited: false, duplicate: false, local_only: false, reference, message: "Paystack not configured on the server — nothing was credited." };
+    }
+    const v = await fetchVerifiedTransaction(reference);
+    if (!v.ok) {
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: v.message };
+    }
+    const tx = v.data as any;
+    const metadata = tx.metadata ?? {};
+    const currency = String(tx.currency ?? "").toUpperCase();
+    const amountKobo = Number(tx.amount ?? 0);
+    if (
+      currency !== "NGN" ||
+      String(metadata.user_id ?? "") !== userId ||
+      String(metadata.listing ?? "") !== listingId
+    ) {
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: "Payment verified, but it does not match this note purchase." };
+    }
+
+    if (!UUID_RE.test(listingId)) {
+      return { mock: false as const, status: "local_only" as const, credited: false, duplicate: false, local_only: true, reference, message: "This note only exists on this device, so there is no seller wallet to credit." };
+    }
+
+    try {
+      const admin = supabaseAdmin as any;
+      const { data: listing, error: listingError } = await admin
+        .from("notes_market_listings")
+        .select("id, price_naira, seller_id")
+        .eq("id", listingId)
+        .maybeSingle();
+      if (listingError) throw new Error(listingError.message);
+      const price = Number(listing?.price_naira ?? 0);
+      if (!listing || price <= 0) {
+        return { mock: false as const, status: "local_only" as const, credited: false, duplicate: false, local_only: true, reference, message: "This note has no paid seller listing on the server, so no wallet credit was made." };
+      }
+      if (listing.seller_id && String(listing.seller_id) === userId) {
+        return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: "Payment verified, but you cannot buy your own note." };
+      }
+      if (!amountWithinFeeMargin(amountKobo, price * 100)) {
+        return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: "Payment verified, but the paid amount does not match this note's price." };
+      }
+
+      const { data: rows, error } = await admin.rpc("credit_verified_note_sale", {
+        p_buyer_id: userId, p_listing_id: listingId, p_amount_naira: price, p_reference: reference,
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      const already = !!row?.already_credited;
+      return {
+        mock: false as const,
+        status: "success" as const,
+        credited: !already,
+        duplicate: already,
+        local_only: false,
+        reference,
+        message: already ? "This purchase was already recorded." : "Payment verified — the seller has been credited.",
+      };
+    } catch (e) {
+      console.error("[note purchase verify] credit failed", e);
+      return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: "Payment verified, but the purchase could not be recorded. Please contact support with this reference." };
+    }
+  });
+
 /**
  * Webhook stub — implement in a route handler with signature verification.
  * Signature: x-paystack-signature = HMAC-SHA512(raw_body, PAYSTACK_WEBHOOK_SECRET)

@@ -8,6 +8,7 @@ import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X,
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { reviewSubmittedNote } from "@/lib/notes-review.functions";
+import { verifyPointsPurchasePayment, verifyNotePurchasePayment } from "@/lib/paystack.functions";
 import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
@@ -170,20 +171,12 @@ function loadDismissLocal(): Record<string, boolean> { try { return JSON.parse(l
 function saveDismissLocal(d: Record<string, boolean>) { try { localStorage.setItem("auguredu_note_req_dismiss_v1", JSON.stringify(d)); } catch { /* ignore */ } }
 
 const GROUP_KEY = "auguredu_notes_group_share_v1";
-const GRANT_KEY = "auguredu_points_grants_v1";
 function loadGroupShares(): Record<string, GroupShare> {
   try { return JSON.parse(localStorage.getItem(GROUP_KEY) || "{}") as Record<string, GroupShare>; } catch { return {}; }
 }
 function saveGroupShares(g: Record<string, GroupShare>) {
   try { localStorage.setItem(GROUP_KEY, JSON.stringify(g)); } catch { /* ignore */ }
 }
-function loadGrants(): Record<string, number> {
-  try { return JSON.parse(localStorage.getItem(GRANT_KEY) || "{}") as Record<string, number>; } catch { return {}; }
-}
-function saveGrants(g: Record<string, number>) {
-  try { localStorage.setItem(GRANT_KEY, JSON.stringify(g)); } catch { /* ignore */ }
-}
-
 function loadWalletLocal(): WalletState {
   try { const w = JSON.parse(localStorage.getItem(WALLET_KEY) || "null"); if (w) return { balance: Number(w.balance||0), pending: Number(w.pending||0), points: Number(w.points||0) }; } catch {}
   return { balance: 0, pending: 0, points: 0 };
@@ -596,57 +589,41 @@ function NotesMarketPage() {
             setMyProfile({ username: p.username ?? null, school: p.school ?? null, level: p.level ?? null, verifiedStudent: !!p.is_verified_student });
             saveSellerVerifiedFlag(user.id, premium || !!p.is_verified_student, tier);
           }
-          // Wallet load (Supabase-first, localStorage fallback — never blank)
+          // Wallet load (phase 2): ensure_my_wallet RPC creates the wallet and
+          // pays starter/monthly points server-side. If step-1 SQL is not live
+          // yet this falls back to a READ-ONLY select for display — the browser
+          // never writes user_wallets directly anymore.
           let w = loadWalletLocal(); let txs = loadTxLocal(); let wds = loadWithdrawLocal(); let dbOk = false;
           try {
-            const { data: wrow, error: werr } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
-            if (!werr) {
+            const { data: rpcRows, error: rpcError } = await (supabase as any).rpc("ensure_my_wallet");
+            const rpcRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+            if (!rpcError && rpcRow) {
               dbOk = true;
-              if (wrow) w = { balance: Number((wrow as any).naira_balance||0), pending: Number((wrow as any).pending_naira||0), points: Number((wrow as any).points_balance||0) };
-              else {
-                // create wallet, grant Premium points on first premium view
-                const startPoints = tier.includes("lecturer") ? PREMIUM_MONTHLY_POINTS : tier !== "free" ? BASIC_MONTHLY_POINTS : FREE_STARTER_POINTS;
-                await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: startPoints });
-                w = { balance: 0, pending: 0, points: startPoints };
-                if (premium || startPoints > 0) txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: startPoints, createdAt: Date.now() }, ...txs];
-                saveGrants({ ...loadGrants(), [premium ? "premium" : "free"]: Date.now() });
-              }
-              // Monthly Premium grant: ensure at least 2,500 if balance is 0 (documented grant)
-              if (premium && w.points === 0 && (wrow as any)?.points_balance === 0) {
-                const tierGrant = tier.includes("lecturer") ? PREMIUM_MONTHLY_POINTS : BASIC_MONTHLY_POINTS;
-                w = { ...w, points: tierGrant };
-                await supabase.from("user_wallets").update({ points_balance: tierGrant, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-                txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: tierGrant, createdAt: Date.now() }, ...txs];
-              }
-              // Free monthly stipend: +300 pts every 30+ days (smaller than Premium's 2,500/mo)
-              if (!premium) {
-                const grants = loadGrants(); const last = grants.free ?? 0;
-                if (Date.now() - last > 30 * 24 * 3600 * 1000) {
-                  w = { ...w, points: w.points + FREE_MONTHLY_POINTS };
-                  await supabase.from("user_wallets").update({ points_balance: w.points, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-                  txs = [{ id: "grant-"+Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: FREE_MONTHLY_POINTS, createdAt: Date.now() }, ...txs];
-                  saveGrants({ ...grants, free: Date.now() });
-                }
-              }
-              const { data: txrows } = await supabase.from("wallet_transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
-              if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
-              const { data: wdrows } = await supabase.from("withdrawal_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
-              if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>{ const gross = Number(r.amount_naira||0); const hasFee = r.fee_naira != null; const hasPayout = r.payout_naira != null; const feeNaira = hasFee ? Number(r.fee_naira||0) : 0; const payoutNaira = hasPayout ? Number(r.payout_naira||0) : gross; return { id:r.id, amountNaira:gross, feeNaira, payoutNaira, bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }; });
-              // Withdrawal eligibility: Premium/Lecturer instant; Basic/Free need a prior purchase (note or points pack).
-              let hasPurchase = false;
-              try {
-                const { data: buyRows } = await supabase.from("notes_market_purchases").select("amount_naira,status").eq("buyer_id", user.id).limit(20);
-                if (buyRows && (buyRows as any[]).some((b:any)=> Number(b.amount_naira||0)>0 && ["paid","approved","settled"].includes(String(b.status||"paid")))) hasPurchase = true;
-              } catch {}
-              if (!hasPurchase) {
-                try {
-                  const { data: ptRows } = await supabase.from("wallet_transactions").select("kind,amount_points").eq("user_id", user.id).in("kind", ["points_purchase","points_spend"]).limit(20);
-                  if (ptRows && (ptRows as any[]).some((t:any)=> t.kind==="points_purchase" ? Number(t.amount_points||0)>0 : Number(t.amount_points<0))) hasPurchase = true;
-                } catch {}
-              }
-              if (!hasPurchase && txs.some((t)=> (t.kind==="points_purchase" && t.amountPoints>0) || (t.kind==="points_spend" && t.amountPoints<0))) hasPurchase = true;
-              if (!cancelled) setHasPriorPurchase(hasPurchase);
+              w = { balance: Number(rpcRow.naira_balance || 0), pending: Number(rpcRow.pending_naira || 0), points: Number(rpcRow.points_balance || 0) };
+              const granted = Number(rpcRow.granted_points || 0);
+              if (granted > 0) txs = [{ id: "grant-" + Date.now(), kind: "points_grant", amountNaira: 0, amountPoints: granted, createdAt: Date.now() }, ...txs];
+            } else {
+              const { data: wrow, error: werr } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
+              if (!werr) { dbOk = true; if (wrow) w = { balance: Number((wrow as any).naira_balance || 0), pending: Number((wrow as any).pending_naira || 0), points: Number((wrow as any).points_balance || 0) }; }
             }
+            const { data: txrows } = await supabase.from("wallet_transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30);
+            if (txrows && (txrows as any[]).length) txs = (txrows as any[]).map((r:any)=>({ id:r.id, kind:r.kind, amountNaira:Number(r.amount_naira||0), amountPoints:Number(r.amount_points||0), listingId:r.listing_id, createdAt: r.created_at?new Date(r.created_at).getTime():0 }));
+            const { data: wdrows } = await supabase.from("withdrawal_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+            if (wdrows && (wdrows as any[]).length) wds = (wdrows as any[]).map((r:any)=>{ const gross = Number(r.amount_naira||0); const hasFee = r.fee_naira != null; const hasPayout = r.payout_naira != null; const feeNaira = hasFee ? Number(r.fee_naira||0) : 0; const payoutNaira = hasPayout ? Number(r.payout_naira||0) : gross; return { id:r.id, amountNaira:gross, feeNaira, payoutNaira, bankName:r.bank_name||"", accountNumber:r.account_number||"", accountName:r.account_name||"", status:r.status||"Requested", createdAt: r.created_at?new Date(r.created_at).getTime():0 }; });
+            // Withdrawal eligibility: Premium/Lecturer instant; Basic/Free need a prior purchase (note or points pack).
+            let hasPurchase = false;
+            try {
+              const { data: buyRows } = await supabase.from("notes_market_purchases").select("amount_naira,status").eq("buyer_id", user.id).limit(20);
+              if (buyRows && (buyRows as any[]).some((b:any)=> Number(b.amount_naira||0)>0 && ["paid","approved","settled"].includes(String(b.status||"paid")))) hasPurchase = true;
+            } catch {}
+            if (!hasPurchase) {
+              try {
+                const { data: ptRows } = await supabase.from("wallet_transactions").select("kind,amount_points").eq("user_id", user.id).in("kind", ["points_purchase","points_spend"]).limit(20);
+                if (ptRows && (ptRows as any[]).some((t:any)=> t.kind==="points_purchase" ? Number(t.amount_points||0)>0 : Number(t.amount_points<0))) hasPurchase = true;
+              } catch {}
+            }
+            if (!hasPurchase && txs.some((t)=> (t.kind==="points_purchase" && t.amountPoints>0) || (t.kind==="points_spend" && t.amountPoints<0))) hasPurchase = true;
+            if (!cancelled) setHasPriorPurchase(hasPurchase);
           } catch { /* fallback to local */ }
           if (!cancelled) { setWallet(w); saveWalletLocal(w); setWalletTxs(txs); saveTxLocal(txs); setWithdrawals(wds); saveWithdrawLocal(wds); setUsingWalletDb(dbOk); }
         } catch { /* ignore */ }
@@ -732,6 +709,8 @@ function NotesMarketPage() {
 
   // Oga AI review runner: ask the server to read one pending note now.
   const reviewNowFn = useServerFn(reviewSubmittedNote);
+  const verifyPointsFn = useServerFn(verifyPointsPurchasePayment);
+  const verifyNoteFn = useServerFn(verifyNotePurchasePayment);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const reviewAttempted = useRef<Set<string>>(new Set());
   const runReview = async (id: string): Promise<string> => {
@@ -802,61 +781,54 @@ function NotesMarketPage() {
   const lockedFee = lockedProcessing.reduce((sum, w) => sum + Number(w.feeNaira ?? 0), 0);
   const addTx = (tx: WalletTx) => { setWalletTxs((prev) => { const next = [tx, ...prev].slice(0,50); saveTxLocal(next); return next; }); };
 
-  const creditSeller = async (sellerId: string | null, amountNaira: number, listingId: string, viaPoints = false, pointsCost = 0) => {
-    if (!sellerId || amountNaira <= 0) return;
-    const kind = viaPoints ? "points_credit" : "sale_credit";
-    try {
-      const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", sellerId).maybeSingle();
-      if (wrow) {
-        await supabase.from("user_wallets").update({ naira_balance: Number((wrow as any).naira_balance||0) + amountNaira, updated_at: new Date().toISOString() }).eq("user_id", sellerId);
-      } else {
-        await supabase.from("user_wallets").insert({ user_id: sellerId, naira_balance: amountNaira, pending_naira: 0, points_balance: 0 });
-      }
-      await supabase.from("wallet_transactions").insert({ user_id: sellerId, kind, amount_naira: amountNaira, amount_points: pointsCost, listing_id: listingId, reference: viaPoints ? "points sale" : "Paystack sale" });
-      if (sellerId !== user?.id) {
-        try {
-          await (supabase as any).from("notifications").insert({
-            user_id: sellerId, kind: "note_sale",
-            title: "Your note sold — \u20a6" + amountNaira,
-            body: viaPoints
-              ? "Someone paid with points. You got \u20a6" + amountNaira + " in money."
-              : "Someone paid for your note. You got \u20a6" + amountNaira + " in money.",
-            href: "/notes-market",
-          });
-        } catch { /* best-effort */ }
-      }
-    } catch { /* local fallback below */ }
-    // If seller is me, mirror to local wallet UI instantly
-    if (user && sellerId === user.id) {
-      setWallet((w) => { const nw = { ...w, balance: w.balance + amountNaira }; saveWalletLocal(nw); return nw; });
-      addTx({ id: "tx-"+Date.now(), kind, amountNaira, amountPoints: pointsCost, listingId, createdAt: Date.now() });
-    }
-  };
+  const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  const newIdemKey = (prefix: string) =>
+    window.crypto && (window.crypto as any).randomUUID
+      ? (window.crypto as any).randomUUID()
+      : `${prefix}-${user?.id ?? "guest"}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   const buyWithPoints = async (l: Listing) => {
     if (isAdminUser) { downloadText(l); return; }
     if (!user) { alert("Please sign in to buy with points."); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
     if (owned[l.id]) { downloadText(l); return; }
+    if (l.sellerId && l.sellerId === user.id) { alert("This is your own note — it is already yours."); return; }
     const ptsCost = pointsForNaira(l.priceNaira);
     if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1 pt = ₦1). Free: 2,000-pt starter + 300/mo. Basic: 1,500/mo. Premium: 2,500/mo.`); return; }
     setPaying(l.id);
+    const idemKey = newIdemKey("buypts");
     try {
-      const newPoints = wallet.points - ptsCost;
+      let newPoints: number;
+      let charged: number;
+      if (isUuid(l.id)) {
+        // Atomic server purchase: price/seller read from the listing row,
+        // buyer debited, seller credited, purchase recorded — or nothing moves.
+        const { data: rows, error } = await (supabase as any).rpc("purchase_note_with_points", { p_listing_id: l.id, p_idempotency_key: idemKey });
+        if (error) throw new Error(error.message);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        charged = Number(row?.points_charged ?? ptsCost);
+        newPoints = Number(row?.buyer_points ?? wallet.points - charged);
+      } else {
+        // Device-only listing: debit points server-side, no seller to credit.
+        const { data: rows, error } = await (supabase as any).rpc("spend_my_points", {
+          p_points: ptsCost, p_kind: "points_spend", p_amount_naira: -l.priceNaira,
+          p_listing_id: null, p_reference: `Buy with points ${fmtPts(ptsCost)}`, p_idempotency_key: idemKey,
+        });
+        if (error) throw new Error(error.message);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        charged = Number(row?.charged_points ?? ptsCost);
+        newPoints = Number(row?.points_balance ?? wallet.points - charged);
+      }
       const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
-      try {
-        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
-        if (wrow) await supabase.from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_spend", amount_naira: -l.priceNaira, amount_points: -ptsCost, listing_id: l.id, reference: `Buy with points ${fmtPts(ptsCost)}` });
-      } catch {}
-      addTx({ id: "spend-"+Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -ptsCost, listingId: l.id, createdAt: Date.now() });
+      addTx({ id: "spend-" + Date.now(), kind: "points_spend", amountNaira: -l.priceNaira, amountPoints: -charged, listingId: l.id, createdAt: Date.now() });
       markOwned(l.id);
       await recordPurchase(l.id, l.priceNaira);
       setHasPriorPurchase(true);
-      await creditSeller(l.sellerId, l.priceNaira, l.id, true, ptsCost);
-      void notifyNotes("note_purchase", "You bought a note", "You paid " + fmtPts(ptsCost) + " (\u20a6" + l.priceNaira + ") for \u201c" + l.title + "\u201d. It is ready to download.");
+      void notifyNotes("note_purchase", "You bought a note", "You paid " + fmtPts(charged) + " (₦" + l.priceNaira + ") for \u201c" + l.title + "\u201d. It is ready to download.");
       toast.success("Done! The seller got the money. Your download is ready.");
       if (selected?.id === l.id) setSelected(l);
+    } catch (e: any) {
+      alert(`Blocked: ${e?.message || "purchase failed"} Nothing was deducted.`);
     } finally { setPaying(null); }
   };
 
@@ -864,18 +836,15 @@ function NotesMarketPage() {
     if (!user) { alert("Sign in to buy points."); return; }
     const pts = Math.floor(Number(buyPtsAmount) || 0);
     if (pts <= 0) { alert("Enter how many points you want to buy."); return; }
-    if (pts > MAX_NOTE_POINTS) { alert(`Max ${MAX_NOTE_POINTS.toLocaleString()} pts per purchase. Choose \u20a6500, \u20a61,000 or \u20a61,500.`); return; }
+    if (pts > MAX_NOTE_POINTS) { alert(`Max ${MAX_NOTE_POINTS.toLocaleString()} pts per purchase. Choose ₦500, ₦1,000 or ₦1,500.`); return; }
     setBuyingPts(true);
-    const credit = async (ref: string) => {
+    // Test mode only (no Paystack public key configured): device-local demo
+    // credit, no database writes. Live payments credit via the server after
+    // Paystack verification — popup onSuccess alone can never mint points.
+    const creditTestMode = async () => {
       const nw = { ...wallet, points: wallet.points + pts }; setWallet(nw); saveWalletLocal(nw);
       addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: 0, amountPoints: pts, createdAt: Date.now() });
       setHasPriorPurchase(true);
-      try {
-        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
-        if (wrow) await supabase.from("user_wallets").update({ points_balance: nw.points, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-        else await supabase.from("user_wallets").insert({ user_id: user.id, naira_balance: 0, pending_naira: 0, points_balance: nw.points });
-        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "points_purchase", amount_naira: pts, amount_points: pts, reference: ref });
-      } catch {}
       setShowBuyPoints(false);
       void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(nw.points) + ".");
       toast.success(`${fmtPts(pts)} credited to your wallet.`);
@@ -884,21 +853,41 @@ function NotesMarketPage() {
       const pubKey = getPaystackPublicKey();
       if (!isPaystackConfigured() || !pubKey) {
         alert(`Test mode: ${formatNairaShort(pts)} for ${fmtPts(pts)}. Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
-        await credit("test-mode points purchase");
+        await creditTestMode();
         return;
       }
       const loaded = await loadPaystackScript();
       if (!loaded || !window.PaystackPop) throw new Error("Paystack script failed to load");
       const email = user.email ?? "";
       if (!email) throw new Error("Your account email is missing");
+      const payRef = `augur-points-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const popup = new window.PaystackPop();
       // Business account: points purchases also settle in the Augur.edu Paystack
       // account. Points are an internal wallet credit only.
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(pts), currency: "NGN",
-        ref: `augur-points-${Date.now()}`, reference: `augur-points-${Date.now()}`,
+        ref: payRef, reference: payRef,
         metadata: { points: pts, user_id: user.id, kind: "points_purchase", settles_to: "business_paystack_account" },
-        onSuccess: () => { void credit(`points purchase ${pts}pts`); },
+        onSuccess: async () => {
+          try {
+            const r: any = await verifyPointsFn({ data: { reference: payRef } });
+            if (r?.status === "success") {
+              const newPoints = r.points_balance != null ? Number(r.points_balance) : wallet.points + pts;
+              const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
+              if (!r.duplicate) addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: pts, amountPoints: pts, createdAt: Date.now() });
+              setHasPriorPurchase(true);
+              setShowBuyPoints(false);
+              void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(newPoints) + ".");
+              toast.success(`${fmtPts(pts)} credited to your wallet.`);
+            } else if (r?.status === "test_mode") {
+              await creditTestMode();
+            } else {
+              alert(`Payment went through but points were not credited yet: ${r?.message || "verification failed"} Keep this reference: ${payRef}`);
+            }
+          } catch (e: any) {
+            alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
+          }
+        },
         onCancel: () => alert("Payment cancelled."),
         onError: () => alert("Payment failed. Try again."),
       });
@@ -915,62 +904,43 @@ function NotesMarketPage() {
     if (payoutReq < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Smallest payout is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} you receive. With the 15% fee (at least ₦50) we will take at least ₦${(MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)).toLocaleString()} in total.`); return; }
     const { payout, fee, gross: amount } = withdrawalBreakdown(payoutReq);
     if (payout < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout.`); return; }
-    if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee \u20a6" + fee + " + payout \u20a6" + payout + " = \u20a6" + amount + " deducted, you have \u20a6" + wallet.balance + "."); return; }
+    if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee ₦" + fee + " + payout ₦" + payout + " = ₦" + amount + " deducted, you have ₦" + wallet.balance + "."); return; }
     if (!wForm.bankName.trim() || !/^[0-9]{10}$/.test(acct) || !wForm.accountName.trim()) { alert("Enter bank name, 10-digit account number and account name."); return; }
-    // v50: Server-first atomic path — ONLY payout + bank details go to the server; fee/gross/eligibility
+    // Server-first atomic path — ONLY payout + bank details go to the server; fee/gross/eligibility
     // are recomputed there from ledger rows. Local state mutates ONLY after the server succeeds, so a
     // blocked attempt (locked / insufficient / tampered / rate-limited) never deducts anything.
-    const idemKey = (window.crypto && (window.crypto as any).randomUUID) ? (window.crypto as any).randomUUID() : `wd-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    // Phase 2: no legacy direct-write fallback — if the RPC is missing or errors, fail closed.
+    const idemKey = newIdemKey("wd");
     try {
       const { data: rpcData, error: rpcError } = await (supabase as any).rpc("request_withdrawal", {
         p_user_id: user.id, p_payout_naira: payout, p_bank_name: wForm.bankName.trim(),
         p_account_number: acct, p_account_name: wForm.accountName.trim(), p_idempotency_key: idemKey,
       });
       if (rpcError) {
-        const msg: string = rpcError.message || "";
-        const missingFn = /request_withdrawal|function.*does not exist|schema cache|PGRST202|Could not find the function/i.test(msg);
-        if (!missingFn) {
-          alert(`Blocked: ${msg} Nothing was deducted.`);
-          return;
-        }
-      } else if (rpcData) {
-        const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
-        const serverGross = Number(row?.amount_naira ?? amount);
-        const serverFee = Number(row?.fee_naira ?? fee);
-        const serverPayout = Number(row?.payout_naira ?? payout);
-        const serverSpeed = String(row?.speed ?? withdrawalSpeed);
-        const newBalance = Number(row?.new_balance ?? (wallet.balance - serverGross));
-        const nw2 = { ...wallet, balance: newBalance }; setWallet(nw2); saveWalletLocal(nw2);
-        const wd2: Withdrawal = { id: String(row?.id ?? `wd-${Date.now()}`), amountNaira: serverGross, feeNaira: serverFee, payoutNaira: serverPayout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: serverSpeed };
-        setWithdrawals((prev) => { const next = [wd2, ...prev]; saveWithdrawLocal(next); return next; });
-        addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -serverGross, amountPoints: 0, createdAt: Date.now() });
-        setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
-        void notifyNotes("payment", "Your money is on its way — ₦" + serverPayout, `₦${serverPayout} to ${wd2.bankName} (****${acct.slice(-4)}). Fee ₦${serverFee}. We took ₦${serverGross} in total. You still have ₦${newBalance.toLocaleString()} ready. ${serverSpeed === "instant" ? "Premium fast — when our bank money arrives." : "Waiting for our bank money to arrive."}`);
-        alert(`Your money is on its way — ₦${serverPayout} to your bank. Fee ₦${serverFee}, we took ₦${serverGross} in total. You still have ₦${newBalance.toLocaleString()} ready. ${serverSpeed === "instant" ? "Premium fast — when our bank money arrives." : "Waiting for our bank money to arrive."}`);
+        alert(`Blocked: ${rpcError.message || "withdrawal failed"} Nothing was deducted.`);
         return;
       }
-    } catch { /* rpc threw (e.g. function missing) — fall through to legacy path */ }
-    // Legacy fallback ONLY when the v50 function is not installed yet (migration pending).
-    const nw = { ...wallet, balance: wallet.balance - amount }; setWallet(nw); saveWalletLocal(nw);
-    const speedVal = withdrawalSpeed;
-    const wd: Withdrawal = { id: "wd-"+Date.now(), amountNaira: amount, feeNaira: fee, payoutNaira: payout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: speedVal };
-    setWithdrawals((prev) => { const next = [wd, ...prev]; saveWithdrawLocal(next); return next; });
-    addTx({ id: "wtx-"+Date.now(), kind: "withdrawal", amountNaira: -amount, amountPoints: 0, createdAt: Date.now() });
-    try {
-      await supabase.from("user_wallets").update({ naira_balance: nw.balance, bank_name: wd.bankName, bank_account_number: acct, bank_account_name: wd.accountName, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-      let wdInserted = false;
-      try {
-        const { error } = await (supabase as any).from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, fee_naira: fee, payout_naira: payout, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested", speed: speedVal, idempotency_key: idemKey });
-        wdInserted = !error;
-      } catch { wdInserted = false; }
-      if (!wdInserted) {
-        await supabase.from("withdrawal_requests").insert({ user_id: user.id, amount_naira: amount, bank_name: wd.bankName, account_number: acct, account_name: wd.accountName, status: "Requested" });
+      if (!rpcData) {
+        alert("Blocked: withdrawal could not be confirmed by the server. Nothing was deducted.");
+        return;
       }
-      await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "withdrawal", amount_naira: -amount, amount_points: 0, reference: `Withdrawal requested — payout ${payout}, fee ${fee}, total deducted ${amount}` });
-    } catch {}
-    setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
-    void notifyNotes("payment", "Your money is on its way — ₦" + payout, "₦" + payout + " to " + wd.bankName + " (****" + acct.slice(-4) + "). Fee ₦" + fee + ". We took ₦" + amount + " in total. " + (speedVal === "instant" ? "Premium fast — when our bank money arrives." : "Waiting for our bank money to arrive."));
-    alert("Your money is on its way — ₦" + payout + " to your bank. Fee ₦" + fee + ", we took ₦" + amount + " in total.");
+      const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      const serverGross = Number(row?.amount_naira ?? amount);
+      const serverFee = Number(row?.fee_naira ?? fee);
+      const serverPayout = Number(row?.payout_naira ?? payout);
+      const serverSpeed = String(row?.speed ?? withdrawalSpeed);
+      const newBalance = Number(row?.new_balance ?? (wallet.balance - serverGross));
+      const nw2 = { ...wallet, balance: newBalance }; setWallet(nw2); saveWalletLocal(nw2);
+      const wd2: Withdrawal = { id: String(row?.id ?? `wd-${Date.now()}`), amountNaira: serverGross, feeNaira: serverFee, payoutNaira: serverPayout, bankName: wForm.bankName.trim(), accountNumber: acct, accountName: wForm.accountName.trim(), status: "Requested", createdAt: Date.now(), speed: serverSpeed };
+      setWithdrawals((prev) => { const next = [wd2, ...prev]; saveWithdrawLocal(next); return next; });
+      addTx({ id: "wtx-" + Date.now(), kind: "withdrawal", amountNaira: -serverGross, amountPoints: 0, createdAt: Date.now() });
+      setWForm({ amount: "", bankName: "", accountNumber: "", accountName: "" }); setShowWithdraw(false);
+      void notifyNotes("payment", "Your money is on its way — ₦" + serverPayout, `₦${serverPayout} to ${wd2.bankName} (****${acct.slice(-4)}). Fee ₦${serverFee}. We took ₦${serverGross} in total. You still have ₦${newBalance.toLocaleString()} ready. ${serverSpeed === "instant" ? "Premium fast — when our bank money arrives." : "Waiting for our bank money to arrive."}`);
+      alert(`Your money is on its way — ₦${serverPayout} to your bank. Fee ₦${serverFee}, we took ₦${serverGross} in total. You still have ₦${newBalance.toLocaleString()} ready. ${serverSpeed === "instant" ? "Premium fast — when our bank money arrives." : "Waiting for our bank money to arrive."}`);
+    } catch (e: any) {
+      alert(`Blocked: ${e?.message || "withdrawal could not reach the server"} Nothing was deducted.`);
+      return;
+    }
   };
 
   const recordPurchase = async (listingId: string, amount: number) => {
@@ -1048,21 +1018,33 @@ function NotesMarketPage() {
     if (s && s.sharedWith.length < GROUP_SHARE_MAX) { alert("Still room — no need to reopen yet."); return; }
     if (wallet.points < GROUP_REOPEN_POINTS) { alert(`Need 100 pts to reopen — you have ${fmtPts(wallet.points)}. Free: 2,000-pt starter + 300/mo. Basic: 1,500/mo. Premium: 2,500/mo.`); return; }
     setPaying(l.id);
+    const idemKey = newIdemKey("reopen");
     try {
-      const newPoints = wallet.points - GROUP_REOPEN_POINTS;
+      let newPoints: number;
+      if (isUuid(l.id)) {
+        // Atomic: 100 pts debited, seller credited face price again, idempotent.
+        const { data: rows, error } = await (supabase as any).rpc("reopen_group_with_points", { p_listing_id: l.id, p_idempotency_key: idemKey });
+        if (error) throw new Error(error.message);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        newPoints = Number(row?.buyer_points ?? wallet.points - GROUP_REOPEN_POINTS);
+      } else {
+        const { data: rows, error } = await (supabase as any).rpc("spend_my_points", {
+          p_points: GROUP_REOPEN_POINTS, p_kind: "points_spend", p_amount_naira: -l.priceNaira,
+          p_listing_id: null, p_reference: "Group reopen (min 100 pts)", p_idempotency_key: idemKey,
+        });
+        if (error) throw new Error(error.message);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        newPoints = Number(row?.points_balance ?? wallet.points - GROUP_REOPEN_POINTS);
+      }
       const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
-      try {
-        const { data: wrow } = await supabase.from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
-        if (wrow) await supabase.from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-        await supabase.from("wallet_transactions").insert({ user_id: user.id, kind: "group_reopen", amount_naira: -l.priceNaira, amount_points: -GROUP_REOPEN_POINTS, listing_id: l.id, reference: "Group reopen (min 100 pts)" });
-      } catch {}
-      addTx({ id: "reopen-"+Date.now(), kind: "group_reopen", amountNaira: -l.priceNaira, amountPoints: -GROUP_REOPEN_POINTS, listingId: l.id, createdAt: Date.now() });
+      addTx({ id: "reopen-" + Date.now(), kind: "group_reopen", amountNaira: -l.priceNaira, amountPoints: -GROUP_REOPEN_POINTS, listingId: l.id, createdAt: Date.now() });
       const fresh: GroupShare = { listingId: l.id, buyerId: s?.buyerId ?? user.id, sharedWith: [s?.buyerId ?? user.id], lastReopenedAt: Date.now() };
       const gs2 = { ...gs, [l.id]: fresh }; saveGroupShares(gs2); setGroupShares(gs2);
       await syncShareDb(fresh);
-      await creditSeller(l.sellerId, l.priceNaira, l.id, true, GROUP_REOPEN_POINTS);
       void notifyNotes("payment", "Group open again", "You paid 100 pts. Your group can use the note again.");
       alert("Reopened. The next 5 people in the group can use it now.");
+    } catch (e: any) {
+      alert(`Blocked: ${e?.message || "reopen failed"} Nothing was deducted.`);
     } finally { setPaying(null); }
   };
 
@@ -1199,11 +1181,11 @@ function NotesMarketPage() {
     try {
       const pubKey = getPaystackPublicKey();
       if (!isPaystackConfigured() || !pubKey) {
+        // Test mode (no live keys): device-local demo unlock only, no wallet writes.
         alert(`Test mode: ${formatNairaShort(l.priceNaira)} for "${l.title}". Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
         markOwned(l.id);
         await recordPurchase(l.id, l.priceNaira);
         setHasPriorPurchase(true);
-        await creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
         void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
         return;
       }
@@ -1211,21 +1193,31 @@ function NotesMarketPage() {
       if (!loaded || !window.PaystackPop) throw new Error("Paystack script failed to load");
       const email = user.email ?? "";
       if (!email) throw new Error("Your account email is missing");
+      const payRef = `augur-notes-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const popup = new window.PaystackPop();
       // Business account: every cash payment settles in the Augur.edu Paystack
       // account (pk_live_* key). No split/subaccount to sellers — sellers are
       // credited internally in their wallet and withdraw via the wallet flow.
+      // The seller credit itself happens server-side after verification.
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(l.priceNaira), currency: "NGN",
-        ref: `augur-notes-${Date.now()}`, reference: `augur-notes-${Date.now()}`,
+        ref: payRef, reference: payRef,
         metadata: { listing: l.id, user_id: user.id, settles_to: "business_paystack_account" },
-        onSuccess: () => {
-          markOwned(l.id);
-          void recordPurchase(l.id, l.priceNaira);
-          setHasPriorPurchase(true);
-          void creditSeller(l.sellerId, l.priceNaira, l.id, false, 0);
-          void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
-          alert("Payment successful — download is ready.");
+        onSuccess: async () => {
+          try {
+            const r: any = await verifyNoteFn({ data: { reference: payRef, listingId: l.id } });
+            if (r?.status === "success" || r?.status === "local_only") {
+              markOwned(l.id);
+              await recordPurchase(l.id, l.priceNaira);
+              setHasPriorPurchase(true);
+              void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
+              alert("Payment successful — download is ready.");
+            } else {
+              alert(`Payment went through but could not be verified yet: ${r?.message || "verification failed"} Keep this reference: ${payRef}`);
+            }
+          } catch (e: any) {
+            alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
+          }
         },
         onCancel: () => alert("Payment cancelled."),
         onError: () => alert("Payment failed. Try again or pay another way."),

@@ -196,24 +196,38 @@ function CoursePassPage() {
       return;
     }
     setBuying(course.id);
-    const newPoints = points - course.monthPoints;
+    setNotice("");
+    // Phase 2: spend through the spend_my_points RPC only. The server debits
+    // atomically with its ledger row; on any error nothing is deducted
+    // locally or on the server and the course stays locked.
+    const idemKey =
+      window.crypto && (window.crypto as any).randomUUID
+        ? (window.crypto as any).randomUUID()
+        : `course-${user.id}-${course.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     try {
+      const { data: rows, error } = await (supabase as any).rpc("spend_my_points", {
+        p_points: course.monthPoints,
+        p_kind: "points_spend",
+        p_amount_naira: -course.monthPoints,
+        p_listing_id: null,
+        p_reference: `Course pass ${course.code} monthly`,
+        p_idempotency_key: idemKey,
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(rows) ? rows[0] : rows;
+      const newPoints = Number(row?.points_balance ?? points - course.monthPoints);
       try {
         const w = JSON.parse(localStorage.getItem(WALLET_KEY) || "{}");
-        const nw = { ...w, points: newPoints };
-        localStorage.setItem(WALLET_KEY, JSON.stringify(nw));
+        localStorage.setItem(WALLET_KEY, JSON.stringify({ ...w, points: newPoints }));
       } catch {}
       setPoints(newPoints);
-      try {
-        const { data: wrow } = await (supabase as any).from("user_wallets").select("*").eq("user_id", user.id).maybeSingle();
-        if (wrow) await (supabase as any).from("user_wallets").update({ points_balance: newPoints, updated_at: new Date().toISOString() }).eq("user_id", user.id);
-        await (supabase as any).from("wallet_transactions").insert({ user_id: user.id, kind: "points_spend", amount_naira: -course.monthPoints, amount_points: -course.monthPoints, reference: `Course pass ${course.code} monthly` });
-      } catch {}
       const next = { ...unlocks, [course.id]: Date.now() + THIRTY_DAYS };
       setUnlocks(next);
       try { localStorage.setItem(PASS_KEY, JSON.stringify(next)); } catch {}
       setOpenId(course.id);
       setNotice(`Course access on — ${course.code} is unlocked for 30 days.`);
+    } catch (e: any) {
+      setNotice(`Blocked: ${e?.message || "could not spend points"} Nothing was deducted.`);
     } finally {
       setBuying(null);
     }
