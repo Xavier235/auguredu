@@ -133,6 +133,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
     ],
+    // Microsoft Clarity analytics (project zuy6ps86ee, created by Debola 18 Dec 2026).
+    // Loaded once from the root head so every route is covered; Clarity's own
+    // dashboard notes session data can take up to ~2 hours to appear. The live
+    // tag verifies via clarity.ms/tag/zuy6ps86ee in page source.
+    scripts: [
+      {
+        children: `(function (c, l, a, r, i, t, y) {
+  c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) };
+  t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
+  y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+})(window, document, "clarity", "script", "zuy6ps86ee");`,
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
