@@ -218,8 +218,8 @@ export function SiteHeader() {
                   <DropdownMenuLabel>
                     <span className="block max-w-44 truncate">{user.email}</span>
                     <span className="mt-1 flex flex-wrap gap-1">
-                      {verified && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600 dark:text-emerald-300"><ShieldCheck className="h-3 w-3" /> Verified</span>}
-                      {tier !== "free" && <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-600 dark:text-amber-300"><Crown className="h-3 w-3" /> {tierLabel(tier)}</span>}
+                      {verified && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-600 dark:text-emerald-300"><ShieldCheck className="h-3 w-3" /> Verified</span>}
+                      {tier !== "free" && <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-600 dark:text-amber-300"><Crown className="h-3 w-3" /> {tierLabel(tier)}</span>}
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
