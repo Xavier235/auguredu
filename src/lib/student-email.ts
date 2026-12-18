@@ -28,8 +28,10 @@ export function friendlyAuthError(raw: string | undefined): string {
     return "Incorrect email or password. Please try again.";
   }
   if (m.includes("email not confirmed")) return "Please confirm your email first — check your inbox.";
-  if (m.includes("user already registered")) return "An account with that email already exists. Try signing in.";
+  // Ambiguous on purpose: do not confirm whether an email already has an account.
+  if (m.includes("user already registered")) return "If you already have an account, try signing in.";
   if (m.includes("rate limit")) return "Too many attempts — wait a moment and try again.";
   if (m.includes("password") && m.includes("6")) return "Password must be at least 6 characters.";
-  return raw || "Something went wrong. Please try again.";
+  // Never echo raw provider detail back to the browser.
+  return "Something went wrong. Please try again.";
 }
