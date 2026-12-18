@@ -827,7 +827,7 @@ function NotesMarketPage() {
       await recordPurchase(l.id, l.priceNaira);
       setHasPriorPurchase(true);
       void notifyNotes("note_purchase", "You bought a note", "You paid " + fmtPts(charged) + " (₦" + l.priceNaira + ") for \u201c" + l.title + "\u201d. It is ready to download.");
-      toast.success("Done! The seller got the money. Your download is ready.");
+      toast.success("Download ready — seller paid");
       if (selected?.id === l.id) setSelected(l);
     } catch (e: any) {
       alert(`Blocked: ${e?.message || "purchase failed"} Nothing was deducted.`);
@@ -849,7 +849,7 @@ function NotesMarketPage() {
       setHasPriorPurchase(true);
       setShowBuyPoints(false);
       void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(nw.points) + ".");
-      toast.success(`${fmtPts(pts)} credited to your wallet.`);
+      toast.success(`${fmtPts(pts)} in your wallet`);
     };
     try {
       const pubKey = getPaystackPublicKey();
@@ -880,7 +880,7 @@ function NotesMarketPage() {
               setHasPriorPurchase(true);
               setShowBuyPoints(false);
               void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(newPoints) + ".");
-              toast.success(`${fmtPts(pts)} credited to your wallet.`);
+              toast.success(`${fmtPts(pts)} in your wallet`);
             } else if (r?.status === "test_mode") {
               await creditTestMode();
             } else {

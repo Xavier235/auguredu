@@ -42,7 +42,7 @@ export function PushSettings() {
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToUint8(pubKey) as any });
       const json: any = sub.toJSON();
       await saveFn({ data: { endpoint: sub.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth } });
-      toast.success("Push notifications enabled — they work even when the app is closed.");
+      toast.success("Push on — works when the app is closed.");
       refresh();
     } catch (e: any) { toast.error(e?.message || "Enable failed"); }
     setBusy(false);

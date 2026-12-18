@@ -120,9 +120,9 @@ function QuestKindPage() {
       const result: any = await submitFn({ data: { kind, dateKey, answers } });
       setSubmitResult(result);
       if (!result.blocked && result.supported !== false) {
-        if (Number(result.pointsAwarded ?? 0) > 0) toast.success(`+${Number(result.pointsAwarded).toLocaleString()} note points added to your wallet.`);
+        if (Number(result.pointsAwarded ?? 0) > 0) toast.success(`+${Number(result.pointsAwarded).toLocaleString()} note points in your wallet.`);
         else if (result.premiumAwarded) toast.success("Premium for one month is active.");
-        else if (result.passed || result.awarded) toast.success("Quest complete — reward added to your wallet.");
+        else if (result.passed || result.awarded) toast.success("Quest complete — reward added.");
       }
       if (result.supported === false) setNotice("Your points land the moment you finish — check your wallet after each quest.");
       else if (result.blocked) setNotice(String(result.reason ?? "This run was blocked."));
@@ -146,7 +146,7 @@ function QuestKindPage() {
       const result: any = await rewardFn({ data: { dateKey, choice } });
       setSubmitResult({ ...(submitResult ?? {}), ...result });
       if (!result.blocked && result.supported !== false) {
-        toast.success(choice === "points" ? "5,000 note points added to your wallet." : "Premium for one month is active.");
+        toast.success(choice === "points" ? "5,000 note points in your wallet." : "Premium for one month is active.");
       }
       setNotice(String(result.reason ?? ""));
       try { const dash: any = await dashboardFn({ data: { dateKey } }); setDashboard(dash); } catch {}

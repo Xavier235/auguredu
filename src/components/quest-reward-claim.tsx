@@ -60,7 +60,7 @@ export function QuestRewardClaim({ onClose }: { onClose: () => void }) {
       const next: any = await rewardFn({ data: { dateKey, choice } });
       setResult(next);
       if (!next.blocked && next.supported !== false) {
-        toast.success(choice === "points" ? "5,000 note points added to your wallet." : "Premium for one month is active.");
+        toast.success(choice === "points" ? "5,000 note points in your wallet." : "Premium for one month is active.");
       }
       setLocked(true);
       setNotice(String(next.reason ?? ""));

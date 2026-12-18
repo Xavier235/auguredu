@@ -166,7 +166,7 @@ function CampusThreadPage() {
         .insert({ group_id: parsed.id, user_id: user.id });
       if (error) throw error;
       setIsMember(true);
-      toast.success("You joined the group.");
+      toast.success("Joined the group.");
     } catch (e: any) {
       toast.error(e?.message || "Could not join the group.");
     } finally {

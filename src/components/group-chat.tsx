@@ -63,7 +63,7 @@ function StudyRoomPanel({ groupId, userId, senderName, onPosted }: { groupId: st
       }
     } catch {
       setPosting(false);
-      toast.error("Could not check your note for safety - please try again");
+      toast.error("Couldn't check safety — try again");
       return;
     }
     const { data, error } = await (supabase as any)
@@ -503,7 +503,7 @@ export function GroupChat({
 
   function onImageSelect(file: File) {
     if (!file.type.startsWith("image/")) {
-      toast.error("Please choose a photo");
+      toast.error("Choose a photo");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -590,7 +590,7 @@ export function GroupChat({
     } catch {
       setSending(false);
       if (imageUrl) await deleteCampusImage(imageUrl);
-      toast.error("Could not check your message for safety - please try again");
+      toast.error("Couldn't check safety — try again");
       return;
     }
     const baseRow = { group_id: groupId, user_id: user.id, sender_name: senderName, body } as any;

@@ -230,7 +230,7 @@ function ProfilePage() {
   const onAvatarFile = async (file: File) => {
     if (!user) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file");
+      toast.error("Choose an image file");
       return;
     }
     if (file.size > 4 * 1024 * 1024) {

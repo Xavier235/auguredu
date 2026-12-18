@@ -208,7 +208,7 @@ export function DirectChat({
 
   function onImageSelect(file: File) {
     if (!file.type.startsWith("image/")) {
-      toast.error("Please choose a photo");
+      toast.error("Choose a photo");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -301,7 +301,7 @@ export function DirectChat({
     } catch {
       setSending(false);
       if (imageUrl) await deleteCampusImage(imageUrl);
-      toast.error("Could not check your message for safety - please try again");
+      toast.error("Couldn't check safety — try again");
       return;
     }
     const baseRow = {

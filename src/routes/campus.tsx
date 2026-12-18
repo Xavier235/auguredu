@@ -754,7 +754,7 @@ function CampusPage() {
       load();
       return;
     }
-    toast.success(joined ? "You left the group." : "You joined the group.");
+    toast.success(joined ? "Left the group." : "Joined the group.");
     if (!joined) {
       openThread("group", id);
     }

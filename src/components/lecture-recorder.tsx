@@ -50,7 +50,7 @@ export function LectureRecorder({ onTranscript }: { onTranscript: (text: string)
           srRef.current = sr;
         } catch {}
       } else {
-        toast("Live transcription is not available here — type or paste the transcript below. Recording still works.");
+        toast("No live transcription here — paste transcript below. Recording works.");
       }
     } catch {
       toast.error("Microphone blocked — type or paste the transcript instead. Text always works.");

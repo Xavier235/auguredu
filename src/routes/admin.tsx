@@ -178,7 +178,7 @@ function AdminPage() {
                     </select>
                     <button disabled={busy} onClick={() => grant(u.id, "pro")} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">Grant Basic</button>
                     <button disabled={busy} onClick={() => grant(u.id, "lecturer")} className="rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Grant Professor</button>
-                    <button disabled={busy} onClick={() => grant(u.id, "free")} className="rounded-full border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50">Revoke</button>
+                    <button disabled={busy} onClick={() => grant(u.id, "free")} className="ml-auto rounded-full border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 disabled:opacity-50">Revoke</button>
                   </div>
                 </div>
               ))}

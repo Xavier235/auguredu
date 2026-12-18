@@ -132,9 +132,10 @@ export function AugurBubble() {
   }, [turns.length, busy]);
 
   // The full chat page already is Augur, so the bubble steps aside there.
-  // Also step aside on full-screen Campus threads: the floating button
-  // sits over the message send button there and eats the taps.
-  if (location.pathname.startsWith("/chat") || location.pathname.startsWith("/campus/chat")) return null;
+  // Also step aside on Campus: its own create button is that screen's one
+  // floating action (above the bottom nav), and on Campus threads the
+  // bubble sits over the message send button and eats the taps.
+  if (location.pathname.startsWith("/chat") || location.pathname.startsWith("/campus")) return null;
   const isQuiz = location.pathname.startsWith("/quiz");
   const isPredictor = location.pathname.startsWith("/predictor");
 
