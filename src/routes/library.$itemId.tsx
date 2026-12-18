@@ -1,6 +1,6 @@
 import { pageMeta, canonical, courseJsonLd } from "@/lib/seo";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useAuth } from "@/hooks/use-auth";
@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { verifyLibraryRead } from "@/lib/library.functions";
 import { generateCourseReading, type GeneratedReading } from "@/lib/library-ai.functions";
 import { getLibraryItem } from "@/lib/library";
+import { buildBuiltinReading } from "@/lib/library-readings";
 import { getLibraryEntry, resolveEntry } from "@/lib/library-catalogue";
 import { toast } from "sonner";
 import { generateCourseFlashcards, summariseForAudio, type Flashcard } from "@/lib/academics.functions";
@@ -79,9 +80,7 @@ function LibraryReader() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const needsGeneration = !curated && !!entry;
   const [progress, setProgress] = useState(0);
-  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     function onScroll() {
@@ -97,31 +96,16 @@ function LibraryReader() {
     started.current = Date.now();
     setAnswers({});
     setResult(null);
+    setGenerated(null);
+    setCards(null);
+    setScript(null);
+    setFlipped({});
+    setLoading(false);
+    setLoadError(null);
     const t = setInterval(() => setSeconds(Math.round((Date.now() - started.current) / 1000)), 1000);
     return () => clearInterval(t);
   }, [itemId]);
 
-  useEffect(() => {
-    if (!needsGeneration || !entry) return;
-    if (!user) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    buildReading({ data: { entryId: entry.id } })
-      .then((r) => {
-        if (!cancelled) setGenerated(r as GeneratedReading);
-      })
-      .catch(() => {
-        if (!cancelled)
-          setLoadError(`The ${entry.code} notes did not finish loading. Tap retry and they will be written again.`);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [itemId, user?.id, retry]);
 
   if (!curated && !entry) {
     return (
@@ -146,14 +130,38 @@ function LibraryReader() {
   const minutes = curated?.minutes ?? entry!.minutes;
   const xp = curated?.xp ?? entry!.xp;
   const premium = curated?.premium ?? false;
-  const summary = curated?.summary ?? generated?.summary ?? "";
-  const sections = curated?.sections ?? generated?.sections ?? [];
-  const quiz = curated?.quiz ?? generated?.quiz ?? [];
+  const builtin = useMemo(
+    () => (!curated && entry ? buildBuiltinReading(entry) : null),
+    [entry, curated],
+  );
+  const summary = curated?.summary ?? generated?.summary ?? builtin?.summary ?? "";
+  const sections = curated?.sections ?? generated?.sections ?? builtin?.sections ?? [];
+  const quiz = curated?.quiz ?? generated?.quiz ?? builtin?.quiz ?? [];
+  const displayKeyTerms = generated?.keyTerms ?? builtin?.keyTerms ?? [];
+  const displayExamTips = generated?.examTips ?? builtin?.examTips ?? [];
   const verifyId = curated?.id ?? entry!.id;
 
   const allAnswered = quiz.length > 0 && quiz.every((_, i) => answers[i] !== undefined);
 
   const notesText = [summary, ...sections.map((s) => `${s.heading}\n${s.body}`)].join("\n\n");
+
+  async function enhance() {
+    if (!user) {
+      toast.error("Sign in to write deeper notes with Augur AI. The built-in notes stay available.");
+      return;
+    }
+    if (!entry) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const r = await buildReading({ data: { entryId: entry.id } });
+      setGenerated(r as GeneratedReading);
+    } catch {
+      setLoadError(`The deeper ${entry.code} notes did not finish. The built-in notes remain available above.`);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function makeCards() {
     if (!user) {
@@ -272,14 +280,17 @@ function LibraryReader() {
           </Link>
         </div>
 
-        {needsGeneration && !user && (
-          <div className="glass mt-8 rounded-2xl p-8 text-center text-sm text-muted-foreground">
-            Sign in to open the full notes for {code} and earn verified reading XP.
-            <div className="mt-4">
-              <Link to="/auth" className="rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground">
-                Sign in
-              </Link>
-            </div>
+        {!curated && entry && (
+          <div className="glass mt-6 rounded-2xl p-5">
+            <h2 className="font-display text-lg font-semibold">Built-in notes</h2>
+            <p className="mt-1 text-sm text-muted-foreground">These notes are ready instantly, signed in or out. If you are signed in, Augur AI can write a deeper version of this reading.</p>
+            <button onClick={enhance} disabled={loading} className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+              {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+              {loading ? "Writing deeper notes" : "Write deeper notes with Augur AI"}
+            </button>
+            {generated && (
+              <p className="mt-2 text-xs text-muted-foreground">Showing the AI-enhanced version above; the built-in notes remain the fallback if generation fails.</p>
+            )}
           </div>
         )}
 
@@ -294,7 +305,7 @@ function LibraryReader() {
           <div className="glass mt-8 rounded-2xl p-6 text-center text-sm text-muted-foreground">
             <p>{loadError}</p>
             <button
-              onClick={() => setRetry((n) => n + 1)}
+              onClick={enhance}
               className="mt-4 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground"
             >
               Retry
@@ -313,11 +324,11 @@ function LibraryReader() {
           </article>
         )}
 
-        {generated?.keyTerms?.length ? (
+        {displayKeyTerms.length ? (
           <div className="glass mt-8 rounded-2xl p-6">
             <h2 className="font-display text-lg font-semibold">Key terms</h2>
             <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-              {generated.keyTerms.map((t) => (
+              {displayKeyTerms.map((t) => (
                 <div key={t.term} className="rounded-xl border border-border bg-background/50 p-3">
                   <dt className="text-sm font-semibold">{t.term}</dt>
                   <dd className="mt-1 text-xs text-muted-foreground">{t.meaning}</dd>
@@ -327,13 +338,13 @@ function LibraryReader() {
           </div>
         ) : null}
 
-        {generated?.examTips?.length ? (
+        {displayExamTips.length ? (
           <div className="glass mt-6 rounded-2xl p-6">
             <h2 className="inline-flex items-center gap-2 font-display text-lg font-semibold">
               <Sparkles className="h-4 w-4 text-primary" /> Exam tips
             </h2>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              {generated.examTips.map((t, i) => (
+              {displayExamTips.map((t, i) => (
                 <li key={i} className="flex gap-2">
                   <span className="text-primary">{i + 1}.</span>
                   <span>{t}</span>
@@ -441,6 +452,12 @@ function LibraryReader() {
                       );
                     })}
                   </div>
+                  {result && (qz as { explanation?: string }).explanation ? (
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      <span className="font-medium text-foreground">Why: </span>
+                      {(qz as { explanation?: string }).explanation}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
