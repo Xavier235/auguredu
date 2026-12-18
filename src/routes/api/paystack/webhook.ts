@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
+import { PLANS, REFERRAL_DISCOUNT } from "@/lib/payments-config";
 
 /**
  * Paystack webhook — /api/paystack/webhook
@@ -121,6 +122,27 @@ export const Route = createFileRoute("/api/paystack/webhook")({
                   const found = u?.users?.find((x: any) => x.email?.toLowerCase() === customerEmail.toLowerCase());
                   userId = found?.id;
                 } catch {}
+              }
+              // Amount/currency/user guards (mirror verifyPaystackPayment):
+              // a signed webhook for the wrong amount, wrong currency, or a
+              // different user's metadata must not activate premium.
+              const currency = String(data.currency ?? "").toUpperCase();
+              const planForGuard = String(row?.plan || planRaw || "").trim();
+              const knownPlan = (PLANS as Record<string, { priceNaira: number } | undefined>)[planForGuard];
+              if (knownPlan) {
+                const expectedFullKobo = knownPlan.priceNaira * 100;
+                const expectedDiscountKobo = Math.round(knownPlan.priceNaira * (1 - REFERRAL_DISCOUNT)) * 100;
+                const amountOk =
+                  Number.isFinite(amountKobo) &&
+                  ((amountKobo >= expectedFullKobo && amountKobo <= Math.round(expectedFullKobo * 1.06)) ||
+                   (amountKobo >= expectedDiscountKobo && amountKobo <= Math.round(expectedDiscountKobo * 1.06)));
+                const userOk = !userIdMeta || !row?.user_id || userIdMeta === row.user_id;
+                if (currency !== "NGN" || !amountOk || !userOk) {
+                  console.warn("[paystack webhook] charge.success amount/user guard failed; not approving", ref, { plan: planForGuard, currency, amountKobo, userIdMeta, rowUserId: row?.user_id });
+                  return new Response(JSON.stringify({ received: true, ignored: true, reason: "guard_failed" }), { status: 200, headers: { "Content-Type": "application/json" } });
+                }
+              } else if (row || planRaw) {
+                console.warn("[paystack webhook] unknown plan; continuing legacy approval", ref, { planRaw, rowPlan: row?.plan });
               }
               if (row) {
                 if (row.status === "approved") {

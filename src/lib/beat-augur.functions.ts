@@ -136,7 +136,7 @@ export const getBeatAugurStatus = createServerFn({ method: "GET" })
       const nextTarget = computeAiTarget(adapt, daily?.rewardedWins ?? 0);
       const stageLabel = aiStageLabel(adapt);
       if (!daily) {
-        return { supported: false, dateKey, hall, suggestedHall, suggestedHallLabel: hallLabelFor(suggestedHall), stageLabel, attemptsLeft: BATTLE_MAX_ATTEMPTS_PER_DAY, winsToday: 0, aiTarget: nextTarget, reason: "The reward table is not ready yet " + E + " you can still play: your points land the moment you finish." as const };
+        return { supported: false, dateKey, hall, suggestedHall, suggestedHallLabel: hallLabelFor(suggestedHall), stageLabel, attemptsLeft: BATTLE_MAX_ATTEMPTS_PER_DAY, winsToday: 0, aiTarget: nextTarget, reason: "The reward table is not ready yet — you can still play: your points land the moment you finish." as const };
       }
       return {
         supported: true,
@@ -153,7 +153,7 @@ export const getBeatAugurStatus = createServerFn({ method: "GET" })
       };
     } catch {
       // Never blank-screen: the hall shows retry instead of hanging.
-      return { supported: false, dateKey, hall, suggestedHall: hall, suggestedHallLabel: hallLabelFor(hall), stageLabel: null, attemptsLeft: 0, winsToday: 0, aiTarget: 80, reason: "This hall could not load just now. Tap retry " + E + " your battles are safe." as const, retryable: true as const };
+      return { supported: false, dateKey, hall, suggestedHall: hall, suggestedHallLabel: hallLabelFor(hall), stageLabel: null, attemptsLeft: 0, winsToday: 0, aiTarget: 80, reason: "This hall could not load just now. Tap retry — your battles are safe." as const, retryable: true as const };
     }
   });
 
@@ -230,7 +230,7 @@ export const startBeatAugur = createServerFn({ method: "POST" })
       .single();
     if (error) {
       if (String((error as any).code) === "23505") {
-        return { supported: false, reason: "You already have a battle open in this hall " + E + " finish it or refresh the page first." as const };
+        return { supported: false, reason: "You already have a battle open in this hall — finish it or refresh the page first." as const };
       }
       if (isMissingSchema(error)) return { supported: false, reason: "Your points land the moment you finish — check your wallet after each battle." as const };
       throw new Error(error.message);

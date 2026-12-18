@@ -7,12 +7,12 @@ export const Route = createFileRoute("/api/cron/push")({
     handlers: {
       GET: async ({ request }) => {
         const secret = (process.env.CRON_SECRET || "").trim();
-        if (secret) {
-          const auth = request.headers.get("authorization") || "";
-          if (auth !== `Bearer ${secret}`) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
-        } else {
-          console.warn("[cron push] CRON_SECRET not set — endpoint is public");
+        if (!secret) {
+          console.error("[cron push] CRON_SECRET not set — refusing to run unauthenticated");
+          return new Response(JSON.stringify({ error: "cron secret not configured" }), { status: 503, headers: { "Content-Type": "application/json" } });
         }
+        const auth = request.headers.get("authorization") || "";
+        if (auth !== `Bearer ${secret}`) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
         const admin: any = supabaseAdmin;
         // (a) Backfill notifications -> push
         try {

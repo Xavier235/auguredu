@@ -130,7 +130,7 @@ function BeatAugurPage() {
       if (next?.suggestedHall && !battle) setHall(next.suggestedHall as BattleHall);
     } catch {
       setStatus({ supported: false, attemptsLeft: 0 });
-      setLoadError("This hall could not load just now. Tap retry " + E + " your battles are safe.");
+      setLoadError("This hall could not load just now. Tap retry — your battles are safe.");
     } finally {
       setLoading(false);
     }

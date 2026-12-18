@@ -115,7 +115,7 @@ type Member = {
 };
 
 
-function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange, onLeave }: { groupId: string; userId: string; groupName: string; ownerId: string | null; onNameChange: (v: string) => void; onLeave: () => void }) {
+function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange, onLeave, onPictureChange }: { groupId: string; userId: string; groupName: string; ownerId: string | null; onNameChange: (v: string) => void; onLeave: () => void; onPictureChange: (url: string) => void }) {
   const [name, setName] = useState(groupName);
   const [muted, setMuted] = useState(() => { try { return (JSON.parse(localStorage.getItem("auguredu_campus_muted_v1") ?? "[]") as string[]).includes(`group-${groupId}`); } catch { return false; } });
   const [busy, setBusy] = useState(false);
@@ -181,7 +181,7 @@ function GroupSettingsPanel({ groupId, userId, groupName, ownerId, onNameChange,
         return;
       }
       const { error } = await (supabase as any).from("study_groups").update({ picture_url: url }).eq("id", groupId);
-      if (error) toast.error(error.message); else { setGroupPictureUrl(url); toast.success("Group picture updated"); }
+      if (error) toast.error(error.message); else { onPictureChange(url); toast.success("Group picture updated"); }
     } catch (e: any) { toast.error(e?.message ?? "Could not update picture"); }
     finally { setBusy(false); }
   }
@@ -662,6 +662,7 @@ export function GroupChat({
           ownerId={groupOwnerId}
           onNameChange={setGroupNameLocal}
           onLeave={() => toast.success("Left group — open Campus to re-join from the Groups tab")}
+          onPictureChange={setGroupPictureUrl}
         />
       )}
       <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />

@@ -1145,10 +1145,8 @@ function NotesMarketPage() {
         return;
       }
       let rows = shared.rows;
-      if (rows.length === 0) {
-        const seeded = await seedOnceIfEmpty(user.email ?? "Student");
-        rows = seeded && seeded.length ? seeded : SEEDS;
-      }
+      // Shared table empty: fall back to the built-in demo notes locally.
+      if (rows.length === 0) rows = SEEDS;
       const local = loadLocal();
       const fingerprints = new Set(rows.map((r) => `${r.title}|${r.courseCode}|${r.content.slice(0, 80)}`));
       const sellerName = ((user.user_metadata as any)?.full_name ?? user.email ?? "Student") as string;

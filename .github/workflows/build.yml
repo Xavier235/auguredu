@@ -19,4 +19,5 @@ jobs:
           git fetch origin ${{ github.head_ref || github.ref_name }}
           git checkout ${{ github.head_ref || github.ref_name }}
           bun install
+          bun run test
           bun run build
