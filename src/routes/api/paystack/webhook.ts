@@ -164,11 +164,12 @@ export const Route = createFileRoute("/api/paystack/webhook")({
                   console.warn("[paystack webhook] note sale guard failed; not crediting", ref, { currency, userIdMeta, listingId, price, sellerId: listing?.seller_id, amountKobo });
                   return guardFailed();
                 }
-                const { error: creditError } = await admin.rpc("credit_verified_note_sale", {
+                const { data: creditData, error: creditError } = await admin.rpc("credit_verified_note_sale", {
                   p_buyer_id: userIdMeta, p_listing_id: listingId, p_amount_naira: price, p_reference: ref,
                 });
-                if (creditError) {
-                  console.error("[paystack webhook] note sale credit failed", ref, creditError.message);
+                const creditStatus = Array.isArray(creditData) ? creditData[0]?.status : (creditData as any)?.status;
+                if (creditError || creditStatus === "blocked") {
+                  console.error("[paystack webhook] note sale credit failed", ref, creditError?.message || "credit blocked by purchase guard");
                   return new Response(JSON.stringify({ error: "note sale credit failed" }), { status: 500, headers: { "Content-Type": "application/json" } });
                 }
                 return new Response(JSON.stringify({ received: true }), { status: 200, headers: { "Content-Type": "application/json" } });

@@ -806,6 +806,8 @@ function NotesMarketPage() {
         const { data: rows, error } = await (supabase as any).rpc("purchase_note_with_points", { p_listing_id: l.id, p_idempotency_key: idemKey });
         if (error) throw new Error(error.message);
         const row = Array.isArray(rows) ? rows[0] : rows;
+        const rpcStatus = String(row?.status ?? "");
+        if (rpcStatus !== "purchased" && rpcStatus !== "already_purchased") throw new Error("purchase was blocked by the server");
         charged = Number(row?.points_charged ?? ptsCost);
         newPoints = Number(row?.buyer_points ?? wallet.points - charged);
       } else {
@@ -960,10 +962,13 @@ function NotesMarketPage() {
     // v50: stable idempotency key per buyer+listing — a replayed/double-clicked insert is blocked server-side.
     const idemKey = `buy-${user.id}-${listingId}`;
     try {
-      const { error } = await (supabase as any).from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid", idempotency_key: idemKey });
+      const { data: insData, error } = await (supabase as any).from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid", idempotency_key: idemKey }).select("id");
       if (error && /idempotency_key|column/i.test(error.message || "")) {
-        await supabase.from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid" });
+        const { data: fbData } = await supabase.from("notes_market_purchases").insert({ listing_id: listingId, buyer_id: user.id, amount_naira: amount, status: "paid" }).select("id");
+        if (!fbData || fbData.length === 0) return;
       } else if (error && /duplicate|replay|Blocked/i.test(error.message || "")) {
+        return;
+      } else if (!error && (!insData || insData.length === 0)) {
         return;
       }
     } catch { /* local owned set still unlocks on this device */ }

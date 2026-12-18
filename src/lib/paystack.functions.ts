@@ -471,6 +471,9 @@ export const verifyNotePurchasePayment = createServerFn({ method: "POST" })
       });
       if (error) throw new Error(error.message);
       const row = Array.isArray(rows) ? rows[0] : rows;
+      if (String(row?.status ?? "") === "blocked") {
+        return { mock: false as const, status: "failed" as const, credited: false, duplicate: false, local_only: false, reference, message: "Payment verified, but the purchase could not be recorded. Please contact support with this reference." };
+      }
       const already = !!row?.already_credited;
       return {
         mock: false as const,
