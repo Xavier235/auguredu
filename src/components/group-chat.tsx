@@ -23,7 +23,7 @@ type Msg = {
   created_at: string;
 };
 
-function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; userId: string; senderName: string }) {
+function StudyRoomPanel({ groupId, userId, senderName, onPosted }: { groupId: string; userId: string; senderName: string; onPosted?: (m: Msg) => void }) {
   const checkMsg = useServerFn(checkChatMessage);
   const [on, setOn] = useState(false);
   const [left, setLeft] = useState(25 * 60);
@@ -66,11 +66,14 @@ function StudyRoomPanel({ groupId, userId, senderName }: { groupId: string; user
       toast.error("Could not check your note for safety - please try again");
       return;
     }
-    const { error } = await (supabase as any)
+    const { data, error } = await (supabase as any)
       .from("study_group_messages")
-      .insert({ group_id: groupId, user_id: userId, sender_name: senderName, body: `📝 Study-room note:\n${body}` });
+      .insert({ group_id: groupId, user_id: userId, sender_name: senderName, body: `📝 Study-room note:\n${body}` })
+      .select("*")
+      .single();
     setPosting(false);
     if (error) return toast.error(error.message);
+    if (data) onPosted?.(data as Msg);
     toast.success("Note posted to the room chat");
   }
   return (
@@ -332,6 +335,13 @@ export function GroupChat({
     return resolveRole({ subscriptionTier: m?.subscription_tier });
   };
 
+  const appendMessage = useCallback((incoming: Msg) => {
+    if (!incoming?.id || isTextBlockedByModeration(incoming.body ?? "")) return;
+    setMessages((prev) =>
+      prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
+    );
+  }, []);
+
   const load = useCallback(async () => {
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
@@ -383,11 +393,7 @@ export function GroupChat({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "study_group_messages", filter: `group_id=eq.${groupId}` },
         (payload) => {
-          const incoming = payload.new as Msg;
-          if (isTextBlockedByModeration(incoming.body ?? "")) return;
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
-          );
+          appendMessage(payload.new as Msg);
         },
       )
       .on(
@@ -418,7 +424,7 @@ export function GroupChat({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [groupId, load]);
+  }, [groupId, load, appendMessage]);
 
   const scrollBottom = useCallback(() => {
     const el = scrollerRef.current;
@@ -582,16 +588,21 @@ export function GroupChat({
     }
     const baseRow = { group_id: groupId, user_id: user.id, sender_name: senderName, body } as any;
     const row = imageUrl ? { ...baseRow, image_url: imageUrl } as any : baseRow;
-    let { error } = await (supabase as any)
+    let { data, error } = await (supabase as any)
       .from("study_group_messages")
-      .insert(row);
+      .insert(row)
+      .select("*")
+      .single();
     if (error && isImageColumnError(error.message)) {
       imageColumnRef.current = false;
       warnPhotoFallbackOnce();
       const r2 = await (supabase as any)
         .from("study_group_messages")
-        .insert({ group_id: groupId, user_id: user.id, sender_name: senderName, body: body || "[Photo]" });
+        .insert({ group_id: groupId, user_id: user.id, sender_name: senderName, body: body || "[Photo]" })
+        .select("*")
+        .single();
       if (!r2.error) {
+        data = r2.data;
         error = null;
       } else {
         error = r2.error;
@@ -599,6 +610,7 @@ export function GroupChat({
     }
     setSending(false);
     if (error) return toast.error(error.message);
+    if (data) appendMessage(data as Msg);
     setText("");
     clearPendingImage();
     scrollBottom();
@@ -665,7 +677,7 @@ export function GroupChat({
           onPictureChange={setGroupPictureUrl}
         />
       )}
-      <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} />
+      <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} onPosted={appendMessage} />
       <div
         ref={scrollerRef}
         className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[min(520px,60dvh)]"} min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3 sm:px-3`}
