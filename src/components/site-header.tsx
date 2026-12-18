@@ -122,7 +122,7 @@ export function SiteHeader() {
       <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
       <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
-          <img src="/icon-512.png" alt="Augur.edu" className="h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
+          <img src="/icon-512.png" alt="Augur.edu" className="pop-logo h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
           <span className="logo-brand hidden text-[18.4px] min-[420px]:block">Augur<i>edu</i></span>
         </Link>
 

@@ -24,6 +24,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AppSplash } from "@/components/app-splash";
 import { SeasonalCover } from "@/components/seasonal-cover";
 import { FirstLoginTutorial } from "@/components/first-login-tutorial";
+import { PoppyFx } from "@/components/poppy-fx";
 
 
 function NotFoundComponent() {
@@ -182,6 +183,7 @@ function RootComponent() {
         <AuthProvider>
           <AppSplash />
           <SeasonalCover />
+          <PoppyFx />
           <PaymentNotifier />
           <Outlet />
           <FirstLoginTutorial />

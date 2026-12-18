@@ -3,6 +3,7 @@ import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { pageMeta, canonical } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { PopDivider, SubjectAccordion } from "@/components/poppy-landing";
 import { WelcomeBack } from "@/components/welcome-back";
 import { QuestsCard } from "@/components/quests-card";
 import { QuestRewardClaim } from "@/components/quest-reward-claim";
@@ -102,14 +103,14 @@ function useLandingMotion() {
           if (heroWords.length) {
             gsap.fromTo(
               heroWords,
-              { opacity: 0, y: 18, filter: "blur(6px)" },
+              { opacity: 0, y: 26, filter: "blur(10px)" },
               {
                 opacity: 1,
                 y: 0,
                 filter: "blur(0px)",
-                duration: 0.65,
+                duration: 0.9,
                 ease: "power3.out",
-                stagger: 0.07,
+                stagger: 0.13,
                 delay: 0.1,
                 clearProps: "opacity,transform,filter",
               },
@@ -124,8 +125,8 @@ function useLandingMotion() {
             const state = { v: 0 };
             gsap.to(state, {
               v: target,
-              duration: 1.2,
-              ease: "power2.out",
+              duration: 1.8,
+              ease: "power3.out",
               scrollTrigger: { trigger: el, start: "top 92%", once: true },
               onUpdate: () => {
                 el.textContent = `${Math.round(state.v)}${suffix}`;
@@ -587,6 +588,40 @@ function GuestHome() {
       {/* Featured carousel (all visitors) */}
       <FeaturedCarousel />
 
+      {/* Draggable before/after + tap accordion (light reference-1 touches) */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+        <h2
+          data-reveal
+          className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl"
+        >
+          Drag to feel the difference
+        </h2>
+        <p
+          data-reveal
+          className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground md:text-base"
+        >
+          Slide the handle — on your phone too. One side is the scattered, guesswork way; the other
+          is Augur.
+        </p>
+        <div data-reveal className="mt-6">
+          <PopDivider />
+        </div>
+        <h2
+          data-reveal
+          className="mt-12 text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl"
+        >
+          Pick your path
+        </h2>
+        <p
+          data-reveal
+          className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground md:text-base"
+        >
+          Tap a panel and it opens up.
+        </p>
+        <div data-reveal className="mt-6">
+          <SubjectAccordion />
+        </div>
+      </section>
       {/* Consolidated tools — 5 key cards */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
         <h2 data-reveal className="text-[clamp(1.55rem,5.2vw,2.25rem)] font-semibold text-foreground break-words md:text-4xl">

@@ -127,7 +127,11 @@ function AuthPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background bg-radial-aurora flex items-center justify-center px-4 sm:px-6 py-20">
+    <main className="relative min-h-screen overflow-hidden bg-background bg-radial-aurora flex items-center justify-center px-4 sm:px-6 py-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="orb orb-brand orb-float -left-16 -top-16 h-56 w-56" />
+        <div className="orb orb-accent orb-float-slow -bottom-16 -right-12 h-52 w-52" />
+      </div>
       <div className="w-full max-w-md">
         <Link to="/" className="mb-8 flex items-center justify-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent glow-primary">
@@ -138,7 +142,7 @@ function AuthPage() {
           </span>
         </Link>
 
-        <div className="glass rounded-3xl p-8">
+        <div className="pop-card glass relative rounded-3xl p-8">
           <h1 className="font-display text-2xl font-semibold tracking-tight">
             {mode === "signin" ? "Welcome back" : "Create your account"}
           </h1>
@@ -151,7 +155,7 @@ function AuthPage() {
           <Button
             type="button"
             variant="outline"
-            className="mt-6 w-full"
+            className="pop-btn mt-6 w-full"
             onClick={handleGoogle}
             disabled={busy}
           >
@@ -211,7 +215,7 @@ function AuthPage() {
                 <span>{errorMsg}</span>
               </div>
             )}
-            <Button type="submit" className="w-full" disabled={busy}>
+            <Button type="submit" className="pop-cta w-full" disabled={busy}>
               {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
             </Button>
             {mode === "signup" && (
