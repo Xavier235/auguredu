@@ -5,8 +5,10 @@ import { useRouterState } from "@tanstack/react-router";
  * Site-wide poppy effects (saved references 2, 4, 5, 6, 13). CSS in
  * styles.css (.pop-*): staggered reveals, looping CTA sheen, touch tap
  * ripples, pointer-fine magnet, data-pop-count count-ups. No JS = plain
- * site; reduced motion = static. Chat panes and [data-reveal] GSAP zones
- * are left alone so existing motion never fights this layer.
+ * site; reduced motion = static. Chat panes are left alone, and
+ * [data-reveal] GSAP zones get no reveal/card tags (so existing motion
+ * never fights this layer) — but their CTAs still get the looping sheen,
+ * which animates background only and works on touch.
  */
 export function PoppyFx() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -67,8 +69,12 @@ export function PoppyFx() {
       requestAnimationFrame(step);
     }
 
+    function inNoPopZone(el: Element) {
+      return !!el.closest("[data-no-pop], .chat-scroll");
+    }
+
     function excluded(el: Element) {
-      return !!el.closest("[data-no-pop], .chat-scroll, [data-reveal]");
+      return inNoPopZone(el) || !!el.closest("[data-reveal]");
     }
 
     function tagReveal(el: HTMLElement, index: number) {
@@ -118,16 +124,18 @@ export function PoppyFx() {
           tagReveal(el, revealIndex++);
         });
         main.querySelectorAll<HTMLElement>("a, button").forEach((el) => {
-          if (el.dataset.popCta || excluded(el)) return;
+          if (el.dataset.popCta || inNoPopZone(el)) return;
           const cls = typeof el.className === "string" ? el.className : "";
           const isPill = cls.includes("pill-glossy");
           const isPrimary = cls.includes("bg-primary") || cls.includes("btn-futur");
-          if (!isPrimary && !isPill && !el.hasAttribute("data-pop-cta")) return;
+          const popKind = el.getAttribute("data-pop-cta");
+          if (!isPrimary && !isPill && !popKind) return;
           const label = (el.textContent || "").trim();
           if (el.tagName !== "A" && label.length < 3) return;
+          const asBtn = isPill || popKind === "btn";
           el.dataset.popCta = "1";
-          el.classList.add(isPill ? "pop-btn" : "pop-cta");
-          if (!isPill && finePointer && !el.hasAttribute("data-magnet")) {
+          el.classList.add(asBtn ? "pop-btn" : "pop-cta");
+          if (!asBtn && finePointer && !el.hasAttribute("data-magnet")) {
             el.addEventListener("pointermove", onMagnetMove);
             el.addEventListener("pointerleave", onMagnetLeave);
             cleanups.push(() => {
@@ -168,8 +176,7 @@ export function PoppyFx() {
     });
 
     scan();
-    const firstMain = document.querySelector("main");
-    if (firstMain) mutation.observe(firstMain, { childList: true, subtree: true });
+    mutation.observe(document.body, { childList: true, subtree: true });
 
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
