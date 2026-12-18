@@ -925,6 +925,10 @@ function NotesMarketPage() {
         return;
       }
       const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      if (row?.status === "Blocked") {
+        alert(`Blocked: ${row?.blocked_message || "withdrawal blocked"} Nothing was deducted.`);
+        return;
+      }
       const serverGross = Number(row?.amount_naira ?? amount);
       const serverFee = Number(row?.fee_naira ?? fee);
       const serverPayout = Number(row?.payout_naira ?? payout);
