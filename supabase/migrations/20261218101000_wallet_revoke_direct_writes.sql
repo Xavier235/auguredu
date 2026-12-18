@@ -4,8 +4,10 @@
 -- breaks wallet writes in the old app (no fallback path then). Idempotent.
 --
 -- Effects:
---   * authenticated / anon / public lose INSERT, UPDATE and DELETE on
---     user_wallets, wallet_transactions and withdrawal_requests.
+--   * authenticated / anon / public lose ALL privileges (INSERT, UPDATE,
+--     DELETE, TRUNCATE and any other default privilege) on
+--     user_wallets, wallet_transactions and withdrawal_requests;
+--     authenticated then gets SELECT back only.
 --   * The old FOR ALL own-row policies are replaced with SELECT-own policies,
 --     so students can still read their own wallet, ledger and withdrawals.
 --   * All wallet mutations now go through security-definer RPCs
@@ -18,9 +20,9 @@ alter table public.user_wallets enable row level security;
 alter table public.wallet_transactions enable row level security;
 alter table public.withdrawal_requests enable row level security;
 
-revoke insert, update, delete on public.user_wallets from authenticated, anon, public;
-revoke insert, update, delete on public.wallet_transactions from authenticated, anon, public;
-revoke insert, update, delete on public.withdrawal_requests from authenticated, anon, public;
+revoke all on public.user_wallets from authenticated, anon, public;
+revoke all on public.wallet_transactions from authenticated, anon, public;
+revoke all on public.withdrawal_requests from authenticated, anon, public;
 
 grant select on public.user_wallets to authenticated;
 grant select on public.wallet_transactions to authenticated;
