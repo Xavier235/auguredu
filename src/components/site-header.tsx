@@ -1,6 +1,6 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { LogOut, Search, Menu, X, ShieldCheck, Crown, ChevronDown, Sun, Moon, BookOpen, HelpCircle, FileText, Users, MessageCircle, Sparkles, LayoutGrid, Timer, Camera, GraduationCap, Store, Trophy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { tierLabel } from "@/lib/payments-config";
@@ -24,11 +24,20 @@ export function SiteHeader() {
   const [q, setQ] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [showAll, setShowAll] = useState(false);
   const [verified, setVerified] = useState(false);
   const [tier, setTier] = useState<string>("free");
 
   useEffect(() => { setOpen(false); setShowAll(false); }, [location.pathname]);
+  // Expanded "All tools" links sit at the panel bottom; scroll them into
+  // view so a tap lands on the link, not on the backdrop below the panel.
+  useEffect(() => {
+    if (!open || !showAll) return;
+    const el = panelRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }));
+  }, [open, showAll]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -243,7 +252,7 @@ export function SiteHeader() {
       {open && (
         <div id="mobile-nav" className="fixed inset-x-0 top-[65px] z-[99] xl:hidden">
           <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 top-[65px] bg-black/40" />
-          <div role="dialog" aria-label="Menu" data-lenis-prevent="" className="relative mx-4 mt-2 max-h-[75vh] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
+          <div ref={panelRef} role="dialog" aria-label="Menu" data-lenis-prevent="" className="relative mx-4 mt-2 max-h-[calc(100dvh-85px)] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
             <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input aria-label="Search Augur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
