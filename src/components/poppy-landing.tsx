@@ -23,22 +23,53 @@ export function PopDivider() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
+    let visible = false;
+    let lastSplit = 58;
     const start = performance.now();
     const tick = (now: number) => {
-      if (!touched.current) {
-        const el = ref.current;
-        if (el) {
-          const r = el.getBoundingClientRect();
-          if (r.bottom > 0 && r.top < window.innerHeight) {
-            const t = (now - start) / 1000;
-            setSplit(50 + Math.sin(t * 0.7) * 18);
-          }
-        }
+      // Once the user takes the divider, the sway loop ends for good.
+      if (touched.current) {
+        raf = 0;
+        return;
+      }
+      if (!visible) {
+        raf = 0;
+        return;
+      }
+      const t = (now - start) / 1000;
+      const next = 50 + Math.sin(t * 0.7) * 18;
+      // Only re-render on a visible step, not every animation frame.
+      if (Math.abs(next - lastSplit) > 0.05) {
+        lastSplit = next;
+        setSplit(next);
       }
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const el = ref.current;
+    if (!el) {
+      visible = true;
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    }
+    // Visibility gate replaces the old per-frame rect read: the loop
+    // only starts while the divider is actually on screen.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible && !raf && !touched.current) {
+          raf = requestAnimationFrame(tick);
+        } else if (!visible && raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   function move(clientX: number) {

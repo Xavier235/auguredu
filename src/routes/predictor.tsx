@@ -649,7 +649,9 @@ function ResultPanel({
                 <div
                   className="meter-animated h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 shadow-[0_0_18px_rgba(34,211,238,0.7)]"
                   style={{
-                    width: `${Math.min(100, (b.value / Math.max(b.weight, 1)) * 100)}%`,
+                    width: "100%",
+                    transform: `scaleX(${Math.min(1, Math.max(0, b.value / Math.max(b.weight, 1)))})`,
+                    transformOrigin: "left center",
                   }}
                 />
               </div>
@@ -796,7 +798,11 @@ function CourseRow({ c }: { c: CoursePrediction }) {
         <div className="h-2 flex-1 overflow-hidden rounded-full border border-cyan-300/10 bg-white/[0.05]">
           <div
             className="meter-animated h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500 shadow-[0_0_18px_rgba(34,211,238,0.7)]"
-            style={{ width: `${c.admissionChance}%` }}
+            style={{
+              width: "100%",
+              transform: `scaleX(${Math.min(1, Math.max(0, c.admissionChance / 100))})`,
+              transformOrigin: "left center",
+            }}
           />
         </div>
         <div className="text-xs text-muted-foreground">Fit {c.fit}%</div>

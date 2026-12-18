@@ -36,19 +36,32 @@ export function SpaceHero() {
     let ty = 0;
     let cx = 0;
     let cy = 0;
-    const onMove = (e: PointerEvent) => {
-      tx = e.clientX / window.innerWidth - 0.5;
-      ty = e.clientY / window.innerHeight - 0.5;
-    };
-    const loop = () => {
-      cx += (tx - cx) * 0.06;
-      cy += (ty - cy) * 0.06;
+    const apply = () => {
       cardsRef.current.forEach((card, i) => {
         if (!card) return;
         const depth = i === 0 ? 14 : -18;
         card.style.transform = `translate(${cx * depth}px, ${cy * depth}px)`;
       });
+    };
+    const loop = () => {
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      // Settled: snap to the target, paint once, and stop the loop.
+      // The next pointermove restarts it, so idle heroes cost nothing.
+      if (Math.abs(tx - cx) < 0.0005 && Math.abs(ty - cy) < 0.0005) {
+        cx = tx;
+        cy = ty;
+        apply();
+        raf = 0;
+        return;
+      }
+      apply();
       raf = requestAnimationFrame(loop);
+    };
+    const onMove = (e: PointerEvent) => {
+      tx = e.clientX / window.innerWidth - 0.5;
+      ty = e.clientY / window.innerHeight - 0.5;
+      if (!raf) raf = requestAnimationFrame(loop);
     };
     section.addEventListener("pointermove", onMove);
     raf = requestAnimationFrame(loop);

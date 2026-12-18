@@ -107,22 +107,34 @@ export function PoppyFx() {
         main.querySelectorAll<HTMLElement>("h1, h2").forEach((h) => {
           tagReveal(h, revealIndex++);
         });
+        // Reads first, writes after: collecting every rect before any
+        // class change avoids interleaved read/write layout thrash on
+        // large pages (same selection outcome as before).
+        const candidates: HTMLElement[] = [];
         main.querySelectorAll<HTMLElement>("div, section, article, li").forEach((el) => {
           if (el.dataset.popTagged || excluded(el)) return;
           const cls = typeof el.className === "string" ? el.className : "";
           if (!/rounded-(xl|2xl|3xl)/.test(cls)) return;
           if (!/(^|\s)(border|glass|shadow)/.test(cls) && !cls.includes("glass")) return;
+          candidates.push(el);
+        });
+        const mainWidth = main.getBoundingClientRect().width;
+        const survivors: HTMLElement[] = [];
+        for (const el of candidates) {
           const rect = el.getBoundingClientRect();
-          if (rect.width < 140 || rect.height < 64) return;
-          if (rect.width > main.getBoundingClientRect().width * 0.97 && rect.height > 420) return;
+          if (rect.width < 140 || rect.height < 64) continue;
+          if (rect.width > mainWidth * 0.97 && rect.height > 420) continue;
           const nested = el.querySelectorAll(
             ":scope div[class*='rounded-2xl'], :scope div[class*='rounded-3xl'], :scope section[class*='rounded-2xl'], :scope section[class*='rounded-3xl']",
           ).length;
-          if (nested >= 3) return;
-          if (!el.querySelector("h1, h2, h3, h4, button, a")) return;
+          if (nested >= 3) continue;
+          if (!el.querySelector("h1, h2, h3, h4, button, a")) continue;
+          survivors.push(el);
+        }
+        for (const el of survivors) {
           el.classList.add("pop-card");
           tagReveal(el, revealIndex++);
-        });
+        }
         main.querySelectorAll<HTMLElement>("a, button").forEach((el) => {
           if (el.dataset.popCta || inNoPopZone(el)) return;
           const cls = typeof el.className === "string" ? el.className : "";
