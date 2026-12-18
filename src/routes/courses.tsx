@@ -121,7 +121,7 @@ function CoursesPage() {
     const serverFiltered = filterCourses(local as CourseSourceEntry[], q, level, sem, dept);
     const byKey = new Map<string, Local>();
     for (const e of [...dynamic, ...curated, ...serverFiltered]) {
-      const key = e.code.toLowerCase() + "::" + e.title.toLowerCase();
+      const key = e.department.toLowerCase() + "::" + e.code.toLowerCase() + "::" + e.title.toLowerCase();
       if (!byKey.has(key)) byKey.set(key, e);
     }
     return [...byKey.values()];

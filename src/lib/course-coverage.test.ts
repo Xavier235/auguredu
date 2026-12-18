@@ -127,3 +127,18 @@ describe("university library index", () => {
     expect(underMth?.curated).toBe(true);
   });
 });
+
+describe("curated list dedupe keys", () => {
+  it("same code + title in different departments stays distinct (MTH 101/102, MCB 301)", () => {
+    const byDeptCodeTitle = new Set(
+      COURSE_SOURCE.map((c) => `${c.department}|${c.code.toUpperCase()}|${c.title.toLowerCase()}`),
+    );
+    expect(byDeptCodeTitle.size).toBe(COURSE_SOURCE.length);
+    const mth101 = COURSE_SOURCE.filter((c) => c.code === "MTH 101").map((c) => c.department);
+    expect(mth101).toEqual(expect.arrayContaining(["Computer Science", "Mathematics"]));
+    const mcb301 = COURSE_SOURCE.filter((c) => c.code === "MCB 301").map((c) => c.department);
+    expect(mcb301).toEqual(
+      expect.arrayContaining(["Microbiology", "Medicine & Surgery (MBBS)"]),
+    );
+  });
+});
