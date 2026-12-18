@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
+import { COURSE_LEVELS, COURSE_SOURCE, COURSE_DEPARTMENTS } from "@/data/courseSource";
+import { LIBRARY_INDEX } from "@/lib/library-catalogue";
+import { LIBRARY } from "@/lib/library";
+
+const LEVELS_100_400 = ["100", "200", "300", "400"] as const;
+
+// Catalogue department ids, with "*" standing for General Studies entries.
+const CATALOGUE_DEPT_IDS = [...DEPARTMENTS.map((d) => d.id), "*"];
+
+describe("course catalogue coverage", () => {
+  it("every department has courses at 100-400 level", () => {
+    for (const deptId of CATALOGUE_DEPT_IDS) {
+      for (const level of LEVELS_100_400) {
+        const found = COURSES.filter((c) => c.department === deptId && c.level === level);
+        expect(found.length, `${deptId} at ${level} level`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("every catalogue course carries an explicit semester", () => {
+    for (const c of COURSES) {
+      expect([1, 2], `${c.code} (${c.department})`).toContain(c.semester);
+    }
+  });
+
+  it("no duplicate department + code pairs in the catalogue", () => {
+    const seen = new Set<string>();
+    for (const c of COURSES) {
+      const key = `${c.department}|${c.code.toUpperCase()}`;
+      expect(seen.has(key), key).toBe(false);
+      seen.add(key);
+    }
+  });
+});
+
+describe("curated course source coverage", () => {
+  it("has one entry per catalogue course", () => {
+    expect(COURSE_SOURCE).toHaveLength(COURSES.length);
+  });
+
+  it("every department x 100-400 level has both semesters", () => {
+    for (const dept of COURSE_DEPARTMENTS) {
+      for (const level of [100, 200, 300, 400]) {
+        const sems = new Set(
+          COURSE_SOURCE.filter((c) => c.department === dept && c.level === level).map((c) => c.semester),
+        );
+        expect(sems.has(1), `${dept} ${level} semester 1`).toBe(true);
+        expect(sems.has(2), `${dept} ${level} semester 2`).toBe(true);
+      }
+    }
+  });
+
+  it("department names align exactly with the catalogue (plus General Studies)", () => {
+    const allowed = new Set([...DEPARTMENTS.map((d) => d.name), "General Studies"]);
+    for (const dept of COURSE_DEPARTMENTS) {
+      expect(allowed.has(dept), dept).toBe(true);
+    }
+  });
+
+  it("includes 500 and 600 in COURSE_LEVELS", () => {
+    expect(COURSE_LEVELS).toContain(500);
+    expect(COURSE_LEVELS).toContain(600);
+  });
+
+  it("no duplicate department + code pairs", () => {
+    const seen = new Set<string>();
+    for (const c of COURSE_SOURCE) {
+      const key = `${c.department}|${c.code.toUpperCase()}`;
+      expect(seen.has(key), key).toBe(false);
+      seen.add(key);
+    }
+  });
+
+  it("every notesUrl is a specific https page on a public open-courseware host, never a bare homepage", () => {
+    const allowedHosts = new Set([
+      "openstax.org",
+      "ocw.mit.edu",
+      "learn.saylor.org",
+      "en.wikiversity.org",
+      "en.wikipedia.org",
+    ]);
+    const bareHomepages = new Set([
+      "https://openstax.org",
+      "https://openstax.org/",
+      "https://ocw.mit.edu",
+      "https://ocw.mit.edu/",
+      "https://learn.saylor.org",
+      "https://learn.saylor.org/",
+      "https://en.wikiversity.org",
+      "https://en.wikiversity.org/",
+      "https://en.wikipedia.org",
+      "https://en.wikipedia.org/",
+    ]);
+    for (const c of COURSE_SOURCE) {
+      expect(c.notesUrl.startsWith("https://"), `${c.code} ${c.notesUrl}`).toBe(true);
+      expect(bareHomepages.has(c.notesUrl), `${c.code} bare homepage ${c.notesUrl}`).toBe(false);
+      const url = new URL(c.notesUrl);
+      expect(allowedHosts.has(url.hostname), `${c.code} host ${url.hostname}`).toBe(true);
+      expect(url.pathname.length, `${c.code} specific path`).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe("university library index", () => {
+  it("every entry carries a semester from the catalogue", () => {
+    expect(LIBRARY_INDEX).toHaveLength(COURSES.length);
+    for (const e of LIBRARY_INDEX) {
+      expect([1, 2], `${e.id}`).toContain(e.semester);
+    }
+  });
+
+  it("curated matching is by department + code, so each hand-written item matches exactly once", () => {
+    const curated = LIBRARY_INDEX.filter((e) => e.curated);
+    expect(curated).toHaveLength(LIBRARY.length);
+    const curatedIds = new Set(curated.map((e) => e.curatedId));
+    for (const item of LIBRARY) {
+      expect(curatedIds.has(item.id), item.courseCode).toBe(true);
+    }
+  });
+
+  it("a service course is only curated under its own department", () => {
+    const underCsc = LIBRARY_INDEX.find((e) => e.departmentId === "csc" && e.code === "MTH 101");
+    const underMth = LIBRARY_INDEX.find((e) => e.departmentId === "mth" && e.code === "MTH 101");
+    expect(underCsc?.curated).toBe(false);
+    expect(underMth?.curated).toBe(true);
+  });
+});

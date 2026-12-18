@@ -140,13 +140,14 @@ function CoursesPage() {
     const needle = q.trim().toLowerCase();
     return LIBRARY_INDEX.filter((i) => {
       if (level && i.level !== String(level)) return false;
-      if (dept && !(i.department.toLowerCase() === dept.toLowerCase() || i.department.toLowerCase().includes(dept.toLowerCase()) || dept.toLowerCase().includes(i.department.toLowerCase()))) return false;
+      if (sem && i.semester !== sem) return false;
+      if (dept && i.department !== dept) return false;
       if (!needle) return true;
       return topicMatch(i, needle);
     });
-  }, [q, level, dept]);
+  }, [q, level, sem, dept]);
 
-  useEffect(() => { setLibLimit(60); }, [q, level, dept]);
+  useEffect(() => { setLibLimit(60); }, [q, level, sem, dept]);
 
   const selCls = "rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-primary";
 
@@ -250,7 +251,7 @@ function CoursesPage() {
                         ) : null}
                       </div>
                       <h3 className="mt-2 font-display text-base font-semibold leading-snug">{i.title}</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">{i.faculty} · {i.department} · {i.level} level · {i.units} units</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{i.faculty} · {i.department} · {i.level} level · {i.semester === 1 ? "1st" : "2nd"} semester · {i.units} units</p>
                       <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">Read notes <ExternalLink className="h-3.5 w-3.5" /></span>
                     </Link>
                   ))}

@@ -17,6 +17,7 @@ export type LibraryEntry = {
   department: string;
   faculty: string;
   level: AcademicLevel;
+  semester: 1 | 2;
   curated: boolean;
   curatedId: string | null;
   minutes: number;
@@ -27,7 +28,29 @@ const DEPT_BY_ID = new Map(DEPARTMENTS.map((d) => [d.id, d]));
 
 const norm = (c: string) => c.replace(/\s+/g, "").toUpperCase();
 
-const CURATED_BY_CODE = new Map(LIBRARY.map((i) => [norm(i.courseCode), i]));
+// Hand-written library items use display department names ("Biology",
+// "Law", ...); map them to catalogue department ids so curated matching
+// keys on department + code, never code alone. A service course such as
+// MTH 101 listed under several departments must only be "curated" in the
+// department the hand-written item belongs to.
+const LIBRARY_DEPT_ID: Record<string, string> = {
+  "General Studies": "gst",
+  Mathematics: "mth",
+  "Computer Science": "csc",
+  Accounting: "acc",
+  Biology: "bio",
+  Economics: "eco",
+  Physics: "phy",
+  Law: "law",
+  "Electrical & Electronics Engineering": "eee",
+  Microbiology: "mcb",
+  Education: "edu",
+  "Political Science": "pol",
+};
+
+const CURATED_BY_DEPT_CODE = new Map(
+  LIBRARY.map((i) => [`${LIBRARY_DEPT_ID[i.department] ?? i.department}|${norm(i.courseCode)}`, i]),
+);
 
 export function courseSlug(code: string, departmentId: string) {
   return `${departmentId}-${code.toLowerCase().replace(/\s+/g, "")}`;
@@ -36,8 +59,8 @@ export function courseSlug(code: string, departmentId: string) {
 export const LIBRARY_INDEX: LibraryEntry[] = COURSES.map((c) => {
   const isGst = c.department === "*";
   const dept = isGst ? null : DEPT_BY_ID.get(c.department);
-  const curated = CURATED_BY_CODE.get(norm(c.code)) ?? null;
   const departmentId = isGst ? "gst" : c.department;
+  const curated = CURATED_BY_DEPT_CODE.get(`${departmentId}|${norm(c.code)}`) ?? null;
   return {
     id: courseSlug(c.code, departmentId),
     code: c.code,
@@ -47,6 +70,7 @@ export const LIBRARY_INDEX: LibraryEntry[] = COURSES.map((c) => {
     department: isGst ? "General Studies" : (dept?.name ?? c.department),
     faculty: isGst ? "General Studies" : (dept?.faculty ?? "General"),
     level: c.level,
+    semester: c.semester,
     curated: !!curated,
     curatedId: curated?.id ?? null,
     minutes: curated?.minutes ?? Math.max(6, Math.min(14, c.units * 4)),
