@@ -645,7 +645,7 @@ export const chooseQuestReward = createServerFn({ method: "POST" })
       premiumAwarded: Boolean(claimRow?.premium_awarded),
       streakDays: Number(claimRow?.streak_days ?? 0),
       bonusAwarded: Boolean(claimRow?.bonus_awarded),
-      reason: data.choice === "points" ? "5,000 note points added to your wallet. They cannot be withdrawn as cash." : "Premium for one month is active on your account." as const,
+      reason: data.choice === "points" ? "5,000 note points in your wallet. They cannot be withdrawn as cash." : "Premium for one month is active on your account." as const,
       plan,
     };
   });
@@ -735,6 +735,6 @@ export const claimLeaderboardBonus = createServerFn({ method: "POST" })
       monthKey: prevMonthKey,
       reason: idempotent
         ? "Already paid once for that month. No duplicate payout."
-        : "5,000 note points added to your wallet." as const,
+        : "5,000 note points in your wallet." as const,
     };
   });

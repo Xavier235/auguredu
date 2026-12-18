@@ -89,7 +89,7 @@ export function QuestsCard() {
       const result: any = await rewardFn({ data: { dateKey, choice } });
       setRewardResult(String(result.reason ?? ""));
       if (result.blocked || result.supported === false) setNotice(String(result.reason ?? ""));
-      else toast.success(choice === "points" ? "5,000 note points added to your wallet." : "Premium for one month is active.");
+      else toast.success(choice === "points" ? "5,000 note points in your wallet." : "Premium for one month is active.");
       void refresh();
     } catch (e: any) {
       setNotice(e?.message ?? "Could not add that reward. Try again.");

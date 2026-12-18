@@ -437,6 +437,6 @@ export const claimBeatLeaderboardBonus = createServerFn({ method: "POST" })
       monthKey: prevMonthKey,
       reason: idempotent
         ? "Already paid once for that month. No duplicate payout."
-        : "5,000 note points added to your wallet." as const,
+        : "5,000 note points in your wallet." as const,
     };
   });

@@ -399,7 +399,7 @@ export const verifyPointsPurchasePayment = createServerFn({ method: "POST" })
         duplicate: already,
         reference,
         points_balance: row?.points_balance != null ? Number(row.points_balance) : null,
-        message: already ? "Points were already credited for this payment." : "Points credited to your wallet.",
+        message: already ? "Points already credited for this payment." : "Points in your wallet.",
       };
     } catch (e) {
       console.error("[points purchase verify] credit failed", e);
