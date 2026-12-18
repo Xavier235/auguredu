@@ -69,6 +69,16 @@
   --border: oklch(0.84 0.02 85);
   --input: oklch(0.90 0.02 90);
   --ring: oklch(0.45 0.14 285);
+  /* Saved reference 4: single-hue OKLCH shade family for Augur violet.
+     Hue stays fixed at 285 (the existing --primary hue); lightness steps
+     down and chroma rises slightly through the mid-dark shades so every
+     shade stays in one harmonious family. */
+  --brand-100: oklch(0.95 0.03 285);
+  --brand-300: oklch(0.80 0.08 285);
+  --brand-500: oklch(0.65 0.12 285);
+  --brand-600: oklch(0.55 0.15 285);
+  --brand-700: oklch(0.45 0.17 285);
+  --brand-900: oklch(0.32 0.15 285);
 }
 
 /* Dark - Futuristic Deep Space (default) */
@@ -118,6 +128,10 @@
       radial-gradient(ellipse 80% 50% at 50% 100%, oklch(0.55 0.18 330 / 0.10), transparent 65%);
   }
   h1,h2,h3,h4,h5 { font-family: var(--font-display); letter-spacing: -0.02em; }
+  /* Saved reference 2 (orphan words): balanced headlines, pretty paragraphs
+     so lines never end on a single orphan word. */
+  h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   ::selection { background: oklch(0.72 0.14 285 / 0.35); color: white; }
 }
 
@@ -154,6 +168,25 @@
       linear-gradient(90deg, oklch(0.72 0.10 240 / 0.05) 1px, transparent 1px);
     background-size: 22px 22px;
   }
+  /* Hero orbs in the reference-4 brand family + the single warm accent
+     (reference 5's calm base with one contrasting splash, kept subtle). */
+  .orb-brand { background: color-mix(in oklch, var(--brand-600) 28%, transparent); }
+  .orb-accent { background: color-mix(in oklch, var(--accent) 20%, transparent); }
+  /* React Bits ShinyText spirit (reference 6): a soft light sweep moving
+     across brand-gradient headline text. Still at reduced motion (below). */
+  .shiny-brand-text {
+    background-image: linear-gradient(110deg, var(--brand-700) 35%, var(--brand-500) 50%, var(--brand-700) 65%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shinySweep 4.5s ease-in-out infinite;
+  }
+  .dark .shiny-brand-text {
+    background-image: linear-gradient(110deg, var(--brand-500) 35%, var(--brand-100) 50%, var(--brand-500) 65%);
+  }
+  @keyframes shinySweep { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+  /* React Bits BlurText/SplitText spirit (reference 6): hero words are
+     inline-block spans GSAP staggers in; plain text if JS never runs. */
+  .split-word { display: inline-block; will-change: transform, opacity, filter; }
   .glass {
     background: oklch(1 0 0 / 0.72);
     backdrop-filter: blur(14px) saturate(150%);
@@ -261,7 +294,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 *:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer, .orb-float, .orb-float-slow, .ring-pulse { animation: none !important; }
+  .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer, .orb-float, .orb-float-slow, .ring-pulse, .shiny-brand-text { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
   html { scroll-behavior: auto; }
 }

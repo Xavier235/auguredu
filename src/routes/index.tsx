@@ -95,6 +95,46 @@ function useLandingMotion() {
         lenis.on("scroll", ScrollTrigger.update);
 
         const ctx = gsap.context(() => {
+          // React Bits BlurText spirit (reference 6): hero headline words
+          // de-blur and rise in one by one. Text is plain spans in the JSX,
+          // so it still reads perfectly if this never runs.
+          const heroWords = root.querySelectorAll<HTMLElement>("[data-hero-word]");
+          if (heroWords.length) {
+            gsap.fromTo(
+              heroWords,
+              { opacity: 0, y: 18, filter: "blur(6px)" },
+              {
+                opacity: 1,
+                y: 0,
+                filter: "blur(0px)",
+                duration: 0.65,
+                ease: "power3.out",
+                stagger: 0.07,
+                delay: 0.1,
+                clearProps: "opacity,transform,filter",
+              },
+            );
+          }
+          // Count-up stats (reference 13-style animated numbers, kept calm):
+          // animate from 0 to the real number printed in the markup.
+          root.querySelectorAll<HTMLElement>("[data-countup]").forEach((el) => {
+            const target = Number(el.dataset.countup);
+            if (!Number.isFinite(target)) return;
+            const suffix = el.dataset.suffix ?? "";
+            const state = { v: 0 };
+            gsap.to(state, {
+              v: target,
+              duration: 1.2,
+              ease: "power2.out",
+              scrollTrigger: { trigger: el, start: "top 92%", once: true },
+              onUpdate: () => {
+                el.textContent = `${Math.round(state.v)}${suffix}`;
+              },
+              onComplete: () => {
+                el.textContent = `${target}${suffix}`;
+              },
+            });
+          });
           root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((el) => {
             gsap.fromTo(
               el,
@@ -110,7 +150,32 @@ function useLandingMotion() {
           });
         }, root);
 
+        // React Bits Magnet spirit (reference 6): the primary CTA leans
+        // gently toward a fine pointer and springs back on leave.
+        // Pointer-fine only, so touch scrolling/taps are never affected.
+        const disposers: Array<() => void> = [];
+        if (window.matchMedia("(pointer: fine)").matches) {
+          root.querySelectorAll<HTMLElement>("[data-magnet]").forEach((el) => {
+            const move = (e: MouseEvent) => {
+              const r = el.getBoundingClientRect();
+              const x = e.clientX - (r.left + r.width / 2);
+              const y = e.clientY - (r.top + r.height / 2);
+              gsap.to(el, { x: x * 0.18, y: y * 0.22, duration: 0.35, ease: "power2.out" });
+            };
+            const leave = () =>
+              gsap.to(el, { x: 0, y: 0, duration: 0.6, ease: "elastic.out(1, 0.45)" });
+            el.addEventListener("mousemove", move);
+            el.addEventListener("mouseleave", leave);
+            disposers.push(() => {
+              el.removeEventListener("mousemove", move);
+              el.removeEventListener("mouseleave", leave);
+              gsap.set(el, { clearProps: "transform" });
+            });
+          });
+        }
+
         cleanup = () => {
+          disposers.forEach((d) => d());
           ctx.revert();
           gsap.ticker.remove(tick);
           lenis.destroy();
@@ -450,8 +515,8 @@ function GuestHome() {
             (reference 6) - two soft drifting glows behind the hero.
             Decorative only, pointer-events off, stills under reduced motion. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="orb orb-float -left-20 -top-20 h-60 w-60 bg-violet-500/25 sm:h-72 sm:w-72" />
-          <div className="orb orb-float-slow -right-16 top-28 h-52 w-52 bg-orange-400/20 sm:h-64 sm:w-64" />
+          <div className="orb orb-brand orb-float -left-20 -top-20 h-60 w-60 sm:h-72 sm:w-72" />
+          <div className="orb orb-accent orb-float-slow -right-16 top-28 h-52 w-52 sm:h-64 sm:w-64" />
         </div>
         <div className="relative mx-auto max-w-3xl text-center" data-reveal>
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
@@ -459,7 +524,21 @@ function GuestHome() {
             Made for Nigerian students
           </p>
           <h1 className="mt-5 text-[clamp(1.95rem,7.5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-foreground break-words [text-wrap:balance] md:text-6xl md:leading-tight">
-            Your grades, without <span className="text-primary">the guesswork</span>
+            <span className="split-word" data-hero-word>
+              Your
+            </span>{" "}
+            <span className="split-word" data-hero-word>
+              grades,
+            </span>{" "}
+            <span className="split-word" data-hero-word>
+              without
+            </span>{" "}
+            <span className="split-word shiny-brand-text" data-hero-word>
+              the
+            </span>{" "}
+            <span className="split-word shiny-brand-text" data-hero-word>
+              guesswork
+            </span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">
             Notes scattered across WhatsApp, 11PM panic, no idea if you are
@@ -481,6 +560,7 @@ function GuestHome() {
           <div className="mx-auto mt-8 flex w-full max-w-xl flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:items-center">
             <Link
               to="/predictor"
+              data-magnet
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-semibold text-primary-foreground hover:opacity-90 sm:w-auto"
             >
               Run prediction in 60 seconds
@@ -495,7 +575,11 @@ function GuestHome() {
             </Link>
           </div>
           <p className="mt-4 text-xs font-medium text-muted-foreground">
-            Free to start · 94% prediction accuracy · 91 NUC courses
+            Free to start ·{" "}
+            <span data-countup="94" data-suffix="%">
+              94%
+            </span>{" "}
+            prediction accuracy · <span data-countup="91">91</span> NUC courses
           </p>
         </div>
       </section>
