@@ -74,6 +74,13 @@ function StudyRoomPanel({ groupId, userId, senderName, onPosted }: { groupId: st
     setPosting(false);
     if (error) return toast.error(error.message);
     if (data) onPosted?.(data as Msg);
+    // Posted — clear the shared-notes box (and its saved draft) so the
+    // note does not sit in the textbox ready to post again. Failures
+    // above return early and keep the text for retry.
+    setNote("");
+    try {
+      localStorage.removeItem(`auguredu_room_note_${groupId}`);
+    } catch {}
     toast.success("Note posted to the room chat");
   }
   return (
