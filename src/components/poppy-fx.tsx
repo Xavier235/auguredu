@@ -128,7 +128,9 @@ export function PoppyFx() {
           const cls = typeof el.className === "string" ? el.className : "";
           const isPill = cls.includes("pill-glossy");
           const isPrimary = cls.includes("bg-primary") || cls.includes("btn-futur");
-          const popKind = el.getAttribute("data-pop-cta");
+          // Author opts in with data-pop-kind="btn"; never reuse the
+          // data-pop-cta attribute here — it is this scanner's done-flag.
+          const popKind = el.getAttribute("data-pop-kind");
           if (!isPrimary && !isPill && !popKind) return;
           const label = (el.textContent || "").trim();
           if (el.tagName !== "A" && label.length < 3) return;

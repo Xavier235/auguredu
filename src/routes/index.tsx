@@ -569,7 +569,7 @@ function GuestHome() {
             </Link>
             <Link
               to="/chat"
-              data-pop-cta="btn"
+              data-pop-kind="btn"
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-7 py-3.5 text-sm font-semibold text-foreground hover:bg-muted sm:w-auto"
             >
               <MessageCircle className="h-4 w-4 text-primary" />
@@ -656,7 +656,7 @@ function GuestHome() {
               </Link>
               <Link
                 to="/pricing"
-                data-pop-cta="btn"
+                data-pop-kind="btn"
                 className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 See plans
