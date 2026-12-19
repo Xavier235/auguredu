@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, CalendarClock, Play, Database, UserRound, Palette, MessageSquareText, Scale, LifeBuoy, Cookie } from "lucide-react";
-import { PageHero } from "@/components/page-hero";
 import { SETTINGS_SECTIONS, settingsSectionHref } from "@/lib/settings-sections";
 
 // Below-the-fold sections load as their own chunks, so the first settings
@@ -203,21 +202,19 @@ function SettingsPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to profile
         </Link>
-        <div className="mt-6">
-          <PageHero
-            align="left"
-            eyebrow="Your account"
-            title={<>Account <span className="text-gradient">settings</span></>}
-            lede={<>Profile, security, study details, notifications and preferences.</>}
-          />
-        </div>
+        <header className="mt-6">
+          <h1 className="font-display text-3xl font-semibold">Account settings</h1>
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
+            Profile, security, study details, notifications and preferences.
+          </p>
+        </header>
 
-        <nav aria-label="Settings sections" className="mt-6 flex flex-wrap gap-2">
+        <nav aria-label="Settings sections" className="mt-6 flex flex-wrap gap-x-2 gap-y-1">
           {SETTINGS_SECTIONS.map((section) => (
             <a
               key={section.id}
               href={settingsSectionHref(section.id)}
-              className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface/50 px-4 py-2 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center px-2 py-2 text-sm font-medium text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:underline"
             >
               {section.label}
             </a>
@@ -244,7 +241,7 @@ function SettingsPage() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <dt className="text-muted-foreground">Status</dt>
-                <dd className="inline-flex items-center gap-1.5 text-emerald-400">
+                <dd className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                   <ShieldCheck className="h-3.5 w-3.5" /> Active
                 </dd>
               </div>
@@ -428,7 +425,7 @@ function SettingsPage() {
                   value={replyStyle}
                   onChange={(e) => setReplyStyle(e.target.value as ReplyStyle)}
                   aria-label="How Augur replies"
-                  className="min-h-11 rounded-full border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-11 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {(Object.keys(REPLY_STYLES) as ReplyStyle[]).map((k) => (
                     <option key={k} value={k}>{REPLY_STYLES[k].label}</option>

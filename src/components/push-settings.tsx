@@ -67,12 +67,12 @@ export function PushSettings() {
     setBusy(false);
   };
 
-  if (!supported) return <p className="text-sm text-muted-foreground">Push not supported in this browser. Install Augur as an app for the best experience.</p>;
+  if (!supported) return <p className="text-sm text-muted-foreground">Push is not supported in this browser.</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${enabled ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>
+        <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${enabled ? "text-emerald-600 dark:text-emerald-300" : "text-amber-600 dark:text-amber-300"}`}>
           <BellRing className="h-3.5 w-3.5" /> {enabled ? "Push is on — works when app is closed" : "Push is off"}
         </span>
         {!enabled && <button onClick={enable} disabled={busy} className="btn-futur inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />} Enable push</button>}

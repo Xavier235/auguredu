@@ -74,8 +74,8 @@ export function ReminderSettings() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${
-            granted ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"
+          className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+            granted ? "text-emerald-600 dark:text-emerald-300" : "text-amber-600 dark:text-amber-300"
           }`}
         >
           <Bell className="h-3.5 w-3.5" />
@@ -158,24 +158,24 @@ export function ReminderSettings() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title e.g. Morning quiz"
-            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 rounded-lg border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input aria-label="Reminder time"
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 rounded-lg border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input aria-label="Reminder note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Note e.g. 10 questions before school"
-            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"
+            className="min-h-11 rounded-lg border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"
           />
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as ReminderKind)}
-            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 rounded-lg border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Reminder type"
           >
             <option value="study">Study</option>
@@ -190,7 +190,7 @@ export function ReminderSettings() {
               onClick={() => toggleDay(d)}
               aria-pressed={days.includes(d)}
               className={`inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                days.includes(d) ? "border-cyan-300/60 bg-cyan-400/10 text-white" : "border-border text-muted-foreground"
+                days.includes(d) ? "border-cyan-600/60 bg-cyan-400/15 text-cyan-800 dark:border-cyan-300/60 dark:text-white" : "border-border text-muted-foreground"
               }`}
             >
               {n}

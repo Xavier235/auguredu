@@ -193,8 +193,8 @@ export function TwoFactorSettings() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${
-            verified.length > 0 ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"
+          className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+            verified.length > 0 ? "text-emerald-600 dark:text-emerald-300" : "text-amber-600 dark:text-amber-300"
           }`}
         >
           {verified.length > 0 ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
@@ -215,7 +215,7 @@ export function TwoFactorSettings() {
             <p className="inline-flex items-center gap-2 text-sm font-medium">
               <Smartphone className="h-4 w-4 text-primary" />
               {f.friendly_name || "Authenticator app"}
-              <span className="text-xs font-normal text-emerald-300">On</span>
+              <span className="text-sm font-medium text-emerald-600 dark:text-emerald-300">On</span>
             </p>
             {turnOffFor !== f.id && (
               <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setTurnOffFor(f.id); setTurnOffCode(""); }}>
