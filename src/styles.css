@@ -238,7 +238,7 @@
   .meter-animated { transition: transform 1.2s cubic-bezier(0.22,1,0.36,1); }
   .tilt-card {
     transition: transform 0.35s cubic-bezier(0.22,1,0.36,1), box-shadow 0.35s ease, border-color 0.35s ease;
-    transform-style: preserve-3d; will-change: transform;
+    transform-style: preserve-3d;
   }
   .tilt-card:hover { transform: translateY(-6px) rotateX(2deg) rotateY(-2deg); }
   .header-glow-line { /* sticky header is the positioned ancestor for the ::after glow */ }
@@ -274,7 +274,7 @@
 @layer utilities {
   .page-enter { animation: pageFadeSlide 0.45s cubic-bezier(0.22,1,0.36,1) both; }
   .gradient-animate { background-size:200% 200%; }
-  .card-hover { transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease, border-color .3s ease; will-change: transform; }
+  .card-hover { transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease, border-color .3s ease; }
   .card-hover:hover { transform: translateY(-5px) scale(1.015); box-shadow: 0 24px 48px -16px oklch(0.75 0.18 195 / 0.35), 0 8px 24px -8px oklch(0 0 0 / 0.5); border-color: oklch(0.75 0.18 195 / 0.45); }
   .card-hover:active { transform: translateY(-1px) scale(0.995); }
   .btn-press { transition: transform .15s ease, box-shadow .2s ease; }
@@ -375,7 +375,7 @@ a, button { touch-action: manipulation; }
 }
 /* Reduce motion-safe glow cost on low-power phones */
 @media (max-width: 640px) {
-  .orb, .glow-primary, .glow-cyan { filter: blur(24px); }
+  .orb, .glow-primary, .glow-cyan { filter: blur(16px); }
 }
 /* Phones: stop the infinite loops and heavy backdrop blur that made
    motion feel laggy on small screens; desktop keeps the calm loops. */

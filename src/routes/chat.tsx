@@ -873,7 +873,7 @@ function ChatPage() {
             </div>
 
             {/* Composer */}
-            <div className="border-t border-border/50 bg-background/40 p-3 backdrop-blur-xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="border-t border-border/50 bg-background/40 p-3 backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {pendingAttachment && (
                 <div className="mb-2 flex w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-xl border border-border/50 bg-card/60 px-3 py-2 text-xs backdrop-blur-sm">
                   <div className="flex min-w-0 items-center gap-2">

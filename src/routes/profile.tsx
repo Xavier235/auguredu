@@ -331,7 +331,7 @@ function ProfilePage() {
                   {profile?.display_name || user?.email?.split("@")[0] || "Your profile"}
                   <RoleBadge role={myRole} />
                   {profile?.subscription_tier && profile.subscription_tier !== "free" && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 shadow-sm animate-pulse">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 shadow-sm">
                       <Crown className="h-3 w-3" /> {tierLabel(profile.subscription_tier)}
                     </span>
                   )}

@@ -1269,7 +1269,7 @@ function CampusPage() {
           <Plus className="h-7 w-7" />
         </button>
 
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0B141A]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0B141A]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-4 px-2 py-2">
             {TABS.map((t) => {
               const active = tab === t.id;

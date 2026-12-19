@@ -127,7 +127,7 @@ export function SiteHeader() {
 
   return (
     <>
-    <header className="header-glow-line sticky top-0 z-[100] w-full border-b border-border bg-background/80 backdrop-blur-xl saturate-150">
+    <header className="header-glow-line sticky top-0 z-[100] w-full border-b border-border bg-background/80 backdrop-blur-md saturate-150">
       <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
       <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
