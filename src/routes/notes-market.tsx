@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
 import { toast } from "sonner";
 import { AnimatedNumber } from "@/components/micro-interactions";
+import { MIN_WITHDRAWAL_PAYOUT_NAIRA, withdrawalFeeNaira, withdrawalBreakdown } from "@/lib/withdrawal-fee";
 
 export const Route = createFileRoute("/notes-market")({
   head: () => ({
@@ -115,21 +116,10 @@ export const GROUP_SHARE_MAX = 5; // buyer + 4 group members per purchase
 export const GROUP_REOPEN_POINTS = 100; // minimum points to reopen after the 5-person limit
 export const MAX_NOTE_PRICE_NAIRA = 1500; // Price cap for every note: \u20a60 (free) up to \u20a61,500 max
 export const MAX_NOTE_POINTS = 1500; // at 1 pt = \u20a61, so 0\u20131,500 pts max per note
-export const WITHDRAWAL_FEE_PERCENT = 15; // 15% fee on every withdrawal so Augur covers Paystack/transfer costs
-export const WITHDRAWAL_FEE_MIN_NAIRA = 50; // minimum fee ₦50 (covers transfer cost on small payouts)
-export const MIN_WITHDRAWAL_PAYOUT_NAIRA = 1000; // minimum amount the seller must RECEIVE (payout) — fee is added on top, no maximum cap
 export type ReviewStatus = "approved" | "pending_review" | "rejected";
-export function withdrawalFeeNaira(payoutNaira: number): number {
-  const p = Math.floor(Number(payoutNaira) || 0);
-  if (p <= 0) return 0;
-  const raw = Math.round((p * WITHDRAWAL_FEE_PERCENT) / 100);
-  return Math.max(WITHDRAWAL_FEE_MIN_NAIRA, raw);
-}
-export function withdrawalBreakdown(payoutNaira: number): { payout: number; fee: number; gross: number } {
-  const payout = Math.floor(Number(payoutNaira) || 0);
-  const fee = withdrawalFeeNaira(payout);
-  return { payout, fee, gross: payout + fee };
-}
+// Withdrawal fee maths lives in @/lib/withdrawal-fee (10% fee, min ₦50, min payout ₦1,000);
+// re-exported here so existing imports from this route keep working.
+export { WITHDRAWAL_FEE_PERCENT, WITHDRAWAL_FEE_MIN_NAIRA, MIN_WITHDRAWAL_PAYOUT_NAIRA, withdrawalFeeNaira, withdrawalBreakdown } from "@/lib/withdrawal-fee";
 export function pointsForNaira(naira: number) {
   if (!naira || naira <= 0) return 0;
   const r = Math.round((naira * POINTS_PER_NAIRA) / 10) * 10; return r <= 0 ? naira : r; // 1:1, rounded to nearest 10 pts
@@ -903,7 +893,7 @@ function NotesMarketPage() {
     if (withdrawalLocked) { alert("You cannot withdraw yet. Buy one note or a points pack first — then you can withdraw. Premium (Professor/Lecturer) can withdraw straight away."); return; }
     const payoutReq = Math.floor(Number(wForm.amount) || 0);
     const acct = wForm.accountNumber.replace(/\s/g, "");
-    if (payoutReq < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Smallest payout is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} you receive. With the 15% fee (at least ₦50) we will take at least ₦${(MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)).toLocaleString()} in total.`); return; }
+    if (payoutReq < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Smallest payout is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} you receive. With the 10% fee (at least ₦50) we will take at least ₦${(MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)).toLocaleString()} in total.`); return; }
     const { payout, fee, gross: amount } = withdrawalBreakdown(payoutReq);
     if (payout < MIN_WITHDRAWAL_PAYOUT_NAIRA) { alert(`Minimum withdrawal is ₦${MIN_WITHDRAWAL_PAYOUT_NAIRA.toLocaleString()} payout.`); return; }
     if (amount > wallet.balance) { alert("Amount is more than your available balance. Fee ₦" + fee + " + payout ₦" + payout + " = ₦" + amount + " deducted, you have ₦" + wallet.balance + "."); return; }
@@ -1499,8 +1489,8 @@ function NotesMarketPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => setShowWithdraw((v) => !v)} disabled={withdrawalLocked || wallet.balance < MIN_WITHDRAWAL_PAYOUT_NAIRA + withdrawalFeeNaira(MIN_WITHDRAWAL_PAYOUT_NAIRA)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Banknote className="h-4 w-4" /> Withdraw</button>
               <button onClick={() => setShowBuyPoints((v) => !v)} disabled={!user} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-violet-500/50 px-3 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Top up points</button>
-              <span className="text-sm leading-snug text-muted-foreground">Take money to your bank. Smallest you can get is ₦1,000. We add a fee on top: 15%, at least ₦50.</span>
-              <span className="w-full text-sm leading-snug text-muted-foreground">Example: you have ₦2,000 and ask for ₦1,000. We take ₦1,150 (₦1,000 + ₦150 fee). You keep ₦850 ready, and ₦1,000 stays on its way. Buying notes does not change it.</span>
+              <span className="text-sm leading-snug text-muted-foreground">Take money to your bank. Smallest you can get is ₦1,000. We add a fee on top: 10%, at least ₦50.</span>
+              <span className="w-full text-sm leading-snug text-muted-foreground">Example: you have ₦2,000 and ask for ₦1,000. We take ₦1,100 (₦1,000 + ₦100 fee). You keep ₦900 ready, and ₦1,000 stays on its way. Buying notes does not change it.</span>
             {withdrawalLocked && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => { setQuery(""); setBoardFilter("all"); }} className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold">Browse notes to buy</button>
@@ -1530,7 +1520,7 @@ function NotesMarketPage() {
 
             {showWithdraw && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div><label className={labelCls}>Amount to receive (payout)</label><input aria-label="Amount to receive (payout)" inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /><p className="mt-1 text-sm text-muted-foreground">Fee 15% (min ₦50, no cap) added on top: {(() => { const bd = withdrawalBreakdown(Math.floor(Number(wForm.amount) || 0)); return bd.payout > 0 ? `fee ${formatNairaShort(bd.fee)} · total deducted ${formatNairaShort(bd.gross)} · you receive ${formatNairaShort(bd.payout)}` : "enter an amount to see your payout"; })()}</p></div>
+                <div><label className={labelCls}>Amount to receive (payout)</label><input aria-label="Amount to receive (payout)" inputMode="numeric" value={wForm.amount} onChange={(e)=>setWForm({...wForm, amount:e.target.value})} className={inputCls} placeholder="e.g. 2000" /><p className="mt-1 text-sm text-muted-foreground">Fee 10% (min ₦50, no cap) added on top: {(() => { const bd = withdrawalBreakdown(Math.floor(Number(wForm.amount) || 0)); return bd.payout > 0 ? `fee ${formatNairaShort(bd.fee)} · total deducted ${formatNairaShort(bd.gross)} · you receive ${formatNairaShort(bd.payout)}` : "enter an amount to see your payout"; })()}</p></div>
                 <div><label className={labelCls}>Bank name</label><input aria-label="Bank name" value={wForm.bankName} onChange={(e)=>setWForm({...wForm, bankName:e.target.value})} className={inputCls} placeholder="e.g. Opay" /></div>
                 <div><label className={labelCls}>Account number (10 digits)</label><input aria-label="Account number (10 digits)" inputMode="numeric" value={wForm.accountNumber} onChange={(e)=>setWForm({...wForm, accountNumber:e.target.value})} className={inputCls} placeholder="0123456789" /></div>
                 <div><label className={labelCls}>Account name</label><input aria-label="Account name" value={wForm.accountName} onChange={(e)=>setWForm({...wForm, accountName:e.target.value})} className={inputCls} placeholder="Full name on account" /></div>
