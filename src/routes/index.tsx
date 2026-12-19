@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
-import { pageMeta, canonical } from "@/lib/seo";
+import { pageMeta, canonical, organisationJsonLd } from "@/lib/seo";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PopDivider, SubjectAccordion } from "@/components/poppy-landing";
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/")({
       path: "/",
     }),
     links: canonical("/"),
+    scripts: organisationJsonLd(),
   }),
   component: Home,
 });
