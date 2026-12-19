@@ -12,8 +12,8 @@
 export const CORE_ROUTES = ["/", "/quiz", "/cbt", "/predictor", "/courses", "/library", "/exam"];
 
 // Keep in sync with RUNTIME_CACHE in public/sw.js (both bump together).
-export const RUNTIME_CACHE_NAME = "augur-runtime-v65";
-const WARM_KEY = "auguredu_offline_warm_at_v65_fix1";
+export const RUNTIME_CACHE_NAME = "augur-runtime-v66";
+const WARM_KEY = "auguredu_offline_warm_at_v66_fix1";
 const WARM_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 export function extractAssetUrls(html: string): string[] {

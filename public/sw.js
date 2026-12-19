@@ -1,4 +1,5 @@
-const CORE_CACHE = "augur-core-v65";
+const CORE_CACHE = "augur-core-v66";
+// v66: only successful (ok) responses are cached — error responses (e.g. a chunk 404 during a deploy rollout) were being stored and kept pages broken on later loads. v65 caches purged.
 // v65: offline-first study shell — core study route documents precached at install (network-first navigations still win online, so no stale shell), real offline.html fallback replaces the plain 503 text, v64 caches purged.
 // v64: Course Access expanded to all departments — CS 100-400 from Drive bundle outlines plus Science/Engineering from NOUN/UNILAG OER outlines, original primers+quizzes, level display fixed — v64 name forces purge of v63 caches.
 // v61: Fix Continue/Start quest buttons — /quests, /admin and /auth now render their child pages (Outlet) so /quests/easy|hard, /admin/payments and /auth/callback actually show — v61 name forces purge of v60 caches.
@@ -8,7 +9,7 @@ const CORE_CACHE = "augur-core-v65";
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v65";
+const RUNTIME_CACHE = "augur-runtime-v66";
 // v60: Quests fix live — NECO/WAEC answers now mark (dense answers), tapping one quest no longer re-rolls others, university students get university quests only, quest questions on own /quests/easy|hard pages — v60 name forces purge of v59 caches.
 // v59: Course-aware quiz defaults — year + course from profile sets the quiz; new students get 100-level first-year questions; instant score kept — v59 name forces purge of v58 caches.
 // v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.
@@ -97,8 +98,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(async () => {
@@ -124,8 +127,10 @@ self.addEventListener("fetch", (event) => {
       // stale bundles alive, e.g. Campus taps still running old code.)
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(async () => {
