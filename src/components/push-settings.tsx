@@ -75,9 +75,9 @@ export function PushSettings() {
         <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${enabled ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>
           <BellRing className="h-3.5 w-3.5" /> {enabled ? "Push is on — works when app is closed" : "Push is off"}
         </span>
-        {!enabled && <button onClick={enable} disabled={busy} className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />} Enable push</button>}
-        {enabled && <button onClick={disable} disabled={busy} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm disabled:opacity-50"><BellOff className="h-4 w-4" /> Disable</button>}
-        {enabled && <button onClick={test} disabled={busy} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm disabled:opacity-50"><Send className="h-4 w-4" /> Send test push</button>}
+        {!enabled && <button onClick={enable} disabled={busy} className="btn-futur inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />} Enable push</button>}
+        {enabled && <button onClick={disable} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm disabled:opacity-50"><BellOff className="h-4 w-4" /> Disable</button>}
+        {enabled && <button onClick={test} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm disabled:opacity-50"><Send className="h-4 w-4" /> Send test push</button>}
       </div>
       <p className="text-xs text-muted-foreground">Real push via VAPID — study + prediction reminders and notifications arrive even with the app closed. Your local reminders keep working in-app as a fallback.</p>
     </div>

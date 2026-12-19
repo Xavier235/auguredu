@@ -2,10 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { DEPARTMENTS } from "@/lib/course-catalogue";
+import {
+  EMPTY_PROFILE,
+  fetchStudyProfile,
+  splitList,
+  isMissingTableError,
+  writeLocalProfile,
+  type StudyProfile,
+} from "@/lib/study-profile";
+
 import { SCHOOLS, areasFor, schoolByName } from "@/lib/campus-data";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Save, Loader2, GraduationCap } from "lucide-react";
+
+export { EMPTY_PROFILE, fetchStudyProfile, splitList, studyProfileSummary, type StudyProfile } from "@/lib/study-profile";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const STYLES = [
@@ -23,77 +34,6 @@ const GOALS = [
   "Prepare for professional exams",
   "Final year project support",
 ];
-
-export type StudyProfile = {
-  user_id: string;
-  school: string;
-  department: string;
-  level: string;
-  campus_area: string;
-  hostel: string;
-  study_style: string;
-  availability: string;
-  about: string;
-  contact_handle: string;
-  discoverable: boolean;
-  courses: string;
-  goal: string;
-  days: string;
-  track?: string;
-  stream?: string;
-};
-
-export const EMPTY_PROFILE: StudyProfile = {
-  user_id: "",
-  school: "",
-  department: "",
-  level: "100",
-  campus_area: "",
-  hostel: "",
-  study_style: "mixed",
-  availability: "",
-  about: "",
-  contact_handle: "",
-  discoverable: true,
-  courses: "",
-  goal: "",
-  days: "",
-};
-
-export const splitList = (v: string) =>
-  (v ?? "")
-    .split(/[,\n;]+/)
-    .map((x) => x.trim().toUpperCase().replace(/\s+/g, " "))
-    .filter(Boolean);
-
-const LS_PROFILE_KEY = (uid: string) => `auguredu_study_profile_${uid}`;
-function readLocalProfile(uid: string): StudyProfile | null {
-  try {
-    const raw = localStorage.getItem(LS_PROFILE_KEY(uid));
-    return raw ? { ...EMPTY_PROFILE, ...(JSON.parse(raw) as StudyProfile) } : null;
-  } catch { return null; }
-}
-function writeLocalProfile(uid: string, obj: StudyProfile) {
-  try { localStorage.setItem(LS_PROFILE_KEY(uid), JSON.stringify(obj)); } catch {}
-}
-function isMissingTableError(err: any): boolean {
-  if (!err) return false;
-  const msg = String(err.message ?? "");
-  return err.code === "PGRST205" || /schema cache|Could not find the table/i.test(msg);
-}
-
-
-/** Loads the signed-in student's campus study profile row (or null). */
-export async function fetchStudyProfile(userId: string): Promise<StudyProfile | null> {
-  const { data, error } = await supabase.from("study_profiles").select("*").eq("user_id", userId).maybeSingle();
-  if (error) {
-    return readLocalProfile(userId);
-  }
-  if (!data) return readLocalProfile(userId);
-  const merged = { ...EMPTY_PROFILE, ...(data as any) };
-  writeLocalProfile(userId, merged);
-  return merged;
-}
 
 /**
  * Full study profile editor, used in Settings. Campus only shows a summary and
@@ -152,7 +92,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
         <select
           value={me.school}
           onChange={(e) => setMe({ ...me, school: e.target.value })}
-          className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="">Choose your university</option>
           {SCHOOLS.map((s) => (
@@ -173,7 +113,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           <select
             value={me.department}
             onChange={(e) => setMe({ ...me, department: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Choose</option>
             {DEPARTMENTS.map((d) => (
@@ -184,11 +124,11 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           </select>
         </label>
         <label className="text-sm">
-          <span className="text-muted-foreground">Level</span>
+          <span className="text-muted-foreground">Study level</span>
           <select
             value={me.level}
             onChange={(e) => setMe({ ...me, level: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>
@@ -204,7 +144,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           value={me.courses}
           onChange={(e) => setMe({ ...me, courses: e.target.value })}
           placeholder="e.g. CSC 201, MTH 201, GST 202"
-          className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm uppercase outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm uppercase outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
         />
         <span className="mt-1 block text-[11px] text-muted-foreground">
           Separate with commas. Shared courses give the strongest matches.
@@ -215,7 +155,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
         <select
           value={me.goal}
           onChange={(e) => setMe({ ...me, goal: e.target.value })}
-          className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="">Choose a goal</option>
           {GOALS.map((g) => (
@@ -235,7 +175,8 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
                 key={d}
                 type="button"
                 onClick={() => toggleDay(d)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                aria-pressed={on}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   on
                     ? "border-primary bg-primary/15 text-primary"
                     : "border-border text-muted-foreground hover:bg-surface/60"
@@ -253,7 +194,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           <select
             value={me.campus_area}
             onChange={(e) => setMe({ ...me, campus_area: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="">Choose</option>
             {areasFor(mySchool?.id).map((a) => (
@@ -269,7 +210,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
             value={me.hostel}
             onChange={(e) => setMe({ ...me, hostel: e.target.value })}
             placeholder="e.g. Iba hostel"
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>
@@ -279,7 +220,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           <select
             value={me.study_style}
             onChange={(e) => setMe({ ...me, study_style: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
             {STYLES.map((s) => (
               <option key={s.id} value={s.id}>
@@ -294,7 +235,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
             value={me.availability}
             onChange={(e) => setMe({ ...me, availability: e.target.value })}
             placeholder="e.g. Evenings and Saturdays"
-            className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+            className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           />
         </label>
       </div>
@@ -304,7 +245,7 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           value={me.contact_handle}
           onChange={(e) => setMe({ ...me, contact_handle: e.target.value })}
           placeholder="e.g. @yourhandle"
-          className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
         />
       </label>
       <label className="text-sm">
@@ -314,19 +255,19 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
           onChange={(e) => setMe({ ...me, about: e.target.value })}
           rows={3}
           placeholder="e.g. Chasing a first class, need partners for MTH 201 tutorials."
-          className="mt-1 w-full rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-border bg-background/60 min-h-11 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={me.discoverable}
           onChange={(e) => setMe({ ...me, discoverable: e.target.checked })}
-          className="h-4 w-4 rounded border-border"
+          className="h-5 w-5 rounded border-border"
         />
         <span className="text-muted-foreground">Let other students find me</span>
       </label>
-      <Button onClick={saveProfile} disabled={saving} className="w-fit">
+      <Button onClick={saveProfile} disabled={saving} className="min-h-11 w-fit">
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save study profile
       </Button>
       {loading && (
@@ -338,14 +279,3 @@ export function StudyProfileForm({ onSaved }: { onSaved?: (p: StudyProfile) => v
   );
 }
 
-/** One-line summary used on the Campus page card. */
-export function studyProfileSummary(p: StudyProfile): string {
-  const bits = [
-    p.school,
-    p.department,
-    p.level && `${p.level} level`,
-    p.campus_area,
-    p.goal,
-  ].filter(Boolean);
-  return bits.length ? bits.join(" · ") : "";
-}

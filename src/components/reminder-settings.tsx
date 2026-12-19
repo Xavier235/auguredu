@@ -90,7 +90,7 @@ export function ReminderSettings() {
         {!granted && perm !== "unsupported" && (
           <button
             onClick={enable}
-            className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+            className="btn-futur inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
           >
             <BellRing className="h-4 w-4" /> Enable reminders
           </button>
@@ -98,14 +98,14 @@ export function ReminderSettings() {
         {granted && (
           <button
             onClick={sendTestNotification}
-            className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm"
           >
             <Send className="h-4 w-4" /> Send test
           </button>
         )}
       </div>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        Reminders fire while Augur is open as an installed app. Timetable study blocks remind you automatically at their times.
+        In-app reminders fire while Augur is open. Timetable study blocks remind you automatically at their times.
         {hasTimetableSlots() ? " Your timetable has blocks — they will remind you." : " Add blocks on the Timetable page and they will remind you too."}
       </p>
 
@@ -131,7 +131,7 @@ export function ReminderSettings() {
                   refresh();
                 }}
                 aria-label={r.enabled ? "Disable reminder" : "Enable reminder"}
-                className="p-1 text-muted-foreground hover:text-white"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center p-1 text-muted-foreground hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {r.enabled ? <ToggleRight className="h-6 w-6 text-primary" /> : <ToggleLeft className="h-6 w-6" />}
               </button>
@@ -141,7 +141,7 @@ export function ReminderSettings() {
                   refresh();
                 }}
                 aria-label="Delete reminder"
-                className="p-1 text-muted-foreground hover:text-rose-300"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center p-1 text-muted-foreground hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -158,24 +158,24 @@ export function ReminderSettings() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title e.g. Morning quiz"
-            className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50"
+            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input aria-label="Reminder time"
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm"
+            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input aria-label="Reminder note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Note e.g. 10 questions before school"
-            className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 sm:col-span-2"
+            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2"
           />
           <select
             value={kind}
             onChange={(e) => setKind(e.target.value as ReminderKind)}
-            className="rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm"
+            className="min-h-11 rounded-full border border-border bg-background/60 px-4 py-2.5 text-sm outline-none focus:border-cyan-300/50 focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Reminder type"
           >
             <option value="study">Study</option>
@@ -188,7 +188,8 @@ export function ReminderSettings() {
             <button
               key={n}
               onClick={() => toggleDay(d)}
-              className={`rounded-full px-3 py-1.5 text-xs border ${
+              aria-pressed={days.includes(d)}
+              className={`inline-flex min-h-11 items-center rounded-full px-4 py-2 text-xs border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 days.includes(d) ? "border-cyan-300/60 bg-cyan-400/10 text-white" : "border-border text-muted-foreground"
               }`}
             >
@@ -198,7 +199,7 @@ export function ReminderSettings() {
         </div>
         <button
           onClick={add}
-          className="btn-futur inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+          className="btn-futur inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white"
         >
           <Plus className="h-4 w-4" /> Add reminder
         </button>

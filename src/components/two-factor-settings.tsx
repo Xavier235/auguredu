@@ -43,15 +43,15 @@ function CodeEntry({
       containerClassName="justify-start"
     >
       <InputOTPGroup>
-        <InputOTPSlot index={0} />
-        <InputOTPSlot index={1} />
-        <InputOTPSlot index={2} />
+        <InputOTPSlot index={0} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={1} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={2} className="h-11 w-11 text-base" />
       </InputOTPGroup>
       <InputOTPSeparator />
       <InputOTPGroup>
-        <InputOTPSlot index={3} />
-        <InputOTPSlot index={4} />
-        <InputOTPSlot index={5} />
+        <InputOTPSlot index={3} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={4} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={5} className="h-11 w-11 text-base" />
       </InputOTPGroup>
     </InputOTP>
   );
@@ -218,7 +218,7 @@ export function TwoFactorSettings() {
               <span className="text-xs font-normal text-emerald-300">On</span>
             </p>
             {turnOffFor !== f.id && (
-              <Button variant="outline" size="sm" onClick={() => { setTurnOffFor(f.id); setTurnOffCode(""); }}>
+              <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setTurnOffFor(f.id); setTurnOffCode(""); }}>
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Turn off
               </Button>
             )}
@@ -230,10 +230,10 @@ export function TwoFactorSettings() {
               </p>
               <CodeEntry id={`turnoff-${f.id}`} value={turnOffCode} onChange={setTurnOffCode} disabled={busy} />
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="destructive" disabled={busy} onClick={() => void turnOff(f.id)}>
+                <Button size="sm" variant="destructive" className="min-h-11" disabled={busy} onClick={() => void turnOff(f.id)}>
                   {busy ? "Turning off…" : "Confirm turn off"}
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setTurnOffFor(null)}>Keep it on</Button>
+                <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => setTurnOffFor(null)}>Keep it on</Button>
               </div>
             </div>
           )}
@@ -259,9 +259,9 @@ export function TwoFactorSettings() {
                 value={pending.secret}
                 readOnly
                 autoComplete="off"
-                className="font-mono text-xs"
+                className="min-h-11 font-mono text-xs"
               />
-              <Button type="button" variant="outline" size="sm" onClick={() => setShowSecret((s) => !s)}>
+              <Button type="button" variant="outline" size="sm" className="min-h-11 shrink-0" onClick={() => setShowSecret((s) => !s)}>
                 {showSecret ? "Hide" : "Show"}
               </Button>
             </div>
@@ -297,7 +297,7 @@ export function TwoFactorSettings() {
               Unfinished setup <span className="text-xs text-muted-foreground">({f.friendly_name || "Authenticator app"})</span>
             </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void cancelSetup(f.id)}>
+              <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void cancelSetup(f.id)}>
                 Discard it
               </Button>
             </div>

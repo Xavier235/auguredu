@@ -9,7 +9,7 @@ import {
   splitList,
   studyProfileSummary,
   type StudyProfile,
-} from "@/components/study-profile-form";
+} from "@/lib/study-profile";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { pageMeta, canonical } from "@/lib/seo";
