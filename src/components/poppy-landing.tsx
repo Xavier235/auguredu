@@ -15,7 +15,7 @@ import {
 // and a tap accordion for the five headline paths. Both are plain React
 // state, so they work with touch, mouse and keyboard, and still under
 // reduced motion (no sway, instant panel swap, CSS kills transitions).
-export function PopDivider() {
+export function PopDivider({ courseCount }: { courseCount: number }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const touched = useRef(false);
   const [split, setSplit] = useState(58);
@@ -90,7 +90,7 @@ export function PopDivider() {
   const after = [
     "Courses, predictions and homework in one calm place",
     "Admission chance in 60 seconds — honest, not a guess",
-    "91 NUC courses with free notes and source links",
+    `${courseCount} NUC courses with free notes and source links`,
   ];
 
   return (

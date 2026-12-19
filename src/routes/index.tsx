@@ -10,6 +10,7 @@ import { QuestRewardClaim } from "@/components/quest-reward-claim";
 import { DashboardContinue } from "@/components/dashboard-continue";
 import { useAuth } from "@/hooks/use-auth";
 import { getSeasonalTheme, seasonalContent } from "@/lib/seasonal";
+import { NUC_COURSE_COUNT } from "@/data/courseSource";
 import {
   ArrowRight,
   BookOpen,
@@ -440,7 +441,7 @@ const TOOLS = [
   {
     icon: BookOpen,
     title: "Course Notes & Library",
-    body: "91 NUC courses with free notes, plus the student notes marketplace.",
+    body: `${NUC_COURSE_COUNT} NUC courses with free notes, plus the student notes marketplace.`,
     to: "/courses" as const,
     cta: "Browse notes",
     more: [{ label: "Notes market", to: "/notes-market" as const }],
@@ -550,7 +551,7 @@ function GuestHome() {
           <div className="mx-auto mt-5 grid max-w-xl gap-2 text-left">
             {[
               "Admission chance in 60 seconds — honest, not a guess",
-              "91 NUC courses with free notes & source links",
+              `${NUC_COURSE_COUNT} NUC courses with free notes & source links`,
               "Study Buddy free 20/day + homework board that never forgets",
             ].map((b) => (
               <li key={b} className="flex items-start gap-2 text-sm text-foreground">
@@ -582,7 +583,7 @@ function GuestHome() {
             <span data-countup="94" data-suffix="%">
               94%
             </span>{" "}
-            prediction accuracy · <span data-countup="91">91</span> NUC courses
+            prediction accuracy · <span data-countup={NUC_COURSE_COUNT}>{NUC_COURSE_COUNT}</span> NUC courses
           </p>
         </div>
       </section>
@@ -606,7 +607,7 @@ function GuestHome() {
           is Augur.
         </p>
         <div data-reveal className="mt-6">
-          <PopDivider />
+          <PopDivider courseCount={NUC_COURSE_COUNT} />
         </div>
         <h2
           data-reveal
@@ -701,7 +702,7 @@ function DashboardHome() {
         <ConsolidatedTools />
         <MoreTools />
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          94% accuracy · 91 NUC courses · Study Buddy free 20/day
+          94% accuracy · {NUC_COURSE_COUNT} NUC courses · Study Buddy free 20/day
         </p>
       </section>
     </>

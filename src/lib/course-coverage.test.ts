@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
-import { COURSE_LEVELS, COURSE_SOURCE, COURSE_DEPARTMENTS } from "@/data/courseSource";
+import { COURSE_LEVELS, COURSE_SOURCE, COURSE_DEPARTMENTS, NUC_COURSE_COUNT } from "@/data/courseSource";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 
@@ -201,5 +204,24 @@ describe("restored departments from official outlines", () => {
         expect(sems.has(2), `${dept.name} ${level} semester 2`).toBe(true);
       }
     }
+  });
+});
+
+describe("home course count (drift-proof)", () => {
+  it("derived count matches catalogue, curated source and library", () => {
+    expect(NUC_COURSE_COUNT).toBe(COURSES.length);
+    expect(COURSE_SOURCE).toHaveLength(COURSES.length);
+    expect(LIBRARY_INDEX).toHaveLength(COURSES.length);
+    expect(NUC_COURSE_COUNT).toBeGreaterThan(0);
+  });
+
+  it("home copy derives the number instead of hard-coding a stale literal", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const indexSrc = readFileSync(join(here, "../routes/index.tsx"), "utf8");
+    const poppySrc = readFileSync(join(here, "../components/poppy-landing.tsx"), "utf8");
+    expect(indexSrc).not.toMatch(/\b\d+\s+NUC courses/);
+    expect(indexSrc).toContain("NUC_COURSE_COUNT");
+    expect(poppySrc).not.toMatch(/\b\d+\s+NUC courses/);
+    expect(poppySrc).toContain("courseCount");
   });
 });
