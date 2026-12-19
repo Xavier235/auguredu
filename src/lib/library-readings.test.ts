@@ -28,6 +28,7 @@ describe("built-in library readings", () => {
       }
       expect(reading.quiz.length, entry.id).toBeGreaterThanOrEqual(3);
       for (const q of reading.quiz) {
+        expect(q.explanation.trim().length, entry.id).toBeGreaterThan(10);
         expect(q.options.length, entry.id).toBeGreaterThanOrEqual(3);
         expect(new Set(q.options).size, entry.id).toBe(q.options.length);
         expect(q.answer >= 0 && q.answer >= 0, entry.id).toBe(true);

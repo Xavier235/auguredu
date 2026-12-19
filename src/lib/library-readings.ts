@@ -2926,7 +2926,7 @@ export function resolveReading(entry: LibraryEntry): BuiltinReading {
         sections: item.sections,
         keyTerms: [],
         examTips: [],
-        quiz: item.quiz.map((q) => ({ ...q, explanation: "" })),
+        quiz: item.quiz,
       };
     }
   }
