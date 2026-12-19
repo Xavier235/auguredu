@@ -119,8 +119,8 @@
 }
 
 @keyframes app-splash-breathe {
-  from { transform: scale(0.99); filter: saturate(1); }
-  to { transform: scale(1.025); filter: saturate(1.18); }
+  from { transform: scale(0.99); }
+  to { transform: scale(1.025); }
 }
 
 @keyframes app-splash-halo {

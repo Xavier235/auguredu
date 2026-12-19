@@ -105,16 +105,15 @@ function useLandingMotion() {
           if (heroWords.length) {
             gsap.fromTo(
               heroWords,
-              { opacity: 0, y: 26, filter: "blur(10px)" },
+              { opacity: 0, y: 26 },
               {
                 opacity: 1,
                 y: 0,
-                filter: "blur(0px)",
                 duration: 0.9,
                 ease: "power3.out",
                 stagger: 0.13,
                 delay: 0.1,
-                clearProps: "opacity,transform,filter",
+                clearProps: "opacity,transform",
               },
             );
           }
@@ -275,7 +274,26 @@ function FeaturedCarousel() {
   const [touchPaused, setTouchPaused] = useState(false);
   const touchX = useRef<number | null>(null);
   const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const paused = hovered || focused || touchPaused;
+  const [inView, setInView] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const viewportRef = useRef<HTMLElement | null>(null);
+  const paused = hovered || focused || touchPaused || !inView || reducedMotion;
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setReducedMotion(true);
+  }, []);
+
+  // Autoplay only while the carousel is actually on screen.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const go = (dir: 1 | -1) =>
     setIndex((i) => (i + dir + slides.length) % slides.length);
@@ -301,7 +319,7 @@ function FeaturedCarousel() {
   };
 
   return (
-    <section aria-label="Featured tools" data-reveal className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
+    <section ref={viewportRef} aria-label="Featured tools" data-reveal className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 md:pb-20">
       <div
         role="region"
         aria-roledescription="carousel"

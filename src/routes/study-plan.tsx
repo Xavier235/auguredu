@@ -421,7 +421,7 @@ function StudyPlanPage() {
                     }`}
                   />
                   {justLogged && (
-                    <Sparkles className="absolute -right-2 -top-2 h-5 w-5 animate-ping text-primary" />
+                    <Sparkles className="absolute -right-2 -top-2 h-5 w-5 text-primary" />
                   )}
                 </div>
                 <div>

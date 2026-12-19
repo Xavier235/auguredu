@@ -146,7 +146,6 @@
     background-size: 300% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
-    animation: gradientShift 6s ease infinite;
   }
   /* Gradient spans inside headings must not fragment across lines: a
      wrapped inline box paints its background per fragment instead of
@@ -185,7 +184,7 @@
   @keyframes shinySweep { 0% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
   /* React Bits BlurText/SplitText spirit (reference 6): hero words are
      inline-block spans GSAP staggers in; plain text if JS never runs. */
-  .split-word { display: inline-block; will-change: transform, opacity; }
+  .split-word { display: inline-block; }
   .glass {
     background: oklch(1 0 0 / 0.72);
     backdrop-filter: blur(8px) saturate(130%);
@@ -229,7 +228,6 @@
     0%,100% { transform: scale(1); opacity: 1; }
     50% { transform: scale(1.04); opacity: 0.85; }
   }
-  .ring-pulse { animation: ringPulse 2.6s ease-out infinite; }
   .stagger > * { opacity: 0; transform: translateY(18px); animation: pageFadeSlide 0.6s cubic-bezier(0.22,1,0.36,1) forwards; }
   .stagger > *:nth-child(1) { animation-delay: 0.05s; }
   .stagger > *:nth-child(2) { animation-delay: 0.12s; }
@@ -275,14 +273,13 @@
 
 @layer utilities {
   .page-enter { animation: pageFadeSlide 0.45s cubic-bezier(0.22,1,0.36,1) both; }
-  .gradient-animate { background-size:200% 200%; animation: gradientShift 6s ease-in-out infinite; }
+  .gradient-animate { background-size:200% 200%; }
   .card-hover { transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease, border-color .3s ease; will-change: transform; }
   .card-hover:hover { transform: translateY(-5px) scale(1.015); box-shadow: 0 24px 48px -16px oklch(0.75 0.18 195 / 0.35), 0 8px 24px -8px oklch(0 0 0 / 0.5); border-color: oklch(0.75 0.18 195 / 0.45); }
   .card-hover:active { transform: translateY(-1px) scale(0.995); }
   .btn-press { transition: transform .15s ease, box-shadow .2s ease; }
   .btn-press:active { transform: scale(0.97) translateY(0); }
-  .float-soft { animation: floatY 5s ease-in-out infinite; }
-  .skeleton-shimmer { background: linear-gradient(90deg, var(--color-muted) 25%, var(--color-secondary) 50%, var(--color-muted) 75%); background-size:200% 100%; animation: shimmer 1.4s infinite; }
+  .skeleton-shimmer { background: linear-gradient(90deg, var(--color-muted) 25%, var(--color-secondary) 50%, var(--color-muted) 75%); background-size:200% 100%; }
   .btn-shine { position:relative; overflow:hidden; }
   .btn-shine::after { content:""; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent); transition:transform .7s ease; pointer-events:none; }
   .btn-shine:hover::after { transform:translateX(100%); }
@@ -379,6 +376,12 @@ a, button { touch-action: manipulation; }
 /* Reduce motion-safe glow cost on low-power phones */
 @media (max-width: 640px) {
   .orb, .glow-primary, .glow-cyan { filter: blur(24px); }
+}
+/* Phones: stop the infinite loops and heavy backdrop blur that made
+   motion feel laggy on small screens; desktop keeps the calm loops. */
+@media (max-width: 640px) {
+  .orb-float, .orb-float-slow, .pop-cta::before { animation: none !important; }
+  .glass, .dark .glass, .glass-future, .glass-strong { backdrop-filter: blur(4px) saturate(120%); -webkit-backdrop-filter: blur(4px) saturate(120%); }
 }
 
 /* Chat panes: thin, subtle scrollbar */
@@ -555,7 +558,6 @@ a, button { touch-action: manipulation; }
   border-radius:3px;
   background: linear-gradient(90deg, oklch(0.68 0.19 38), oklch(0.58 0.18 285), oklch(0.70 0.14 200), oklch(0.68 0.19 38));
   background-size:200% 100%;
-  animation: gradientShift 3.5s ease infinite;
 }
 .space-rule-center { margin-left:auto; margin-right:auto; }
 
@@ -690,8 +692,8 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 @keyframes augur-draw { to { stroke-dashoffset: 0; } }
 
 @keyframes augur-dissolve {
-  from { opacity: 0; transform: scale(0.85); filter: blur(2px); }
-  to { opacity: 1; transform: scale(1); filter: blur(0); }
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
 }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
@@ -757,11 +759,11 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
   --pop-cyan: oklch(0.70 0.14 200);
   --pop-grad: linear-gradient(100deg, oklch(0.68 0.19 38), oklch(0.58 0.18 285) 52%, oklch(0.70 0.14 200));
 }
-.pop-reveal { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+.pop-reveal { opacity: 0; transform: translateY(24px) scale(0.985); }
 .pop-in { animation: popRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--pop-delay, 0ms); }
 .pop-done { opacity: 1; }
 @keyframes popRise {
-  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .pop-card {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;

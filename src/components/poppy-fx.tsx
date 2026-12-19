@@ -184,7 +184,25 @@ export function PoppyFx() {
     document.addEventListener("pointerdown", onPointerDown, { passive: true });
 
     let scanTimer = 0;
-    const mutation = new MutationObserver(() => {
+    const mutation = new MutationObserver((records) => {
+      // Skip rescans for churn that never needs tagging: chat streaming
+      // inside .chat-scroll/[data-no-pop], and our own tap ripples.
+      const relevant = records.some((record) => {
+        const target = record.target;
+        if (target.nodeType !== 1) return true;
+        const el = target as Element;
+        if (el.closest?.("[data-no-pop], .chat-scroll")) return false;
+        const added = Array.from(record.addedNodes);
+        if (
+          added.length > 0 &&
+          added.every(
+            (node) => node.nodeType === 1 && (node as Element).classList?.contains("pop-ripple"),
+          )
+        )
+          return false;
+        return true;
+      });
+      if (!relevant) return;
       window.clearTimeout(scanTimer);
       scanTimer = window.setTimeout(scan, 300);
     });
