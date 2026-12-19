@@ -17,6 +17,9 @@ import { PaymentNotifier } from "@/components/payment-notifier";
 import { AugurBubble } from "@/components/augur-bubble";
 import { Onboarding } from "@/components/onboarding";
 import { PwaPrompt } from "@/components/pwa-prompt";
+import { OfflineNotice } from "@/components/offline-notice";
+import { OfflineSync } from "@/components/offline-sync";
+import { warmCoreRoutes } from "@/lib/offline-warmup";
 import { CookieBanner } from "@/components/cookie-banner";
 import { MfaChallengeGate } from "@/components/mfa-challenge-gate";
 import { ReminderChecker } from "@/components/reminder-checker";
@@ -188,6 +191,10 @@ function RootComponent() {
       navigator.serviceWorker.getRegistration().then((reg) => { reg?.update().catch(() => {}); }).catch(() => {});
     };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") onFocus(); });
+    // Warm the offline cache (core route documents + their assets) a
+    // few seconds after load, while online, at most twice a day.
+    const warmTimer = setTimeout(() => { warmCoreRoutes().catch(() => {}); }, 5000);
+    return () => clearTimeout(warmTimer);
   }, []);
 
   return (
@@ -206,6 +213,8 @@ function RootComponent() {
           <PwaPrompt />
           <CookieBanner />
           <ReminderChecker />
+          <OfflineNotice />
+          <OfflineSync />
           <MfaChallengeGate />
           <Toaster />
         </AuthProvider>

@@ -11,6 +11,7 @@ import { ExplainButton } from "@/components/explain-button";
 import { Button } from "@/components/ui/button";
 import { saveExamAttempt, setLiveExamQuestions } from "@/lib/exam.functions";
 import { remixAndRemember } from "@/lib/retry-remix";
+import { loadLastExamPaper, saveLastExamPaper, type CachedExamPaper } from "@/lib/exam-cache";
 import { levelDifficulty, levelLabel, resolveQuizDefault, type QuizDefault } from "@/lib/academic-stage";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -126,6 +127,11 @@ function ExamPage() {
   const [left, setLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [attempt, setAttempt] = useState(1);
+  const [cachedPaper, setCachedPaper] = useState<CachedExamPaper | null>(null);
+
+  useEffect(() => {
+    setCachedPaper(loadLastExamPaper());
+  }, []);
 
   const courseOptions = COURSES.filter((course) => course.department === courseDepartment);
   const selectedCourse = courseOptions.find((course) => course.code === courseCode) ?? courseOptions[0];
@@ -193,6 +199,10 @@ function ExamPage() {
       const r = await build({ data: { subject: s, mode, count, difficulty } });
       setQuestions(r.questions);
       setPaperSource(r.source);
+      // Keep this generated paper on the device so it can be
+      // practised again offline, labelled as the saved paper.
+      const stored = saveLastExamPaper({ title: r.title, source: r.source, subject: s, questions: r.questions });
+      if (stored) setCachedPaper(stored);
       setLive({ data: { questions: r.questions.map((x) => x.q) } }).catch(() => {});
       setTitle(r.title);
       setAnswers({});
@@ -202,10 +212,27 @@ function ExamPage() {
       setAttempt((a) => a + 1);
       setLeft(r.questions.length * minutesPerQ * 60);
     } catch (e: any) {
-      toast.error(e?.message ?? "Could not start that test.");
+      toast.error(
+        !navigator.onLine && cachedPaper
+          ? "You're offline — practise your saved paper below."
+          : (e?.message ?? "Could not start that test."),
+      );
     } finally {
       setLoading(false);
     }
+  }
+
+  function loadCachedPaper() {
+    if (!cachedPaper) return;
+    setQuestions(cachedPaper.questions);
+    setPaperSource(cachedPaper.source);
+    setTitle(`${cachedPaper.title} (saved paper)`);
+    setAnswers({});
+    setIndex(0);
+    setSubmitted(false);
+    setSaved(false);
+    setAttempt((a) => a + 1);
+    setLeft(cachedPaper.questions.length * minutesPerQ * 60);
   }
 
   function reset() {
@@ -401,8 +428,24 @@ function ExamPage() {
               </label>
             </div>
 
+            {cachedPaper && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/30 bg-primary/10 px-3 py-3 text-xs text-muted-foreground">
+                <span>
+                  <span className="font-semibold text-foreground">Saved paper on this device: </span>
+                  {cachedPaper.title} · {cachedPaper.questions.length} questions
+                  {cachedPaper.savedAt ? ` · saved ${new Date(cachedPaper.savedAt).toLocaleDateString()}` : ""}
+                </span>
+                <button
+                  onClick={loadCachedPaper}
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-semibold text-foreground"
+                >
+                  Practise saved paper
+                </button>
+              </div>
+            )}
+
             <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              Fresh university-paced practice paper generated for your selection — retake it to see if you are admission-ready.
+              Fresh university-paced practice paper generated for your selection — retake it to see if you are admission-ready. New papers need internet; Quiz and CBT practice work offline after first load.
             </p>
 
             <button

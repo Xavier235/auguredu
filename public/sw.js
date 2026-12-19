@@ -1,4 +1,5 @@
-const CORE_CACHE = "augur-core-v64";
+const CORE_CACHE = "augur-core-v65";
+// v65: offline-first study shell — core study route documents precached at install (network-first navigations still win online, so no stale shell), real offline.html fallback replaces the plain 503 text, v64 caches purged.
 // v64: Course Access expanded to all departments — CS 100-400 from Drive bundle outlines plus Science/Engineering from NOUN/UNILAG OER outlines, original primers+quizzes, level display fixed — v64 name forces purge of v63 caches.
 // v61: Fix Continue/Start quest buttons — /quests, /admin and /auth now render their child pages (Outlet) so /quests/easy|hard, /admin/payments and /auth/callback actually show — v61 name forces purge of v60 caches.
 // v55: Remove SQL/database/Supabase build info from Quests UI (student-friendly copy only), dedup menu drawer (quickTiles vs All tools overlap removed) — v55 name forces purge of v54 caches.
@@ -7,14 +8,15 @@ const CORE_CACHE = "augur-core-v64";
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v64";
+const RUNTIME_CACHE = "augur-runtime-v65";
 // v60: Quests fix live — NECO/WAEC answers now mark (dense answers), tapping one quest no longer re-rolls others, university students get university quests only, quest questions on own /quests/easy|hard pages — v60 name forces purge of v59 caches.
 // v59: Course-aware quiz defaults — year + course from profile sets the quiz; new students get 100-level first-year questions; instant score kept — v59 name forces purge of v58 caches.
 // v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.
 
-// NOTE: "/" and "/quiz" are deliberately NOT in CORE_ASSETS. Caching the HTML
-// shell here made the old home keep reappearing after deploys (the cached
-// shell referenced the old bundle). Navigations are network-first anyway.
+// NOTE (pre-v65): "/" and "/quiz" were once left out of the precache
+// because a cached HTML shell made the old home reappear after deploys.
+// v65 precaches them in CORE_ROUTES instead, safely: navigations are
+// network-first (fresh copy wins online) and each SW bump purges them.
 // v18: stale bundle (tutorial 1-of-3 / blank home) — v18 name forces purge of all v17 caches.
 // v27: Seasonal window widened — Christmas Dec 25-26 (2 days), New Year Jan 1-4 (4 days) — v27 name forces purge of v26 caches.
 // v28: Remove duplicate account items (Profile/Insights/Settings/Pricing/Help/Admin) from menu drawer; they live only in the avatar bubble — v28 name forces purge of v27 caches.
@@ -30,6 +32,7 @@ const RUNTIME_CACHE = "augur-runtime-v64";
 // v30: Retry remix — failing an exam/quiz/study quiz and retrying auto-generates a new random set (subset + shuffled questions/options, never the same sequence twice) — v30 name forces purge of v29 caches.
 const CORE_ASSETS = [
   "/manifest.webmanifest",
+  "/offline.html",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-192-maskable.png",
@@ -38,11 +41,30 @@ const CORE_ASSETS = [
   "/favicon.ico",
 ];
 
+// Core study route documents, precached so the installed app opens
+// offline after one online load. These were deliberately left out
+// before because a cached shell resurrected old bundles; that risk is
+// handled by network-first navigations below (a fresh copy replaces
+// the cached one on every online visit) plus this versioned cache
+// purge on each service-worker bump. Route JS/CSS chunks are warmed
+// by the client (src/lib/offline-warmup.ts) into the runtime cache.
+const CORE_ROUTES = ["/", "/quiz", "/cbt", "/predictor", "/courses", "/library", "/exam"];
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CORE_CACHE)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(async (cache) => {
+        // Cache each asset/route independently so one failing route
+        // document cannot stop the rest of the shell precaching.
+        await Promise.all(
+          [...CORE_ASSETS, ...CORE_ROUTES].map(async (url) => {
+            try {
+              await cache.add(url);
+            } catch {}
+          })
+        );
+      })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -84,6 +106,8 @@ self.addEventListener("fetch", (event) => {
           if (cached) return cached;
           const home = await caches.match("/", { ignoreSearch: true });
           if (home) return home;
+          const offlinePage = await caches.match("/offline.html", { ignoreSearch: true });
+          if (offlinePage) return offlinePage;
           return new Response("You are offline. Please reconnect and try again.", {
             status: 503,
             headers: { "Content-Type": "text/html" },

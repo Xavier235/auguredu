@@ -72,7 +72,7 @@ export function PwaPrompt() {
         <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="font-semibold leading-tight">Install Augur.edu</p>
-          <p className="text-xs text-muted-foreground leading-tight">Works offline • Opens like an app</p>
+          <p className="text-xs text-muted-foreground leading-tight">Study features offline after first load • Opens like an app</p>
         </div>
         <button
           onClick={async () => {

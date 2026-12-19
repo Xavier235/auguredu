@@ -8,6 +8,13 @@ import { PredictorHistory } from "@/components/predictor-history";
 import { toast } from "sonner";
 import { PageHero } from "@/components/page-hero";
 import { saveHistory } from "@/lib/history";
+import {
+  enqueuePrediction,
+  predictionClientId,
+  removeQueuedPrediction,
+  PREDICTIONS_SYNCED_EVENT,
+  type PredictionPayload,
+} from "@/lib/prediction-outbox";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -169,15 +176,14 @@ function PredictorPage() {
   };
 
   const { user } = useAuth();
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">(
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "queued">(
     "idle",
   );
 
   const savePrediction = async () => {
     if (!result || !user) return;
-    setSaveState("saving");
     const top = result.topCourses[0];
-    const { error } = await supabase.from("predictions").insert({
+    const payload: PredictionPayload = {
       user_id: user.id,
       label: top ? `${top.course} (JAMB ${input.jambScore})` : `JAMB ${input.jambScore}`,
       input: input as never,
@@ -186,15 +192,40 @@ function PredictorPage() {
       aggregate_score: result.aggregateScore,
       top_course: top?.course ?? null,
       top_course_chance: top?.admissionChance ?? null,
-    });
+    };
+    const clientId = predictionClientId(payload);
+    // Offline: keep the save on this device and sync it later —
+    // never fake a profile save that did not reach the server.
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      enqueuePrediction(clientId, payload);
+      setSaveState("queued");
+      return;
+    }
+    setSaveState("saving");
+    const { error } = await supabase.from("predictions").insert(payload as never);
     if (error) {
       console.error(error);
-      setSaveState("error");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        enqueuePrediction(clientId, payload);
+        setSaveState("queued");
+      } else {
+        setSaveState("error");
+      }
     } else {
+      removeQueuedPrediction(clientId);
       setSaveState("saved");
       setTimeout(() => setSaveState("idle"), 3000);
     }
   };
+
+  // Queued offline saves flip to "saved" once the outbox sync confirms.
+  useEffect(() => {
+    const onSynced = () => {
+      setSaveState((prev) => (prev === "queued" ? "saved" : prev));
+    };
+    window.addEventListener(PREDICTIONS_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(PREDICTIONS_SYNCED_EVENT, onSynced);
+  }, []);
 
 
   const uni = getUniversity(input.universityId, universities);
@@ -519,7 +550,7 @@ function ResultPanel({
   input: PredictorInput;
   onDownload: () => void;
   onSave: () => void;
-  saveState: "idle" | "saving" | "saved" | "error";
+  saveState: "idle" | "saving" | "saved" | "error" | "queued";
   isAuthed: boolean;
 }) {
   const top = result.topCourses[0];
@@ -562,12 +593,16 @@ function ResultPanel({
           {isAuthed ? (
             <button
               onClick={onSave}
-              disabled={saveState === "saving" || saveState === "saved"}
+              disabled={saveState === "saving" || saveState === "saved" || saveState === "queued"}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-medium text-primary-foreground transition-all hover:glow-primary disabled:opacity-70"
             >
               {saveState === "saved" ? (
                 <>
                   <Check className="h-4 w-4" /> Saved to profile
+                </>
+              ) : saveState === "queued" ? (
+                <>
+                  <Check className="h-4 w-4" /> Saved on this device
                 </>
               ) : saveState === "saving" ? (
                 <>
@@ -596,6 +631,11 @@ function ResultPanel({
         {saveState === "error" && (
           <p className="mt-3 text-xs text-accent">
             Couldn't save — please try again.
+          </p>
+        )}
+        {saveState === "queued" && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Saved on this device — will sync when you're back online.
           </p>
         )}
       </div>
