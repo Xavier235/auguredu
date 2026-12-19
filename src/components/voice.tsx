@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
+import { friendlyAiErrorMessage } from "@/lib/ai-retry";
 
 async function authHeader(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
@@ -57,7 +58,7 @@ export function MicButton({
           if (!text) throw new Error("Nothing was picked up, please speak a little louder.");
           onTranscript(text);
         } catch (e: any) {
-          toast.error(e.message ?? "Voice failed");
+          toast.error(friendlyAiErrorMessage(e?.message ?? "Voice failed"));
         } finally {
           setBusy(false);
         }
@@ -136,7 +137,7 @@ export function SpeakButton({ text, label = "Listen to this reply" }: { text: st
       await audio.play();
       setState("playing");
     } catch (e: any) {
-      toast.error(e.message ?? "Voice playback failed");
+      toast.error(friendlyAiErrorMessage(e?.message ?? "Voice playback failed"));
       setState("idle");
     }
   }

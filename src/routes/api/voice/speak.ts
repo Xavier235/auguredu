@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { AI_BUSY_MESSAGE } from "@/lib/ai-retry";
 
 async function requireUser(request: Request) {
   const auth = request.headers.get("authorization") ?? "";
@@ -44,44 +45,54 @@ export const Route = createFileRoute("/api/voice/speak")({
         // Still needs a live read-aloud to confirm for this key.
         const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
         if (!geminiKey) {
-          return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
-            status: 500,
+          console.error("[voice/speak] GEMINI_API_KEY/GOOGLE_API_KEY is not configured");
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: 503,
             headers: { "Content-Type": "application/json" },
           });
         }
         const voiceName = body.voice === "professor" ? "Kore" : "Aoede";
-        const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": geminiKey,
-            },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: `Speak warmly and clearly, like a friendly Nigerian university lecturer explaining to a student. Moderate pace. Style: ${voiceName}. Read this aloud: ${firstChunk(raw)}`,
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+        let res: Response;
+        try {
+          res = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": geminiKey,
               },
-            }),
-          },
-        );
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: `Speak warmly and clearly, like a friendly Nigerian university lecturer explaining to a student. Moderate pace. Style: ${voiceName}. Read this aloud: ${firstChunk(raw)}`,
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  responseModalities: ["AUDIO"],
+                  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+                },
+              }),
+            },
+          );
+        } catch (err: any) {
+          console.error("[voice/speak] provider network failure:", String(err?.message ?? err).slice(0, 200));
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
 
         if (!res.ok) {
           const detail = await res.text().catch(() => "");
-          console.error("TTS failed", res.status, detail);
-          return new Response(JSON.stringify({ error: `Voice failed (${res.status})`, detail }), {
-            status: res.status,
+          console.error("[voice/speak] provider failed", res.status, detail.slice(0, 200));
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: res.status === 429 || res.status >= 500 ? 503 : 502,
             headers: { "Content-Type": "application/json" },
           });
         }

@@ -7,6 +7,7 @@ import { LIBRARY_INDEX } from "@/lib/library-catalogue";
 import { LIBRARY } from "@/lib/library";
 import { REPLY_STYLES, REPLY_STYLE_KEYS, EXAM_BLOCK_MESSAGE, matchesExamQuestion, liveExamQuestions } from "@/lib/reply-style";
 import { callGemini, GEMINI_FAST_MODEL, GEMINI_PRO_MODEL } from "@/lib/gemini";
+import { isUnsentRetry } from "@/lib/ai-retry";
 import { assertChatAllowed, guardAssistantText } from "@/lib/moderation.server";
 
 const MODEL = GEMINI_FAST_MODEL;
@@ -236,6 +237,25 @@ type ChatMsg = {
 async function callGateway(messages: ChatMsg[], model: string = MODEL, opts?: { maxTokens?: number }): Promise<string> {
   // Direct Gemini (GEMINI_API_KEY).
   return callGemini(messages, model, opts);
+}
+
+// True when this send is the student retrying after the previous attempt
+// saved their user message but the answer never came back (e.g. provider
+// 503). Those handlers reuse the saved turn instead of re-moderating,
+// re-spending quota or inserting a duplicate user message.
+async function lastMessageIsUnsentRetry(
+  supabase: any,
+  threadId: string,
+  incoming: string,
+): Promise<boolean> {
+  const { data } = await (supabase as any)
+    .from("chat_messages_v2")
+    .select("role, content")
+    .eq("thread_id", threadId)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const last = Array.isArray(data) ? data[0] : data;
+  return isUnsentRetry(last, incoming);
 }
 
 async function signAttachment(
@@ -631,29 +651,37 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       if (url) signed.push({ url, name: a.name, mimeType: a.mimeType });
     }
 
-    // Chat moderation: banned users and 18+ text/pictures are blocked here,
-    // before the user message is inserted. A proven offence records a
-    // strike (week -> month -> permanent chat ban).
-    await assertChatAllowed({
-      userId,
-      source: "augur_ai",
-      text: data.content,
-      imageUrls: signed.filter((a) => a.mimeType?.startsWith("image/")).map((a) => a.url),
-    });
+    // Safe retry after a provider failure: the first attempt already saved
+    // this user message (only the answer failed), so reuse that saved turn.
+    // Skipping re-moderation, re-quota and re-insert here means the retry
+    // cannot duplicate the student's message or charge chat quota twice.
+    const isRetry = await lastMessageIsUnsentRetry(supabase, data.threadId, data.content);
 
-    await enforceQuota(supabase, userId, "chat");
+    if (!isRetry) {
+      // Chat moderation: banned users and 18+ text/pictures are blocked here,
+      // before the user message is inserted. A proven offence records a
+      // strike (week -> month -> permanent chat ban).
+      await assertChatAllowed({
+        userId,
+        source: "augur_ai",
+        text: data.content,
+        imageUrls: signed.filter((a) => a.mimeType?.startsWith("image/")).map((a) => a.url),
+      });
+
+      await enforceQuota(supabase, userId, "chat");
+
+      // Insert user message
+      const { error: userErr } = await (supabase as any).from("chat_messages_v2").insert({
+        thread_id: data.threadId,
+        user_id: userId,
+        role: "user",
+        content: data.content,
+        attachments: signed,
+      });
+      if (userErr) throw new Error(userErr.message);
+    }
     const tier = await getTier(supabase, userId);
     const budget = isPremiumTier(tier) ? TIER_BUDGET.premium : TIER_BUDGET.free;
-
-    // Insert user message
-    const { error: userErr } = await (supabase as any).from("chat_messages_v2").insert({
-      thread_id: data.threadId,
-      user_id: userId,
-      role: "user",
-      content: data.content,
-      attachments: signed,
-    });
-    if (userErr) throw new Error(userErr.message);
 
     // Study Buddy always uses the fast model. Legacy mode/model values from
     // old clients are ignored so there is no Fast/Deep mixing and no resurrected
@@ -1025,10 +1053,9 @@ export const askLecturer = createServerFn({ method: "POST" })
       throw new Error(EXAM_BLOCK_MESSAGE);
     }
 
-    // Chat moderation: banned users and 18+ text are blocked before the
-    // question is saved. A proven offence records a strike.
-    await assertChatAllowed({ userId, source: "professor", text: data.question });
-
+    // History first: on a safe retry the saved question is the newest turn,
+    // and moderation/insert below are skipped so the prompt is not saved
+    // (or sent to the model) a second time.
     // Last 20 turns only, 2000 chars each (was 200 x 4000 — very slow + heavy).
     const { data: past } = await (supabase as any)
       .from("chat_messages_v2")
@@ -1036,6 +1063,15 @@ export const askLecturer = createServerFn({ method: "POST" })
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
       .limit(TIER_BUDGET.premium.historyLimit);
+
+    const isRetry = isUnsentRetry(((past as any[]) ?? [])[0], data.question);
+
+    // Chat moderation: banned users and 18+ text are blocked before the
+    // question is saved. A proven offence records a strike. (Skipped on a
+    // safe retry — the same question was already checked and saved.)
+    if (!isRetry) {
+      await assertChatAllowed({ userId, source: "professor", text: data.question });
+    }
 
     const history: ChatMsg[] = ((past as any[]) ?? [])
       .reverse()
@@ -1053,29 +1089,31 @@ export const askLecturer = createServerFn({ method: "POST" })
     const live = web.context;
     const webHits = web.hits;
 
-    await (supabase as any).from("chat_messages_v2").insert({
-      thread_id: data.threadId,
-      user_id: userId,
-      role: "user",
-      content: `[Professor] ${data.question}`,
-      attachments: [],
-    });
+    if (!isRetry) {
+      await (supabase as any).from("chat_messages_v2").insert({
+        thread_id: data.threadId,
+        user_id: userId,
+        role: "user",
+        content: `[Professor] ${data.question}`,
+        attachments: [],
+      });
+    }
 
     // Professor always uses the deep/pro model — the request's model field is
     // ignored so "fast Professor" can never happen (and vice versa below).
+    const promptMessages: ChatMsg[] = [
+      {
+        role: "system",
+        content: `${LECTURER_PROMPT}\n\n${todayLine()}${who}${courseContext(data.question)}${libraryHint(data.question)}${live}`,
+      },
+      ...history,
+    ];
+    // On a safe retry the saved question is already the last history turn;
+    // appending it again would send the same prompt twice.
+    if (!isRetry) promptMessages.push({ role: "user", content: data.question });
+
     const reply = guardAssistantText(cleanAugurText(
-      await callGateway(
-        [
-          {
-            role: "system",
-            content: `${LECTURER_PROMPT}\n\n${todayLine()}${who}${courseContext(data.question)}${libraryHint(data.question)}${live}`,
-          },
-          ...history,
-          { role: "user", content: data.question },
-        ],
-        AI_MODELS.deep.model,
-        { maxTokens: PROFESSOR_MAX_TOKENS },
-      ),
+      await callGateway(promptMessages, AI_MODELS.deep.model, { maxTokens: PROFESSOR_MAX_TOKENS }),
     ));
 
     // No `sources` column in the live table — never insert it.

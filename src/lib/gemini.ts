@@ -13,6 +13,10 @@
  * so we map them to stable direct names here.
  */
 
+import { AI_BUSY_MESSAGE, AI_NO_ANSWER_MESSAGE } from "@/lib/ai-retry";
+
+export { AI_BUSY_MESSAGE, AI_NO_ANSWER_MESSAGE };
+
 export const GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_PRO_MODEL = "gemini-3.8-flash";
 
@@ -20,8 +24,20 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 function apiKey(): string {
   const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-  if (!key) throw new Error("Missing GEMINI_API_KEY");
+  if (!key) {
+    // Env-name-only server log; the thrown message is user-safe and carries
+    // no provider detail, status code or configuration text.
+    console.error("[gemini] GEMINI_API_KEY/GOOGLE_API_KEY is not configured");
+    throw new Error(AI_BUSY_MESSAGE);
+  }
   return key;
+}
+
+const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
+const RETRY_DELAY_MS = 600;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function modelId(model: string): string {
@@ -143,33 +159,56 @@ export async function callGemini(
     body.systemInstruction = { parts: [{ text: systemTexts.join("\n\n") }] };
   }
 
-  const res = await fetch(`${GEMINI_BASE}/${encodeURIComponent(id)}:generateContent`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": key,
-    },
-    body: JSON.stringify(body),
-  });
+  // One bounded retry for transient provider failures (429/5xx such as a
+  // 503 high-demand spike, or a network error). The request body is already
+  // built, so retrying here cannot duplicate saved chat turns or spend
+  // per-message quota twice — callers save/charge once, outside this helper.
+  // Provider status/body detail is logged server-side only; callers (and
+  // therefore students) only ever receive the friendly busy message.
+  let data: any;
+  for (let attempt = 0; ; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${GEMINI_BASE}/${encodeURIComponent(id)}:generateContent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": key,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch (err: any) {
+      console.error(
+        `[gemini] ${id} network failure (attempt ${attempt + 1}): ${String(err?.message ?? err).slice(0, 200)}`,
+      );
+      if (attempt === 0) {
+        await sleep(RETRY_DELAY_MS);
+        continue;
+      }
+      throw new Error(AI_BUSY_MESSAGE);
+    }
 
-  if (!res.ok) {
+    if (res.ok) {
+      data = await res.json().catch(() => ({}));
+      break;
+    }
+
     const text = await res.text().catch(() => "");
-    if (res.status === 429) throw new Error("AI is busy — please try again in a moment.");
-    if (res.status === 400 && /API key not valid/i.test(text)) {
-      throw new Error("Missing GEMINI_API_KEY");
+    console.error(
+      `[gemini] ${id} failed status=${res.status} (attempt ${attempt + 1}): ${text.slice(0, 200)}`,
+    );
+    if (TRANSIENT_STATUSES.has(res.status) && attempt === 0) {
+      await sleep(RETRY_DELAY_MS);
+      continue;
     }
-    if (res.status === 404) {
-      throw new Error(`AI model not found (${res.status}): ${text.slice(0, 200)}`);
-    }
-    throw new Error(`AI error (${res.status}): ${text.slice(0, 200)}`);
+    throw new Error(AI_BUSY_MESSAGE);
   }
 
-  const data: any = await res.json().catch(() => ({}));
   const out = extractText(data);
   if (!out) {
     const finish = data?.candidates?.[0]?.finishReason;
-    if (finish) throw new Error(`AI returned no text (${finish}).`);
-    throw new Error("AI returned no text.");
+    console.error(`[gemini] ${id} returned no text (finish=${String(finish ?? "unknown")})`);
+    throw new Error(AI_NO_ANSWER_MESSAGE);
   }
   return out;
 }

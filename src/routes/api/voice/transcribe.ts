@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { AI_BUSY_MESSAGE } from "@/lib/ai-retry";
 
 const EXT: Record<string, string> = {
   "audio/webm": "webm",
@@ -58,44 +59,56 @@ export const Route = createFileRoute("/api/voice/transcribe")({
         // Direct Gemini transcription (GEMINI_API_KEY).
         const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
         if (!geminiKey) {
-          return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
-            status: 500,
+          console.error("[voice/transcribe] GEMINI_API_KEY/GOOGLE_API_KEY is not configured");
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: 503,
             headers: { "Content-Type": "application/json" },
           });
         }
         const audioBytes = Buffer.from(await audio.arrayBuffer());
-        const geminiRes = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": geminiKey,
-            },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      inlineData: {
-                        mimeType: base || "audio/webm",
-                        data: audioBytes.toString("base64"),
+        let geminiRes: Response;
+        try {
+          geminiRes = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": geminiKey,
+              },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        inlineData: {
+                          mimeType: base || "audio/webm",
+                          data: audioBytes.toString("base64"),
+                        },
                       },
-                    },
-                    { text: "Transcribe this audio verbatim. Return only the transcript text, no timestamps, no commentary." },
-                  ],
-                },
-              ],
-              generationConfig: { temperature: 0 },
-            }),
-          },
-        );
+                      { text: "Transcribe this audio verbatim. Return only the transcript text, no timestamps, no commentary." },
+                    ],
+                  },
+                ],
+                generationConfig: { temperature: 0 },
+              }),
+            },
+          );
+        } catch (err: any) {
+          console.error("[voice/transcribe] provider network failure:", String(err?.message ?? err).slice(0, 200));
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
         const geminiText = await geminiRes.text().catch(() => "");
         if (!geminiRes.ok) {
-          console.error("Transcription failed", geminiRes.status, geminiText);
-          return new Response(JSON.stringify({ error: `Transcription failed (${geminiRes.status})`, detail: geminiText }), {
-            status: geminiRes.status,
+          // Provider detail stays in server logs only; students get the
+          // friendly busy message with no status code or raw provider text.
+          console.error("[voice/transcribe] provider failed", geminiRes.status, geminiText.slice(0, 200));
+          return new Response(JSON.stringify({ error: AI_BUSY_MESSAGE }), {
+            status: geminiRes.status === 429 || geminiRes.status >= 500 ? 503 : 502,
             headers: { "Content-Type": "application/json" },
           });
         }

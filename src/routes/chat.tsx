@@ -21,6 +21,7 @@ import {
   FREE_CHAT_LIMIT,
 } from "@/lib/chat.functions";
 import { cleanAugurText } from "@/lib/text-clean";
+import { friendlyAiErrorMessage, isRetryableAiError } from "@/lib/ai-retry";
 import { MicButton, SpeakButton } from "@/components/voice";
 import { CitationMaker } from "@/components/citation-maker";
 import { ThesisSync } from "@/components/thesis-sync";
@@ -155,6 +156,7 @@ function ChatPage() {
   const [profFree, setProfFree] = useState<ProfessorFreeState>(() => initialProfessorFreeState());
   const [nowTick, setNowTick] = useState(0);
   const [showProfExhausted, setShowProfExhausted] = useState(false);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
 
   const isPremium = !!tier && tier !== "free";
   // Professor Augur requires the Lecturer tier specifically, not just any paid plan.
@@ -204,6 +206,7 @@ function ChatPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const failedRetryRef = useRef<{ content: string; attachments: { path: string; name: string; mimeType: string }[]; room: string } | null>(null);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeIdParam) ?? null,
@@ -245,6 +248,8 @@ function ChatPage() {
 
   // Load messages
   useEffect(() => {
+    setAiNotice(null);
+    failedRetryRef.current = null;
     if (!activeIdParam) {
       setMessages([]);
       return;
@@ -361,23 +366,33 @@ function ChatPage() {
     toast.success(`${file.name} attached`);
   }
 
-  async function submit(override?: string, forceRoom?: string) {
+  async function submit(
+    override?: string,
+    forceRoom?: string,
+    opts?: { attachments?: { path: string; name: string; mimeType: string }[]; isRetry?: boolean },
+  ) {
     const text = override ?? input;
     const sendAsProfessor = forceRoom ? forceRoom === "professor" : isProfessor;
-    if (!text.trim() && !pendingAttachment) return;
+    const activeAttachment = opts?.attachments ? (opts.attachments[0] ?? null) : pendingAttachment;
+    const isRetry = !!opts?.isRetry;
+    if (!text.trim() && !activeAttachment) return;
     if (sending) return;
     if (chatBan?.banned) {
       toast.error(chatBanBannerText(chatBan) ?? "You are banned from chat");
       return;
     }
     setBanner(null);
+    if (!isRetry) {
+      setAiNotice(null);
+      failedRetryRef.current = null;
+    }
     let threadId = activeIdParam;
     if (!threadId) {
       // No active thread: start the persona the user is in.
-      if (sendAsProfessor && !isLecturer) {
+      if (sendAsProfessor && !isLecturer && !isRetry) {
         const st = getProfessorFreeState(user?.id);
         setProfFree(st);
-        const cost = professorTokenCost(!!(pendingAttachment && pendingAttachment.mimeType.startsWith("image/")));
+        const cost = professorTokenCost(!!(activeAttachment && activeAttachment.mimeType.startsWith("image/")));
         if (st.remaining < cost) {
           saveLastProfessorPrompt(text, user?.id);
           setShowProfExhausted(true);
@@ -397,8 +412,9 @@ function ChatPage() {
     }
 
     // Free Professor budget: text = 1 token, image attachment = 3 tokens.
-    if (sendAsProfessor && !isLecturer) {
-      const cost = professorTokenCost(!!(pendingAttachment && pendingAttachment.mimeType.startsWith("image/")));
+    // Skipped on a safe retry — the first attempt already spent the tokens.
+    if (sendAsProfessor && !isLecturer && !isRetry) {
+      const cost = professorTokenCost(!!(activeAttachment && activeAttachment.mimeType.startsWith("image/")));
       const next = consumeProfessorTokens(cost, user?.id);
       if (!next) {
         setProfFree(getProfessorFreeState(user?.id));
@@ -410,9 +426,11 @@ function ChatPage() {
       saveLastProfessorPrompt(text || input, user?.id);
     }
     setSending(true);
-    // Optimistic user message
-    const attachments = pendingAttachment
-      ? [{ url: "", name: pendingAttachment.name, mimeType: pendingAttachment.mimeType }]
+    const baselineIds = new Set(messages.map((m) => m.id));
+    // Optimistic user message. Skipped on a safe retry: the saved turn is
+    // already in the thread, so a second bubble would duplicate it.
+    const attachments = activeAttachment
+      ? [{ url: "", name: activeAttachment.name, mimeType: activeAttachment.mimeType }]
       : [];
     const optimistic: Message = {
       id: `tmp-${Date.now()}`,
@@ -421,11 +439,13 @@ function ChatPage() {
       attachments,
       created_at: new Date().toISOString(),
     };
-    setMessages((cur) => [...cur, optimistic]);
-    const contentToSend = text || `I've attached ${pendingAttachment?.name}. Please summarise it and help me understand it.`;
-    const attToSend = pendingAttachment ? [pendingAttachment] : [];
-    setInput("");
-    setPendingAttachment(null);
+    if (!isRetry) setMessages((cur) => [...cur, optimistic]);
+    const contentToSend = text || `I've attached ${activeAttachment?.name}. Please summarise it and help me understand it.`;
+    const attToSend = activeAttachment ? [activeAttachment] : [];
+    if (!isRetry) {
+      setInput("");
+      setPendingAttachment(null);
+    }
 
     try {
       if (sendAsProfessor) {
@@ -445,16 +465,77 @@ function ChatPage() {
         const fresh = await loadMsgs({ data: { threadId } });
         setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
       }
+      setAiNotice(null);
+      failedRetryRef.current = null;
       refreshUsage();
     } catch (e: any) {
-      const msg = String(e.message ?? "Failed to send");
-      if (/Premium feature|limit reached|blocked|banned|18\+/i.test(msg)) setBanner(msg);
-      if (/blocked|banned|18\+/i.test(msg)) void refreshChatBan();
-      toast.error(msg);
-      setMessages((cur) => cur.filter((m) => m.id !== optimistic.id));
+      const msg = friendlyAiErrorMessage(e?.message ?? "Failed to send");
+      if (/Premium feature|limit reached|blocked|banned|18\+/i.test(msg)) {
+        // Product notices use the existing inline banner only — one clear
+        // notice, never a header-covering toast on top of it.
+        setBanner(msg);
+        if (/blocked|banned|18\+/i.test(msg)) void refreshChatBan();
+        setMessages((cur) => cur.filter((m) => m.id !== optimistic.id));
+      } else if (isRetryableAiError(msg)) {
+        // Provider busy / no answer: keep the student's question, show one
+        // inline notice above the composer (never over the header/avatar/
+        // menu), and remember the exact prompt so Try again resends it
+        // safely without duplicating the saved user turn.
+        failedRetryRef.current = {
+          content: contentToSend,
+          attachments: attToSend,
+          room: sendAsProfessor ? "professor" : "study-buddy",
+        };
+        setAiNotice(msg);
+        try {
+          const fresh = (await loadMsgs({ data: { threadId } })) as Message[];
+          const gotAnswer = fresh.some((m) => m.role === "assistant" && !baselineIds.has(m.id));
+          const savedPrompt = fresh.some(
+            (m) =>
+              m.role === "user" &&
+              m.content.replace(/^\[Professor\]\s*/, "").trim() === contentToSend.trim(),
+          );
+          if (gotAnswer) {
+            // The answer actually landed despite the error surface.
+            setMessages(fresh);
+            setAiNotice(null);
+            failedRetryRef.current = null;
+            refreshUsage();
+          } else if (savedPrompt) {
+            // Prompt is saved server-side; show the real copy, no tmp bubble.
+            setMessages(fresh);
+          } else if (!isRetry) {
+            // Nothing saved yet (failed before insert): keep the optimistic
+            // bubble so the question is not lost.
+            setMessages((cur) =>
+              cur.some((m) => m.id === optimistic.id) ? cur : [...cur, optimistic],
+            );
+          }
+        } catch {
+          if (!isRetry) {
+            setMessages((cur) =>
+              cur.some((m) => m.id === optimistic.id) ? cur : [...cur, optimistic],
+            );
+          }
+        }
+      } else {
+        toast.error(msg);
+        setMessages((cur) => cur.filter((m) => m.id !== optimistic.id));
+      }
     } finally {
       setSending(false);
     }
+  }
+
+  // Manual retry for a provider-busy failure: resends the exact failed
+  // prompt with its attachment. The server reuses the already-saved user
+  // turn, so this never duplicates the question (and, for Study Buddy,
+  // never spends chat quota or Professor tokens a second time).
+  async function retryFailedSend() {
+    const failed = failedRetryRef.current;
+    if (!failed || sending) return;
+    setAiNotice(null);
+    await submit(failed.content, failed.room, { attachments: failed.attachments, isRetry: true });
   }
 
   async function generateFlashcards(asQuiz: boolean = false) {
@@ -472,6 +553,7 @@ function ChatPage() {
         },
       });
       toast.success(`Generated ${res.cards.length} flashcards from "${res.deckName}"`);
+      setAiNotice(null);
       if (asQuiz) startQuiz(res.cards, res.deckName);
       // Post a system-like assistant message showing cards
       const summary = res.cards
@@ -489,7 +571,16 @@ function ChatPage() {
       ]);
       setPendingAttachment(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Couldn't generate flashcards");
+      const msg = friendlyAiErrorMessage(e?.message ?? "Couldn't generate flashcards");
+      if (isRetryableAiError(msg)) {
+        // Attachment chip stays put, so another tap retries safely; the
+        // notice sits above the composer instead of over the header.
+        setBanner(null);
+        failedRetryRef.current = null;
+        setAiNotice(msg);
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setSending(false);
     }
@@ -540,8 +631,16 @@ function ChatPage() {
         },
       ]);
       toast.success("Summary ready");
+      setAiNotice(null);
     } catch (e: any) {
-      toast.error(e.message ?? "Couldn't summarise");
+      const msg = friendlyAiErrorMessage(e?.message ?? "Couldn't summarise");
+      if (isRetryableAiError(msg)) {
+        setBanner(null);
+        failedRetryRef.current = null;
+        setAiNotice(msg);
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setSending(false);
     }
@@ -933,11 +1032,11 @@ function ChatPage() {
                 <div className="mb-2"><SeminarGenerator /></div>
               )}
               {isProfessor && (
-                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur \u00b7 JAMB \u00b7 WAEC \u00b7 NECO exam coach</p>
+                <p className="mb-2 text-center text-[11px] text-muted-foreground">Professor Augur · JAMB · WAEC · NECO exam coach</p>
               )}
               {!isPremium && chatLeft === 0 && (
                 <p className="mb-2 text-center text-[11px] text-muted-foreground">
-                  Free messages used up \u2014{" "}
+                  Free messages used up —{" "}
                   <Link to="/pricing" className="font-medium text-primary underline underline-offset-2">
                     upgrade for unlimited
                   </Link>
@@ -958,6 +1057,33 @@ function ChatPage() {
                       Upgrade
                     </Link>
                   )}
+                </div>
+              )}
+
+              {aiNotice && (
+                <div role="alert" className="mb-2 flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-center text-xs text-amber-200">
+                  <span>{aiNotice}</span>
+                  {failedRetryRef.current ? (
+                    <button
+                      type="button"
+                      onClick={() => void retryFailedSend()}
+                      disabled={sending}
+                      className="inline-flex shrink-0 items-center gap-1 font-semibold underline underline-offset-2 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Try again
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAiNotice(null);
+                      failedRetryRef.current = null;
+                    }}
+                    aria-label="Dismiss"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-amber-400/20"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
 
@@ -1004,7 +1130,7 @@ function ChatPage() {
                     el.style.height = "auto";
                     el.style.height = Math.min(el.scrollHeight, 120) + "px";
                   }}
-                  placeholder="Ask Augur\u2026"
+                  placeholder="Ask Augur…"
                   disabled={!!chatBan?.banned}
                   rows={1}
                   onKeyDown={(e) => {
