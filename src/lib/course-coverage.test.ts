@@ -167,3 +167,39 @@ describe("restored Philosophy department", () => {
     }
   });
 });
+
+describe("restored departments from official outlines", () => {
+  const restored = [
+    { id: "agr", name: "Agriculture", faculty: "Agriculture" },
+    { id: "baf", name: "Banking & Finance", faculty: "Management Sciences" },
+    { id: "bot", name: "Botany", faculty: "Science" },
+    { id: "mls", name: "Medical Laboratory Science", faculty: "Basic Medical Sciences" },
+    { id: "soc", name: "Sociology", faculty: "Social Sciences" },
+    { id: "sta", name: "Statistics", faculty: "Science" },
+    { id: "zoo", name: "Zoology", faculty: "Science" },
+  ];
+  it("each restored dept is present with correct faculty and mirrored courses in both lists", () => {
+    for (const dept of restored) {
+      const found = DEPARTMENTS.find((d) => d.id === dept.id);
+      expect(found, dept.id).toEqual({ id: dept.id, name: dept.name, faculty: dept.faculty });
+      const cat = COURSES.filter((c) => c.department === dept.id);
+      const src = COURSE_SOURCE.filter((c) => c.department === dept.name);
+      expect(cat.length, dept.name).toBe(10);
+      expect(src, dept.name).toHaveLength(cat.length);
+      const srcByCode = new Map(src.map((c) => [c.code, c]));
+      for (const c of cat) {
+        const s = srcByCode.get(c.code);
+        expect(s, c.code).toBeTruthy();
+        expect(s!.title, c.code).toBe(c.title);
+        expect(s!.level, c.code).toBe(Number(c.level));
+        expect(s!.semester, c.code).toBe(c.semester);
+        expect(s!.faculty, c.code).toBe(dept.faculty);
+      }
+      for (const level of [100, 200, 300, 400]) {
+        const sems = new Set(src.filter((c) => c.level === level).map((c) => c.semester));
+        expect(sems.has(1), `${dept.name} ${level} semester 1`).toBe(true);
+        expect(sems.has(2), `${dept.name} ${level} semester 2`).toBe(true);
+      }
+    }
+  });
+});

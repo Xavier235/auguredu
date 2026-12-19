@@ -57,6 +57,13 @@ export const DEPARTMENTS: Department[] = [
   { id: "eng", name: "English & Literary Studies", faculty: "Arts" },
   { id: "his", name: "History & International Studies", faculty: "Arts" },
   { id: "phi", name: "Philosophy", faculty: "Arts" },
+  { id: "agr", name: "Agriculture", faculty: "Agriculture" },
+  { id: "baf", name: "Banking & Finance", faculty: "Management Sciences" },
+  { id: "bot", name: "Botany", faculty: "Science" },
+  { id: "mls", name: "Medical Laboratory Science", faculty: "Basic Medical Sciences" },
+  { id: "soc", name: "Sociology", faculty: "Social Sciences" },
+  { id: "sta", name: "Statistics", faculty: "Science" },
+  { id: "zoo", name: "Zoology", faculty: "Science" },
   { id: "edu", name: "Education", faculty: "Education" },
 ];
 
@@ -406,7 +413,14 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "HIS 401", title: "Diplomatic History", units: 3, department: "his", level: "400", semester: 1 },
   { code: "HIS 499", title: "Long Essay", units: 6, department: "his", level: "400", semester: 2 },
 
-  // Philosophy
+  // Philosophy — cross-checked 19 Dec 2026 against NUC CCMAS Arts 2023,
+  // B.A. Philosophy global structure (PHL-prefixed core: introduction,
+  // arguments/critical thinking, ethics, epistemology, metaphysics,
+  // social/political philosophy, African philosophy, contemporary
+  // philosophy, philosophy of science, long essay). The PHI prefix and
+  // level spread below are retained from the original AugurEdu source;
+  // the titles cover the same core branches, with typical semesters.
+  // Source: https://www.nuc.edu.ng/wp-content/uploads/2026/03/Arts-CCMAS-2023-FINAL.pdf
   { code: "PHI 101", title: "Introduction to Philosophy", units: 3, department: "phi", level: "100", semester: 1 },
   { code: "PHI 102", title: "Logic & Critical Thinking", units: 3, department: "phi", level: "100", semester: 2 },
   { code: "PHI 201", title: "Ethics", units: 3, department: "phi", level: "200", semester: 1 },
@@ -427,6 +441,116 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "EDU 302", title: "Measurement & Evaluation", units: 3, department: "edu", level: "300", semester: 2 },
   { code: "EDU 401", title: "Teaching Practice", units: 6, department: "edu", level: "400", semester: 1 },
   { code: "EDU 499", title: "Research Project", units: 6, department: "edu", level: "400", semester: 2 },
+  // --- Restored departments (19 Dec 2026), based on published outlines ---
+  // Each department below follows one primary official source for its
+  // codes/titles by level; where that source lists by level only, semester
+  // placement is typical. Summaries and study notes are original content.
+  // Agriculture: NUC CCMAS Agriculture 2023, B.Agriculture global structure.
+  //   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Agriculture-2023.pdf
+  // Banking & Finance: University of Ibadan Dept. of Banking & Finance
+  //   Course Registration Guide (CCMAS-aligned; explicit semesters).
+  //   https://ui.edu.ng/sites/default/files/DEPARTMENT%20OF%20BANKING%20%26%20FINANCE.pdf
+  //   (UI reuses BAF 313 for two titles; Financial Management, 300 sem 2,
+  //   is used here, matching NUC FIN 313 in Admin/Management CCMAS 2023.)
+  // Botany: NUC CCMAS Sciences 2023, B.Sc. Botany, with 100-level semesters
+  //   from the University of Ibadan Dept. of Botany NUC CCMAS document.
+  //   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Sciences-CCMAS-2023-FINAL.pdf
+  //   https://ui.edu.ng/sites/default/files/BOTANY%20UI%20%28NUC%20CCMAS%29.pdf
+  // Medical Laboratory Science: NUC CCMAS Allied Health Sciences 2023,
+  //   B.MLS global structure (100 level is general science; the official
+  //   project MLS 504 sits at 500 level — MLS 499 is the house-style slot).
+  //   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Allied-Health-Sciences-2023.pdf
+  // Sociology: NUC CCMAS Social Sciences 2023, B.Sc. Sociology structure.
+  //   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Social-Sciences-CCMAS-FINAL-2023-A.pdf
+  // Statistics & Zoology: NUC CCMAS Sciences 2023 global structures;
+  //   Zoology 100-level semesters follow UI Dept. of Zoology CCMAS pages,
+  //   and NUC numbering ZOO 211/212 is used, not UI ZOO 201/202.
+  //   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Sciences-CCMAS-2023-FINAL.pdf
+  //   https://sci.ui.edu.ng/courses-department-zoology
+
+  // Agriculture
+  { code: "AGG 102", title: "Introduction to Agriculture I", units: 2, department: "agr", level: "100", semester: 1 },
+  { code: "AGG 112", title: "Introduction to Agriculture II", units: 1, department: "agr", level: "100", semester: 2 },
+  { code: "AGR 201", title: "Principles of Agronomy", units: 3, department: "agr", level: "200", semester: 1 },
+  { code: "AGR 204", title: "Introduction to Animal Production", units: 2, department: "agr", level: "200", semester: 1 },
+  { code: "AGR 202", title: "Introduction to Agricultural Economics, Extension and Rural Sociology", units: 3, department: "agr", level: "200", semester: 2 },
+  { code: "CPS 301", title: "Arable Crops Production", units: 2, department: "agr", level: "300", semester: 1 },
+  { code: "ANS 304", title: "Non-Ruminant Animal Production", units: 2, department: "agr", level: "300", semester: 1 },
+  { code: "AGE 307", title: "Introduction to Farm Management and Accounting", units: 2, department: "agr", level: "300", semester: 2 },
+  { code: "CPS 401", title: "Crop Production Techniques I", units: 3, department: "agr", level: "400", semester: 1 },
+  { code: "AGR 499", title: "SIWES Report", units: 2, department: "agr", level: "400", semester: 2 },
+
+  // Banking & Finance
+  { code: "BAF 101", title: "Introduction to Finance", units: 3, department: "baf", level: "100", semester: 1 },
+  { code: "BAF 102", title: "Introduction to Finance II", units: 3, department: "baf", level: "100", semester: 2 },
+  { code: "BAF 209", title: "Elements of Banking", units: 3, department: "baf", level: "200", semester: 1 },
+  { code: "BAF 210", title: "Banking Methods and Process", units: 3, department: "baf", level: "200", semester: 2 },
+  { code: "BAF 202", title: "Principles of Insurance", units: 2, department: "baf", level: "200", semester: 2 },
+  { code: "BAF 303", title: "Principles of Finance", units: 3, department: "baf", level: "300", semester: 1 },
+  { code: "BAF 305", title: "Financial Systems in Nigeria", units: 2, department: "baf", level: "300", semester: 1 },
+  { code: "BAF 313", title: "Financial Management", units: 2, department: "baf", level: "300", semester: 2 },
+  { code: "BAF 409", title: "Financial Technology (FINTEC)", units: 3, department: "baf", level: "400", semester: 1 },
+  { code: "BAF 404", title: "Research Project", units: 6, department: "baf", level: "400", semester: 2 },
+
+  // Botany
+  { code: "BOT 102", title: "Introductory Botany", units: 2, department: "bot", level: "100", semester: 1 },
+  { code: "BOT 141", title: "Basic Principles in Botany", units: 2, department: "bot", level: "100", semester: 2 },
+  { code: "BOT 202", title: "Seedless Plants", units: 2, department: "bot", level: "200", semester: 1 },
+  { code: "BOT 203", title: "Seed Plants", units: 2, department: "bot", level: "200", semester: 2 },
+  { code: "BOT 301", title: "Plant Taxonomy", units: 3, department: "bot", level: "300", semester: 1 },
+  { code: "BOT 304", title: "Plant Ecology", units: 3, department: "bot", level: "300", semester: 1 },
+  { code: "BOT 303", title: "Plant Physiology", units: 3, department: "bot", level: "300", semester: 2 },
+  { code: "BOT 305", title: "Mycology", units: 3, department: "bot", level: "300", semester: 2 },
+  { code: "BOT 406", title: "Plant Pathology", units: 3, department: "bot", level: "400", semester: 1 },
+  { code: "BOT 413", title: "Research Project", units: 6, department: "bot", level: "400", semester: 2 },
+
+  // Medical Laboratory Science
+  { code: "BIO 101", title: "General Biology I", units: 2, department: "mls", level: "100", semester: 1 },
+  { code: "CHM 102", title: "General Chemistry II", units: 2, department: "mls", level: "100", semester: 2 },
+  { code: "MLS 201", title: "Introduction to Medical Laboratory Science", units: 2, department: "mls", level: "200", semester: 1 },
+  { code: "BCH 201", title: "General Biochemistry I", units: 2, department: "mls", level: "200", semester: 2 },
+  { code: "MLS 301", title: "Basic Clinical Chemistry", units: 2, department: "mls", level: "300", semester: 1 },
+  { code: "MLS 305", title: "Basic Immunology", units: 2, department: "mls", level: "300", semester: 1 },
+  { code: "MLS 302", title: "Basic Haematology", units: 2, department: "mls", level: "300", semester: 2 },
+  { code: "MLS 402", title: "Medical Laboratory Haematology", units: 2, department: "mls", level: "400", semester: 1 },
+  { code: "MLS 410", title: "Clinical Chemistry I", units: 2, department: "mls", level: "400", semester: 2 },
+  { code: "MLS 499", title: "Research Project", units: 6, department: "mls", level: "400", semester: 2 },
+
+  // Sociology
+  { code: "SOC 101", title: "Introduction to Sociology I", units: 2, department: "soc", level: "100", semester: 1 },
+  { code: "SOC 106", title: "Introduction to Sociology II", units: 2, department: "soc", level: "100", semester: 2 },
+  { code: "SOC 201", title: "History of Social Thought", units: 3, department: "soc", level: "200", semester: 1 },
+  { code: "SOC 206", title: "Structure of the Nigerian Society", units: 2, department: "soc", level: "200", semester: 1 },
+  { code: "SOC 202", title: "Social Change and Social Problems", units: 3, department: "soc", level: "200", semester: 2 },
+  { code: "SOC 301", title: "Methods of Social Research & Statistics", units: 4, department: "soc", level: "300", semester: 1 },
+  { code: "SOC 306", title: "Formal Organisations", units: 2, department: "soc", level: "300", semester: 1 },
+  { code: "SOC 303", title: "Sociology of Crime and Delinquency", units: 4, department: "soc", level: "300", semester: 2 },
+  { code: "SOC 401", title: "Classical and Contemporary Sociological Theories", units: 3, department: "soc", level: "400", semester: 1 },
+  { code: "SOC 408", title: "Research Project", units: 6, department: "soc", level: "400", semester: 2 },
+
+  // Statistics
+  { code: "STA 111", title: "Descriptive Statistics", units: 3, department: "sta", level: "100", semester: 1 },
+  { code: "STA 112", title: "Probability I", units: 3, department: "sta", level: "100", semester: 2 },
+  { code: "STA 211", title: "Probability II", units: 3, department: "sta", level: "200", semester: 1 },
+  { code: "STA 212", title: "Introduction to Social & Economic Statistics", units: 3, department: "sta", level: "200", semester: 1 },
+  { code: "STA 221", title: "Statistical Inference II", units: 3, department: "sta", level: "200", semester: 2 },
+  { code: "STA 311", title: "Probability III", units: 3, department: "sta", level: "300", semester: 1 },
+  { code: "STA 321", title: "Statistical Inference III", units: 3, department: "sta", level: "300", semester: 1 },
+  { code: "STA 312", title: "Distribution Theory I", units: 3, department: "sta", level: "300", semester: 2 },
+  { code: "STA 412", title: "Distribution Theory II", units: 3, department: "sta", level: "400", semester: 1 },
+  { code: "STA 499", title: "Research Project", units: 6, department: "sta", level: "400", semester: 2 },
+
+  // Zoology
+  { code: "ZOO 103", title: "Introductory Ecology", units: 2, department: "zoo", level: "100", semester: 1 },
+  { code: "ZOO 101", title: "The Mammalian Body", units: 2, department: "zoo", level: "100", semester: 2 },
+  { code: "ZOO 211", title: "Invertebrate Zoology I", units: 2, department: "zoo", level: "200", semester: 1 },
+  { code: "ZOO 212", title: "Invertebrate Zoology II", units: 2, department: "zoo", level: "200", semester: 2 },
+  { code: "ZOO 301", title: "Vertebrate Zoology", units: 2, department: "zoo", level: "300", semester: 1 },
+  { code: "ZOO 312", title: "The Biology of Tropical Parasites", units: 2, department: "zoo", level: "300", semester: 1 },
+  { code: "ZOO 311", title: "Comparative Animal Physiology", units: 2, department: "zoo", level: "300", semester: 2 },
+  { code: "ZOO 411", title: "Entomology", units: 2, department: "zoo", level: "400", semester: 1 },
+  { code: "ZOO 412", title: "Parasitology", units: 2, department: "zoo", level: "400", semester: 2 },
+  { code: "ZOO 499", title: "Research Project", units: 6, department: "zoo", level: "400", semester: 2 },
 ];
 
 export const COURSES: CatalogueCourse[] = [...DEPT_COURSES, ...GST];
