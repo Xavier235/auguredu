@@ -8,9 +8,9 @@ const curatedEntries = LIBRARY_INDEX.filter((e) => e.curatedId);
 
 describe("built-in library readings", () => {
   it("covers every non-curated catalogue entry with a topic module", () => {
-    expect(LIBRARY_INDEX.length).toBe(378);
+    expect(LIBRARY_INDEX.length).toBe(403);
     expect(curatedEntries.length).toBe(12);
-    expect(nonCurated.length).toBe(366);
+    expect(nonCurated.length).toBe(391);
     const missing = nonCurated
       .filter((e) => !hasTopicModule(e))
       .map((e) => `${e.id} ${e.code} ${e.title}`);
@@ -115,7 +115,7 @@ describe("built-in library readings", () => {
 
   it("resolves every restored Philosophy course to guest-readable content", () => {
     const phi = LIBRARY_INDEX.filter((e) => e.departmentId === "phi");
-    expect(phi).toHaveLength(10);
+    expect(phi).toHaveLength(11);
     for (const entry of phi) {
       expect(entry.curatedId, entry.id).toBeFalsy();
       const reading = buildBuiltinReading(entry);

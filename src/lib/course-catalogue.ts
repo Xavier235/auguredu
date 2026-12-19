@@ -10,6 +10,11 @@
 // representative core courses, not a specific university's official list.
 // Semester placement is typical placement for filtering, not
 // university-official — always check your department's own outline.
+//
+// Alignment pass (19 Dec 2026): flagship NUC CCMAS 2023 courses missing
+// from a department were added, and duplicate-topic slots were retitled
+// to the official flagship topic, keeping house codes where topic and
+// level already matched. See the provenance block above DEPT_COURSES.
 
 export type AcademicLevel = "100" | "200" | "300" | "400" | "500" | "600";
 
@@ -81,6 +86,46 @@ const GST: CatalogueCourse[] = [
   { code: "GST 402", title: "Project Planning and Management", units: 2, department: "*", level: "400", semester: 2 },
 ];
 
+// Alignment provenance (19 Dec 2026), per department. Source for every
+// change below is the NUC CCMAS 2023 volume/programme named here; a URL is
+// given only where it was verified live. Where several universities or NUC
+// programmes agree on a flagship core course, that consensus course was
+// used; where they differ, the NUC programme structure was followed and
+// the house code kept. Semester placement is typical where a CCMAS
+// structure lists courses by level only.
+// - csc: NUC Computing CCMAS 2023, B.Sc Computer Science.
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Computing-CCMAS-2023-FINAL.pdf
+// - mth, phy, chm, bio, bch, mcb: NUC Sciences CCMAS 2023 programme
+//   structures (Mathematics, Physics, Chemistry, Biology, Biochemistry,
+//   Microbiology). https://www.nuc.edu.ng/wp-content/uploads/2026/03/Sciences-CCMAS-2023-FINAL.pdf
+// - eee, mee, cve, che: NUC Engineering & Technology CCMAS 2023
+//   (Electrical, Mechanical incl. MEE structure, Civil CEE and Chemical
+//   TCH programmes). https://www.nuc.edu.ng/wp-content/uploads/2026/03/Engineering-Technology-CCMAS-2023-FINAL.pdf
+// - acc, bus: NUC Admin & Management CCMAS 2023, Accounting and Business
+//   Administration programmes (volume read locally; upload URL not
+//   re-verified this run, so none is claimed here).
+// - eco, pol, psy: NUC Social Sciences CCMAS 2023.
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Social-Sciences-CCMAS-FINAL-2023-A.pdf
+// - law: NUC Law CCMAS 2023, LL.B programme (volume read locally; no URL
+//   claimed beyond the volume name).
+// - mbbs: NUC Medicine & Dentistry CCMAS 2023, MBBS programme.
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Medicine-and-Dentistry-CCMAS-2023-FINAL.pdf
+// - nsc, pht, mls: NUC Allied Health Sciences CCMAS 2023.
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Allied-Health-Sciences-2023.pdf
+// - pha: NUC Pharmacy CCMAS 2023, B.Pharm programme (volume read locally;
+//   no URL claimed beyond the volume name).
+// - arc: NUC Architecture CCMAS 2023, B.Sc Architecture.
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Architecture-CCMAS-2023-FINAL.pdf
+// - eng, his, phi: NUC Arts CCMAS 2023 (English, History and B.A
+//   Philosophy PHL programme structures).
+//   https://www.nuc.edu.ng/wp-content/uploads/2026/03/Arts-CCMAS-2023-FINAL.pdf
+// - mac: NUC Communication & Media CCMAS 2023, B.Sc Mass Communication
+//   (MCM programme structure; volume read locally, no URL claimed).
+// - edu: NUC Education CCMAS 2023, Category A/B foundation and common
+//   education courses, incl. EDU 101 (volume read locally, no URL claimed).
+// - agr, baf, bot, soc, sta, zoo: unchanged this pass; their published
+//   outline provenance from the restore pass stands in the comments at
+//   their course blocks below.
 // --- Department-specific courses (compact, representative core list) ---
 const DEPT_COURSES: CatalogueCourse[] = [
   // Computer Science
@@ -102,6 +147,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "CSC 402", title: "Artificial Intelligence", units: 3, department: "csc", level: "400", semester: 2 },
   { code: "CSC 403", title: "Computer Networks", units: 3, department: "csc", level: "400", semester: 1 },
   { code: "CSC 404", title: "Web Technologies", units: 3, department: "csc", level: "400", semester: 2 },
+  { code: "CSC 432", title: "Distributed Computing Systems", units: 3, department: "csc", level: "400", semester: 2 },
   { code: "CSC 499", title: "Final Year Project", units: 6, department: "csc", level: "400", semester: 1 },
 
   // Mathematics
@@ -110,6 +156,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "MTH 103", title: "Vectors, Geometry & Dynamics", units: 3, department: "mth", level: "100", semester: 1 },
   { code: "MTH 201", title: "Mathematical Methods I", units: 3, department: "mth", level: "200", semester: 1 },
   { code: "MTH 202", title: "Linear Algebra I", units: 3, department: "mth", level: "200", semester: 2 },
+  { code: "MTH 205", title: "Linear Algebra II", units: 3, department: "mth", level: "200", semester: 2 },
   { code: "MTH 203", title: "Sets, Logic & Algebra", units: 3, department: "mth", level: "200", semester: 1 },
   { code: "MTH 301", title: "Real Analysis", units: 3, department: "mth", level: "300", semester: 1 },
   { code: "MTH 302", title: "Complex Analysis", units: 3, department: "mth", level: "300", semester: 2 },
@@ -128,6 +175,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHY 301", title: "Quantum Mechanics I", units: 3, department: "phy", level: "300", semester: 1 },
   { code: "PHY 302", title: "Atomic & Nuclear Physics", units: 3, department: "phy", level: "300", semester: 2 },
   { code: "PHY 303", title: "Electronics", units: 3, department: "phy", level: "300", semester: 1 },
+  { code: "PHY 304", title: "Electromagnetic Waves and Optics", units: 3, department: "phy", level: "300", semester: 2 },
   { code: "PHY 401", title: "Solid State Physics", units: 3, department: "phy", level: "400", semester: 1 },
   { code: "PHY 499", title: "Project", units: 6, department: "phy", level: "400", semester: 2 },
 
@@ -138,6 +186,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "CHM 201", title: "Organic Chemistry I", units: 3, department: "chm", level: "200", semester: 1 },
   { code: "CHM 202", title: "Physical Chemistry I", units: 3, department: "chm", level: "200", semester: 2 },
   { code: "CHM 203", title: "Inorganic Chemistry I", units: 3, department: "chm", level: "200", semester: 1 },
+  { code: "CHM 213", title: "Analytical Chemistry I", units: 2, department: "chm", level: "200", semester: 2 },
   { code: "CHM 301", title: "Organic Chemistry II", units: 3, department: "chm", level: "300", semester: 1 },
   { code: "CHM 302", title: "Analytical Chemistry", units: 3, department: "chm", level: "300", semester: 2 },
   { code: "CHM 401", title: "Industrial Chemistry", units: 3, department: "chm", level: "400", semester: 1 },
@@ -151,6 +200,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "BIO 301", title: "Ecology", units: 3, department: "bio", level: "300", semester: 1 },
   { code: "BIO 302", title: "Cell Biology", units: 3, department: "bio", level: "300", semester: 2 },
   { code: "BIO 401", title: "Evolution", units: 3, department: "bio", level: "400", semester: 1 },
+  { code: "BIO 414", title: "Molecular Biology", units: 3, department: "bio", level: "400", semester: 2 },
   { code: "BIO 499", title: "Project", units: 6, department: "bio", level: "400", semester: 2 },
 
   // Biochemistry
@@ -161,6 +211,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "BCH 301", title: "Enzymology", units: 3, department: "bch", level: "300", semester: 1 },
   { code: "BCH 302", title: "Metabolism of Carbohydrates", units: 3, department: "bch", level: "300", semester: 2 },
   { code: "BCH 303", title: "Protein Chemistry", units: 3, department: "bch", level: "300", semester: 1 },
+  { code: "BCH 305", title: "Structure and Functions of Nucleic Acids", units: 3, department: "bch", level: "300", semester: 2 },
   { code: "BCH 401", title: "Molecular Biology", units: 3, department: "bch", level: "400", semester: 1 },
   { code: "BCH 402", title: "Clinical Biochemistry", units: 3, department: "bch", level: "400", semester: 2 },
   { code: "BCH 499", title: "Project", units: 6, department: "bch", level: "400", semester: 1 },
@@ -168,12 +219,13 @@ const DEPT_COURSES: CatalogueCourse[] = [
   // Microbiology
   { code: "MCB 101", title: "Introductory Microbiology", units: 3, department: "mcb", level: "100", semester: 2 },
   { code: "MCB 102", title: "Microbiology Laboratory Methods and Biosafety", units: 2, department: "mcb", level: "100", semester: 1 },
-  { code: "MCB 201", title: "Introductory Microbiology", units: 3, department: "mcb", level: "200", semester: 2 },
+  { code: "MCB 201", title: "General Microbiology", units: 3, department: "mcb", level: "200", semester: 2 },
   { code: "MCB 202", title: "Microbial Physiology", units: 3, department: "mcb", level: "200", semester: 1 },
   { code: "MCB 301", title: "Medical Microbiology", units: 3, department: "mcb", level: "300", semester: 1 },
   { code: "MCB 302", title: "Food Microbiology", units: 3, department: "mcb", level: "300", semester: 2 },
   { code: "MCB 303", title: "Virology", units: 3, department: "mcb", level: "300", semester: 1 },
   { code: "MCB 401", title: "Industrial Microbiology", units: 3, department: "mcb", level: "400", semester: 1 },
+  { code: "MCB 424", title: "Microbial Physiology & Metabolism", units: 3, department: "mcb", level: "400", semester: 2 },
   { code: "MCB 499", title: "Project", units: 6, department: "mcb", level: "400", semester: 2 },
 
   // Electrical / Electronic Engineering
@@ -183,7 +235,8 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "EEE 202", title: "Workshop Practice", units: 2, department: "eee", level: "200", semester: 2 },
   { code: "EEE 301", title: "Circuit Theory I", units: 3, department: "eee", level: "300", semester: 1 },
   { code: "EEE 302", title: "Electromagnetic Fields", units: 3, department: "eee", level: "300", semester: 2 },
-  { code: "EEE 303", title: "Electronics I", units: 3, department: "eee", level: "300", semester: 1 },
+  { code: "EEE 303", title: "Analogue Electronic Circuits I", units: 3, department: "eee", level: "300", semester: 1 },
+  { code: "EEE 322", title: "Digital Electronic Circuits", units: 3, department: "eee", level: "300", semester: 2 },
   { code: "EEE 304", title: "Measurement & Instrumentation", units: 3, department: "eee", level: "300", semester: 2 },
   { code: "EEE 401", title: "Control Systems Engineering", units: 3, department: "eee", level: "400", semester: 1 },
   { code: "EEE 402", title: "Communication Principles", units: 3, department: "eee", level: "400", semester: 2 },
@@ -195,13 +248,14 @@ const DEPT_COURSES: CatalogueCourse[] = [
   // Mechanical Engineering
   { code: "MEE 101", title: "Introduction to Mechanical Engineering", units: 3, department: "mee", level: "100", semester: 1 },
   { code: "MEE 102", title: "Engineering Drawing and Design Basics", units: 2, department: "mee", level: "100", semester: 2 },
-  { code: "MEE 201", title: "Engineering Drawing", units: 3, department: "mee", level: "200", semester: 1 },
+  { code: "MEE 201", title: "Engineering Materials", units: 3, department: "mee", level: "200", semester: 1 },
   { code: "MEE 202", title: "Workshop Technology", units: 2, department: "mee", level: "200", semester: 2 },
   { code: "MEE 301", title: "Thermodynamics I", units: 3, department: "mee", level: "300", semester: 1 },
   { code: "MEE 302", title: "Mechanics of Machines", units: 3, department: "mee", level: "300", semester: 2 },
   { code: "MEE 303", title: "Fluid Mechanics I", units: 3, department: "mee", level: "300", semester: 1 },
   { code: "MEE 401", title: "Heat Transfer", units: 3, department: "mee", level: "400", semester: 1 },
   { code: "MEE 402", title: "Machine Design", units: 3, department: "mee", level: "400", semester: 2 },
+  { code: "MEE 404", title: "Applied Fluid Mechanics", units: 2, department: "mee", level: "400", semester: 2 },
   { code: "MEE 501", title: "Automobile Engineering", units: 3, department: "mee", level: "500", semester: 1 },
   { code: "MEE 599", title: "Final Year Project", units: 6, department: "mee", level: "500", semester: 2 },
 
@@ -213,6 +267,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "CVE 301", title: "Strength of Materials", units: 3, department: "cve", level: "300", semester: 1 },
   { code: "CVE 302", title: "Surveying I", units: 3, department: "cve", level: "300", semester: 2 },
   { code: "CVE 303", title: "Soil Mechanics", units: 3, department: "cve", level: "300", semester: 1 },
+  { code: "CVE 304", title: "Engineering Surveying and Photogrammetry I", units: 3, department: "cve", level: "300", semester: 2 },
   { code: "CVE 401", title: "Structural Analysis", units: 3, department: "cve", level: "400", semester: 1 },
   { code: "CVE 402", title: "Reinforced Concrete Design", units: 3, department: "cve", level: "400", semester: 2 },
   { code: "CVE 501", title: "Highway Engineering", units: 3, department: "cve", level: "500", semester: 1 },
@@ -225,6 +280,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "CHE 202", title: "Fluid Mechanics", units: 3, department: "che", level: "200", semester: 2 },
   { code: "CHE 301", title: "Chemical Process Principles", units: 3, department: "che", level: "300", semester: 1 },
   { code: "CHE 302", title: "Chemical Engineering Thermodynamics", units: 3, department: "che", level: "300", semester: 2 },
+  { code: "CHE 303", title: "Separation Processes I", units: 2, department: "che", level: "300", semester: 1 },
   { code: "CHE 401", title: "Transport Phenomena", units: 3, department: "che", level: "400", semester: 1 },
   { code: "CHE 402", title: "Reactor Design", units: 3, department: "che", level: "400", semester: 2 },
   { code: "CHE 501", title: "Process Control", units: 3, department: "che", level: "500", semester: 1 },
@@ -239,6 +295,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "ACC 302", title: "Management Accounting", units: 3, department: "acc", level: "300", semester: 2 },
   { code: "ACC 303", title: "Taxation I", units: 3, department: "acc", level: "300", semester: 1 },
   { code: "ACC 304", title: "Auditing I", units: 3, department: "acc", level: "300", semester: 2 },
+  { code: "ACC 308", title: "Public Sector Accounting & Reporting", units: 3, department: "acc", level: "300", semester: 2 },
   { code: "ACC 401", title: "Public Sector Accounting", units: 3, department: "acc", level: "400", semester: 1 },
   { code: "ACC 402", title: "Advanced Auditing", units: 3, department: "acc", level: "400", semester: 2 },
   { code: "ACC 403", title: "Forensic Accounting", units: 3, department: "acc", level: "400", semester: 1 },
@@ -247,11 +304,11 @@ const DEPT_COURSES: CatalogueCourse[] = [
   // Business Administration
   { code: "BUS 101", title: "Intro to Business", units: 3, department: "bus", level: "100", semester: 1 },
   { code: "BUS 102", title: "Business Environment and Economic Systems", units: 3, department: "bus", level: "100", semester: 2 },
-  { code: "BUS 201", title: "Principles of Management", units: 3, department: "bus", level: "200", semester: 2 },
+  { code: "BUS 201", title: "Principles of Business Administration I", units: 3, department: "bus", level: "200", semester: 2 },
   { code: "BUS 202", title: "Business Communication", units: 2, department: "bus", level: "200", semester: 1 },
   { code: "BUS 301", title: "Marketing Management", units: 3, department: "bus", level: "300", semester: 1 },
   { code: "BUS 302", title: "Human Resource Management", units: 3, department: "bus", level: "300", semester: 2 },
-  { code: "BUS 303", title: "Production Management", units: 3, department: "bus", level: "300", semester: 1 },
+  { code: "BUS 303", title: "Production and Operations Management", units: 3, department: "bus", level: "300", semester: 1 },
   { code: "BUS 401", title: "Strategic Management", units: 3, department: "bus", level: "400", semester: 1 },
   { code: "BUS 402", title: "Entrepreneurship Development", units: 3, department: "bus", level: "400", semester: 2 },
   { code: "BUS 499", title: "Research Project", units: 6, department: "bus", level: "400", semester: 1 },
@@ -267,11 +324,13 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "ECO 303", title: "Econometrics I", units: 3, department: "eco", level: "300", semester: 1 },
   { code: "ECO 401", title: "Development Economics", units: 3, department: "eco", level: "400", semester: 1 },
   { code: "ECO 402", title: "International Economics", units: 3, department: "eco", level: "400", semester: 2 },
+  { code: "ECO 403", title: "Advanced Macroeconomics I", units: 3, department: "eco", level: "400", semester: 1 },
   { code: "ECO 499", title: "Project", units: 6, department: "eco", level: "400", semester: 1 },
 
   // Mass Communication
   { code: "MAC 101", title: "Intro to Mass Communication", units: 2, department: "mac", level: "100", semester: 1 },
   { code: "MAC 102", title: "Writing for the Mass Media", units: 2, department: "mac", level: "100", semester: 2 },
+  { code: "MAC 107", title: "Introduction to Photojournalism", units: 2, department: "mac", level: "100", semester: 1 },
   { code: "MAC 201", title: "News Writing & Reporting", units: 3, department: "mac", level: "200", semester: 1 },
   { code: "MAC 202", title: "Theories of Mass Communication", units: 3, department: "mac", level: "200", semester: 2 },
   { code: "MAC 203", title: "African Communication Systems", units: 2, department: "mac", level: "200", semester: 1 },
@@ -286,6 +345,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   // Political Science
   { code: "POL 101", title: "Intro to Political Science", units: 3, department: "pol", level: "100", semester: 1 },
   { code: "POL 102", title: "Comparative Government Systems", units: 3, department: "pol", level: "100", semester: 2 },
+  { code: "POL 105", title: "Nigerian Constitutional Development", units: 3, department: "pol", level: "100", semester: 2 },
   { code: "POL 201", title: "Nigerian Government & Politics", units: 3, department: "pol", level: "200", semester: 1 },
   { code: "POL 202", title: "Intro to Political Analysis", units: 3, department: "pol", level: "200", semester: 2 },
   { code: "POL 301", title: "Political Theory", units: 3, department: "pol", level: "300", semester: 1 },
@@ -296,7 +356,8 @@ const DEPT_COURSES: CatalogueCourse[] = [
 
   // Psychology
   { code: "PSY 101", title: "Intro to Psychology", units: 3, department: "psy", level: "100", semester: 2 },
-  { code: "PSY 102", title: "General Psychology II: Learning, Perception and Cognition", units: 3, department: "psy", level: "100", semester: 1 },
+  { code: "PSY 102", title: "Learning Processes I", units: 3, department: "psy", level: "100", semester: 1 },
+  { code: "PSY 105", title: "Ethics in Psychology", units: 2, department: "psy", level: "100", semester: 1 },
   { code: "PSY 201", title: "Developmental Psychology", units: 3, department: "psy", level: "200", semester: 1 },
   { code: "PSY 202", title: "Social Psychology", units: 3, department: "psy", level: "200", semester: 2 },
   { code: "PSY 301", title: "Abnormal Psychology", units: 3, department: "psy", level: "300", semester: 1 },
@@ -310,6 +371,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "LAW 201", title: "Constitutional Law I", units: 4, department: "law", level: "200", semester: 1 },
   { code: "LAW 202", title: "Law of Contract I", units: 4, department: "law", level: "200", semester: 2 },
   { code: "LAW 203", title: "Law of Torts I", units: 4, department: "law", level: "200", semester: 1 },
+  { code: "LAW 204", title: "Law of Contract II", units: 4, department: "law", level: "200", semester: 2 },
   { code: "LAW 301", title: "Criminal Law", units: 4, department: "law", level: "300", semester: 1 },
   { code: "LAW 302", title: "Equity & Trusts", units: 4, department: "law", level: "300", semester: 2 },
   { code: "LAW 303", title: "Land Law I", units: 4, department: "law", level: "300", semester: 1 },
@@ -328,6 +390,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHS 201", title: "Medical Physiology", units: 4, department: "mbbs", level: "200", semester: 2 },
   { code: "BCM 201", title: "Medical Biochemistry", units: 4, department: "mbbs", level: "200", semester: 1 },
   { code: "PAT 301", title: "General Pathology", units: 4, department: "mbbs", level: "300", semester: 1 },
+  { code: "PAT 302", title: "General Pathology I", units: 4, department: "mbbs", level: "300", semester: 2 },
   { code: "PHA 301", title: "Pharmacology", units: 4, department: "mbbs", level: "300", semester: 2 },
   { code: "MCB 301", title: "Medical Microbiology", units: 4, department: "mbbs", level: "300", semester: 1 },
   { code: "MED 401", title: "Internal Medicine", units: 6, department: "mbbs", level: "400", semester: 1 },
@@ -347,7 +410,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHT 303", title: "Exercise Therapy", units: 3, department: "pht", level: "300", semester: 1 },
   { code: "PHT 401", title: "Cardiorespiratory Physiotherapy", units: 4, department: "pht", level: "400", semester: 1 },
   { code: "PHT 402", title: "Paediatric Physiotherapy", units: 3, department: "pht", level: "400", semester: 2 },
-  { code: "PHT 403", title: "Cardiopulmonary Physiotherapy", units: 4, department: "pht", level: "400", semester: 1 },
+  { code: "PHT 403", title: "Sports and Recreational Physiotherapy", units: 4, department: "pht", level: "400", semester: 1 },
   { code: "PHT 404", title: "Oncology Physiotherapy", units: 3, department: "pht", level: "400", semester: 1 },
   { code: "PHT 405", title: "Women's Health Physiotherapy", units: 3, department: "pht", level: "400", semester: 2 },
   { code: "PHT 406", title: "Paediatric Physiotherapy II", units: 3, department: "pht", level: "400", semester: 1 },
@@ -362,10 +425,11 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "NSC 102", title: "Human Biology for Nurses", units: 3, department: "nsc", level: "100", semester: 2 },
   { code: "NSC 201", title: "Foundations of Nursing", units: 3, department: "nsc", level: "200", semester: 1 },
   { code: "NSC 202", title: "Anatomy for Nurses", units: 3, department: "nsc", level: "200", semester: 2 },
-  { code: "NSC 301", title: "Medical-Surgical Nursing I", units: 4, department: "nsc", level: "300", semester: 1 },
+  { code: "NSC 301", title: "Medical & Surgical Nursing I", units: 4, department: "nsc", level: "300", semester: 1 },
   { code: "NSC 302", title: "Maternal & Child Health", units: 4, department: "nsc", level: "300", semester: 2 },
   { code: "NSC 401", title: "Mental Health Nursing", units: 3, department: "nsc", level: "400", semester: 1 },
   { code: "NSC 402", title: "Community Health Nursing", units: 4, department: "nsc", level: "400", semester: 2 },
+  { code: "NSC 409", title: "Research Methodology", units: 3, department: "nsc", level: "400", semester: 2 },
   { code: "NSC 501", title: "Nursing Management", units: 3, department: "nsc", level: "500", semester: 1 },
   { code: "NSC 599", title: "Research Project", units: 6, department: "nsc", level: "500", semester: 2 },
 
@@ -374,6 +438,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHA 102", title: "Introduction to Pharmacy II: Drug Sources and Healthcare Systems", units: 3, department: "pha", level: "100", semester: 2 },
   { code: "PCG 201", title: "Pharmacognosy I", units: 3, department: "pha", level: "200", semester: 1 },
   { code: "PCH 201", title: "Pharmaceutical Chemistry I", units: 3, department: "pha", level: "200", semester: 2 },
+  { code: "PCH 302", title: "Organic Pharmaceutical Chemistry II", units: 3, department: "pha", level: "300", semester: 2 },
   { code: "PCT 301", title: "Pharmaceutics I", units: 3, department: "pha", level: "300", semester: 1 },
   { code: "PCL 301", title: "Pharmacology I", units: 3, department: "pha", level: "300", semester: 2 },
   { code: "PCT 401", title: "Pharmaceutics II", units: 3, department: "pha", level: "400", semester: 1 },
@@ -390,6 +455,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "ARC 302", title: "Building Construction", units: 3, department: "arc", level: "300", semester: 2 },
   { code: "ARC 401", title: "Architectural Design V", units: 5, department: "arc", level: "400", semester: 1 },
   { code: "ARC 402", title: "Professional Practice and Building Services", units: 3, department: "arc", level: "400", semester: 2 },
+  { code: "ARC 403", title: "Building Services", units: 3, department: "arc", level: "400", semester: 2 },
   { code: "ARC 501", title: "Urban Design", units: 3, department: "arc", level: "500", semester: 1 },
   { code: "ARC 599", title: "Thesis", units: 6, department: "arc", level: "500", semester: 2 },
 
@@ -398,14 +464,16 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "ENG 102", title: "Intro to English Grammar", units: 2, department: "eng", level: "100", semester: 2 },
   { code: "ENG 201", title: "African Literature", units: 3, department: "eng", level: "200", semester: 1 },
   { code: "ENG 202", title: "Phonetics & Phonology", units: 3, department: "eng", level: "200", semester: 2 },
+  { code: "ENG 207", title: "Varieties of English", units: 2, department: "eng", level: "200", semester: 2 },
   { code: "ENG 301", title: "Shakespeare", units: 3, department: "eng", level: "300", semester: 1 },
-  { code: "ENG 302", title: "Syntax", units: 3, department: "eng", level: "300", semester: 2 },
+  { code: "ENG 302", title: "Morphology and Syntax", units: 3, department: "eng", level: "300", semester: 2 },
   { code: "ENG 401", title: "Literary Criticism", units: 3, department: "eng", level: "400", semester: 1 },
   { code: "ENG 499", title: "Long Essay", units: 6, department: "eng", level: "400", semester: 2 },
 
   // History
   { code: "HIS 101", title: "Intro to History", units: 3, department: "his", level: "100", semester: 1 },
   { code: "HIS 102", title: "Historical Methods and Sources", units: 3, department: "his", level: "100", semester: 2 },
+  { code: "HIS 105", title: "Major World Civilisations", units: 2, department: "his", level: "100", semester: 2 },
   { code: "HIS 201", title: "History of Nigeria", units: 3, department: "his", level: "200", semester: 1 },
   { code: "HIS 202", title: "History of West Africa", units: 3, department: "his", level: "200", semester: 2 },
   { code: "HIS 301", title: "African Diaspora", units: 3, department: "his", level: "300", semester: 1 },
@@ -423,6 +491,7 @@ const DEPT_COURSES: CatalogueCourse[] = [
   // Source: https://www.nuc.edu.ng/wp-content/uploads/2026/03/Arts-CCMAS-2023-FINAL.pdf
   { code: "PHI 101", title: "Introduction to Philosophy", units: 3, department: "phi", level: "100", semester: 1 },
   { code: "PHI 102", title: "Logic & Critical Thinking", units: 3, department: "phi", level: "100", semester: 2 },
+  { code: "PHI 104", title: "History of Philosophy", units: 3, department: "phi", level: "100", semester: 2 },
   { code: "PHI 201", title: "Ethics", units: 3, department: "phi", level: "200", semester: 1 },
   { code: "PHI 202", title: "Metaphysics", units: 3, department: "phi", level: "200", semester: 2 },
   { code: "PHI 301", title: "Epistemology", units: 3, department: "phi", level: "300", semester: 1 },
@@ -433,13 +502,14 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "PHI 499", title: "Research Project", units: 6, department: "phi", level: "400", semester: 2 },
 
   // Education
-  { code: "EDU 101", title: "Intro to Teaching Profession", units: 2, department: "edu", level: "100", semester: 1 },
+  { code: "EDU 101", title: "Introduction to Teaching and Foundations of Education", units: 2, department: "edu", level: "100", semester: 1 },
   { code: "EDU 102", title: "History and Philosophy of Education", units: 2, department: "edu", level: "100", semester: 2 },
   { code: "EDU 201", title: "Educational Psychology", units: 3, department: "edu", level: "200", semester: 1 },
   { code: "EDU 202", title: "Child Development and Learning", units: 3, department: "edu", level: "200", semester: 2 },
   { code: "EDU 301", title: "Curriculum Studies", units: 3, department: "edu", level: "300", semester: 1 },
   { code: "EDU 302", title: "Measurement & Evaluation", units: 3, department: "edu", level: "300", semester: 2 },
   { code: "EDU 401", title: "Teaching Practice", units: 6, department: "edu", level: "400", semester: 1 },
+  { code: "EDU 402", title: "Teaching Practice II", units: 3, department: "edu", level: "400", semester: 2 },
   { code: "EDU 499", title: "Research Project", units: 6, department: "edu", level: "400", semester: 2 },
   // --- Restored departments (19 Dec 2026), based on published outlines ---
   // Each department below follows one primary official source for its
