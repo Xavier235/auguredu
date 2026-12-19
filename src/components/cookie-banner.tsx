@@ -35,7 +35,7 @@ export function CookieBanner() {
     >
       <div className="flex items-start gap-3">
         <p className="flex-1 text-xs leading-relaxed text-muted-foreground">
-          We use strictly necessary storage only — the sidebar_state cookie and Supabase Auth storage to keep you signed in. We do not currently use advertising or analytics tracking cookies. Read our{" "}
+          We use strictly necessary storage — the sidebar_state cookie and Supabase Auth storage to keep you signed in, and Microsoft Clarity analytics to understand how AugurEdu is used. We do not use advertising cookies. Read our{" "}
           <Link to="/cookie-policy" className="underline hover:text-cyan-200">
             Cookie policy
           </Link>
