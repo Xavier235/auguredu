@@ -16,20 +16,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let done = false;
-    const finish = (s: Session | null) => {
-      if (done) return;
-      done = true;
+    // Every auth change updates the session — including sign-out, which the
+    // first-arrival guard used to swallow, leaving the header greeting a
+    // signed-out user until a reload.
+    let authEventSeen = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+      authEventSeen = true;
       setSession(s);
       setLoading(false);
-    };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
-      finish(s);
     });
     supabase.auth.getSession().then(({ data }) => {
-      finish(data.session);
-    }).catch(() => finish(null));
-    const t = setTimeout(() => finish(null), 5000);
+      if (authEventSeen) return;
+      setSession(data.session);
+      setLoading(false);
+    }).catch(() => {
+      if (!authEventSeen) setLoading(false);
+    });
+    const t = setTimeout(() => setLoading(false), 5000);
     return () => { clearTimeout(t); subscription.unsubscribe(); };
   }, []);
 
@@ -40,7 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         loading,
         signOut: async () => {
-          await supabase.auth.signOut();
+          try {
+            await supabase.auth.signOut();
+          } finally {
+            setSession(null);
+          }
         },
       }}
     >
