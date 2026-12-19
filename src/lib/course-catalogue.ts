@@ -56,6 +56,7 @@ export const DEPARTMENTS: Department[] = [
   { id: "arc", name: "Architecture", faculty: "Environmental Sciences" },
   { id: "eng", name: "English & Literary Studies", faculty: "Arts" },
   { id: "his", name: "History & International Studies", faculty: "Arts" },
+  { id: "phi", name: "Philosophy", faculty: "Arts" },
   { id: "edu", name: "Education", faculty: "Education" },
 ];
 
@@ -404,6 +405,18 @@ const DEPT_COURSES: CatalogueCourse[] = [
   { code: "HIS 302", title: "African Nationalism and Liberation Movements", units: 3, department: "his", level: "300", semester: 2 },
   { code: "HIS 401", title: "Diplomatic History", units: 3, department: "his", level: "400", semester: 1 },
   { code: "HIS 499", title: "Long Essay", units: 6, department: "his", level: "400", semester: 2 },
+
+  // Philosophy
+  { code: "PHI 101", title: "Introduction to Philosophy", units: 3, department: "phi", level: "100", semester: 1 },
+  { code: "PHI 102", title: "Logic & Critical Thinking", units: 3, department: "phi", level: "100", semester: 2 },
+  { code: "PHI 201", title: "Ethics", units: 3, department: "phi", level: "200", semester: 1 },
+  { code: "PHI 202", title: "Metaphysics", units: 3, department: "phi", level: "200", semester: 2 },
+  { code: "PHI 301", title: "Epistemology", units: 3, department: "phi", level: "300", semester: 1 },
+  { code: "PHI 302", title: "Political Philosophy", units: 3, department: "phi", level: "300", semester: 2 },
+  { code: "PHI 303", title: "African Philosophy", units: 3, department: "phi", level: "300", semester: 1 },
+  { code: "PHI 401", title: "Contemporary Philosophy", units: 3, department: "phi", level: "400", semester: 1 },
+  { code: "PHI 402", title: "Philosophy of Science", units: 3, department: "phi", level: "400", semester: 2 },
+  { code: "PHI 499", title: "Research Project", units: 6, department: "phi", level: "400", semester: 2 },
 
   // Education
   { code: "EDU 101", title: "Intro to Teaching Profession", units: 2, department: "edu", level: "100", semester: 1 },

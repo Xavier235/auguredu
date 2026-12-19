@@ -142,3 +142,28 @@ describe("curated list dedupe keys", () => {
     );
   });
 });
+
+describe("restored Philosophy department", () => {
+  it("is a catalogue department in Arts with matching PHI courses in both lists", () => {
+    const dept = DEPARTMENTS.find((d) => d.id === "phi");
+    expect(dept).toEqual({ id: "phi", name: "Philosophy", faculty: "Arts" });
+    const cat = COURSES.filter((c) => c.department === "phi");
+    const src = COURSE_SOURCE.filter((c) => c.department === "Philosophy");
+    expect(cat.length).toBeGreaterThanOrEqual(8);
+    expect(src).toHaveLength(cat.length);
+    const srcByCode = new Map(src.map((c) => [c.code, c]));
+    for (const c of cat) {
+      const s = srcByCode.get(c.code);
+      expect(s, c.code).toBeTruthy();
+      expect(s!.title, c.code).toBe(c.title);
+      expect(s!.level, c.code).toBe(Number(c.level));
+      expect(s!.semester, c.code).toBe(c.semester);
+      expect(s!.faculty, c.code).toBe("Arts");
+    }
+    for (const level of [100, 200, 300, 400]) {
+      const sems = new Set(src.filter((c) => c.level === level).map((c) => c.semester));
+      expect(sems.has(1), `PHI ${level} semester 1`).toBe(true);
+      expect(sems.has(2), `PHI ${level} semester 2`).toBe(true);
+    }
+  });
+});

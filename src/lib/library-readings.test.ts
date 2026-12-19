@@ -8,9 +8,9 @@ const curatedEntries = LIBRARY_INDEX.filter((e) => e.curatedId);
 
 describe("built-in library readings", () => {
   it("covers every non-curated catalogue entry with a topic module", () => {
-    expect(LIBRARY_INDEX.length).toBe(298);
+    expect(LIBRARY_INDEX.length).toBe(308);
     expect(curatedEntries.length).toBe(12);
-    expect(nonCurated.length).toBe(286);
+    expect(nonCurated.length).toBe(296);
     const missing = nonCurated
       .filter((e) => !hasTopicModule(e))
       .map((e) => `${e.id} ${e.code} ${e.title}`);
@@ -85,4 +85,18 @@ describe("built-in library readings", () => {
       expect(reading.quiz.length, entry.id).toBe(item!.quiz.length);
     }
   });
+  it("resolves every restored Philosophy course to guest-readable content", () => {
+    const phi = LIBRARY_INDEX.filter((e) => e.departmentId === "phi");
+    expect(phi).toHaveLength(10);
+    for (const entry of phi) {
+      expect(entry.curatedId, entry.id).toBeFalsy();
+      const reading = buildBuiltinReading(entry);
+      expect(reading.summary.trim().length, entry.id).toBeGreaterThan(20);
+      expect(reading.sections.length, entry.id).toBeGreaterThanOrEqual(4);
+      expect(reading.keyTerms.length, entry.id).toBeGreaterThanOrEqual(4);
+      expect(reading.examTips.length, entry.id).toBeGreaterThanOrEqual(3);
+      expect(reading.quiz.length, entry.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
 });
