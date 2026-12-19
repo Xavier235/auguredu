@@ -156,7 +156,7 @@ function CoursesPage() {
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20">
         <div className="text-center">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs text-muted-foreground"><Globe className="h-3 w-3 text-primary" /> Course notes &amp; Library · NUC courses · public notes only</div>
+          <div className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground"><Globe className="h-3 w-3 text-primary" /> Course notes &amp; Library · NUC courses · public notes only</div>
           <h1 className="font-display text-4xl font-semibold md:text-5xl">Find course codes & <span className="text-primary">lecture notes</span></h1>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">Search a course code, title or topic — “thermodynamics”, “contract law”, CSC 101 — for free open-courseware notes, plus the full NUC University Library below with readings, flashcards and quizzes. Verified courses join the list automatically.</p>
         </div>

@@ -348,7 +348,7 @@ function FeaturedCarousel() {
                     <span className={chip}>
                       <s.icon className="h-5 w-5" />
                     </span>
-                    <p className="inline-flex items-center rounded-full border border-violet-500/25 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-primary">
+                    <p className="text-sm font-semibold text-primary">
                       {s.eyebrow}
                     </p>
                   </div>
@@ -521,7 +521,7 @@ function GuestHome() {
           <div className="orb orb-accent orb-float-slow -right-16 top-28 h-52 w-52 sm:h-64 sm:w-64" />
         </div>
         <div className="relative mx-auto max-w-3xl text-center" data-reveal>
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
+          <p className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             Made for Nigerian students
           </p>

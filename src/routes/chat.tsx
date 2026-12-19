@@ -553,9 +553,8 @@ function ChatPage() {
         <SiteHeader />
         <main className="relative mx-auto max-w-3xl px-4 py-16 text-center">
           <div className="mx-auto max-w-md rounded-3xl border border-border bg-card p-8 shadow-sm sm:p-10">
-            <p className="futuristic-label text-primary">AI study buddy</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">AI study buddy</p>
             <h1 className="mt-3 font-display text-3xl font-semibold">Sign in to chat with Augur AI</h1>
-            <span className="space-rule space-rule-center mt-5" aria-hidden="true" />
             <p className="mt-4 text-muted-foreground">Free, private, and made for Nigerian students.</p>
             <Link
               to="/auth"

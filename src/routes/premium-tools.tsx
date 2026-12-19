@@ -234,7 +234,7 @@ function PremiumToolsPage() {
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">
             <Crown className="h-3.5 w-3.5" /> Premium Toolbox
           </p>
           <h1 className="mt-3 text-[clamp(1.7rem,6vw,2.5rem)] font-bold leading-tight break-words">
