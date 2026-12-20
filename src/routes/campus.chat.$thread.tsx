@@ -47,7 +47,6 @@ function CampusThreadPage() {
   const [peerLabel, setPeerLabel] = useState("Campus student");
   const [peerUsername, setPeerUsername] = useState<string | undefined>();
   const [peerAvatarUrl, setPeerAvatarUrl] = useState<string | null>(null);
-  const [myAvatarUrl, setMyAvatarUrl] = useState<string | null>(null);
   const [myRole, setMyRole] = useState<Role>("Student");
   const [peerRole, setPeerRole] = useState<Role>("Student");
   const [groupName, setGroupName] = useState<string | undefined>();
@@ -66,6 +65,11 @@ function CampusThreadPage() {
         return;
       }
       // My display name for outbound messages.
+      // Keep my avatar in a plain local too: React state updates are async,
+      // so the self-DM branch below must not read state set moments earlier
+      // (it would still hold the initial null and the header fell back to
+      // initials even though a profile picture exists).
+      let myAvatar: string | null = null;
       try {
         const { data: mine } = await supabase
           .from("profiles")
@@ -74,7 +78,7 @@ function CampusThreadPage() {
           .maybeSingle();
         const p = mine as PublicProfile | null;
         if (alive) {
-          setMyAvatarUrl(p?.avatar_url ?? null);
+          myAvatar = p?.avatar_url ?? null;
           setMyRole(resolveRole({ email: user.email, subscriptionTier: p?.subscription_tier }));
           setSenderName(
             p?.display_name || (p?.username ? `@${p.username}` : user.email?.split("@")[0] || "Student"),
@@ -87,7 +91,7 @@ function CampusThreadPage() {
           if (alive) {
             setPeerLabel("You");
             setPeerUsername(undefined);
-            setPeerAvatarUrl(myAvatarUrl);
+            setPeerAvatarUrl(myAvatar);
             setLoading(false);
           }
           return;
