@@ -4,7 +4,7 @@ import { pageMeta, canonical, serviceJsonLd } from "@/lib/seo";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,6 +21,12 @@ import {
   FREE_CHAT_LIMIT,
 } from "@/lib/chat.functions";
 import { cleanAugurText } from "@/lib/text-clean";
+// libraries.dev thinking-orbs (MIT, Jakub Antalik): dotted thought-orb while
+// Augur AI answers. Lazy so only the chat route pays for it; static frame
+// under prefers-reduced-motion (handled inside the package).
+const ThinkingOrbLazy = lazy(() =>
+  import("thinking-orbs").then((m) => ({ default: m.ThinkingOrb })),
+);
 import { friendlyAiErrorMessage, isRetryableAiError } from "@/lib/ai-retry";
 import { MicButton, SpeakButton } from "@/components/voice";
 import { CitationMaker } from "@/components/citation-maker";
@@ -862,10 +868,18 @@ function ChatPage() {
               ))}
               {sending && (
                 <div className="flex items-center gap-2" aria-live="polite">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2.5">
-                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
-                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
-                    <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+                  <span className="inline-flex items-center justify-center rounded-full border border-border bg-muted px-2.5 py-1.5">
+                    <Suspense
+                      fallback={
+                        <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                          <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                          <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                          <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
+                        </span>
+                      }
+                    >
+                      <ThinkingOrbLazy state="composing" size={20} aria-label="Augur is thinking" />
+                    </Suspense>
                   </span>
                   <span className="text-xs text-muted-foreground">Augur is thinking…</span>
                 </div>

@@ -294,6 +294,9 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer, .orb-float, .orb-float-slow, .ring-pulse, .shiny-brand-text { animation: none !important; }
   .animate-bounce, .animate-ping { animation: none !important; }
+  /* Motion audit: skeleton pulse + spinner also still (static placeholder /
+     static loader icon remain, text labels carry the meaning). */
+  .animate-pulse, .animate-spin { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
   html { scroll-behavior: auto; }
 }

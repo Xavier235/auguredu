@@ -1,6 +1,12 @@
 import { pageMeta, canonical, serviceJsonLd } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+// libraries.dev border-beam (MIT, Jakub Antalik): soft breathing glow around
+// the headline result card. Lazy, only fetched when a result is on screen;
+// stills under prefers-reduced-motion (handled inside the package).
+const BorderBeamLazy = lazy(() =>
+  import("border-beam").then((m) => ({ default: m.BorderBeam })),
+);
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -231,7 +237,7 @@ function PredictorPage() {
   const uni = getUniversity(input.universityId, universities);
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
+    <div className="page-enter relative min-h-screen bg-background text-foreground"><div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="orb orb-float left-[-100px] top-0 h-[360px] w-[360px] bg-cyan-400/18" /><div className="orb orb-float-slow right-[-120px] top-20 h-[400px] w-[400px] bg-violet-500/20" /><div className="absolute inset-0 bg-grid opacity-60" /></div>
       <SiteHeader />
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20">
@@ -555,7 +561,7 @@ function ResultPanel({
 }) {
   const top = result.topCourses[0];
   return (
-    <div id="result" className="mt-16 scroll-mt-20 space-y-6">
+    <div id="result" className="page-enter mt-16 scroll-mt-20 space-y-6">
       <div className="text-center">
         <div className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary">
           Your {result.universityName} forecast
@@ -643,13 +649,24 @@ function ResultPanel({
 
       {/* Top metrics */}
       <div className="grid gap-5 md:grid-cols-3">
-        <MetricCard
-          icon={TrendingUp}
-          label="Aggregate screening score"
-          value={`${result.aggregateScore}`}
-          unit="/100"
-          hint={`JAMB ${input.jambScore} • Post-UTME ${input.postUtmeScore} • O'Level ${result.oLevelPoints}/30`}
-        />
+        {(() => {
+          const aggCard = (
+            <MetricCard
+              icon={TrendingUp}
+              label="Aggregate screening score"
+              value={`${result.aggregateScore}`}
+              unit="/100"
+              hint={`JAMB ${input.jambScore} • Post-UTME ${input.postUtmeScore} • O'Level ${result.oLevelPoints}/30`}
+            />
+          );
+          return (
+            <Suspense fallback={aggCard}>
+              <BorderBeamLazy size="pulse-inner" colorVariant="sunset" strength={0.75} className="h-full [&>div]:h-full">
+                {aggCard}
+              </BorderBeamLazy>
+            </Suspense>
+          );
+        })()}
         <MetricCard
           icon={GraduationCap}
           label="Best-fit course chance"
@@ -870,7 +887,7 @@ function MetricCard({
 }) {
   return (
     <div
-      className={`glass relative overflow-hidden rounded-3xl p-7 ${
+      className={`glass relative h-full overflow-hidden rounded-3xl p-7 ${
         accent ? "ring-1 ring-primary/40 glow-primary" : ""
       }`}
     >
