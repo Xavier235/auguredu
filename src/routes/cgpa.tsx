@@ -136,7 +136,7 @@ function CgpaPage() {
 
 
   return (
-    <div className="bg-grid min-h-screen">
+    <div className="page-enter bg-grid min-h-screen">
       <SiteHeader />
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6 pb-20 pt-12">
