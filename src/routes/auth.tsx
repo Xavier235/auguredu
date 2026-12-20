@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Sparkles, AlertCircle, GraduationCap } from "lucide-react";
+import { Sparkles, AlertCircle, GraduationCap, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,6 +35,8 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
@@ -71,6 +73,8 @@ function AuthPage() {
     } catch (err: unknown) {
       const msg = friendlyAuthError(err instanceof Error ? err.message : undefined);
       setErrorMsg(msg);
+      setShaking(true);
+      window.setTimeout(() => setShaking(false), 520);
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -132,8 +136,8 @@ function AuthPage() {
         <div className="orb orb-brand orb-float -left-16 -top-16 h-56 w-56" />
         <div className="orb orb-accent orb-float-slow -bottom-16 -right-12 h-52 w-52" />
       </div>
-      <div className="w-full max-w-md">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2">
+      <div className="page-enter w-full max-w-md">
+        <Link to="/" className="row-enter mb-8 flex items-center justify-center gap-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent glow-primary">
             <Sparkles className="h-4 w-4 text-primary-foreground" />
           </div>
@@ -142,7 +146,7 @@ function AuthPage() {
           </span>
         </Link>
 
-        <div className="pop-card glass relative rounded-3xl p-8">
+        <div className={`pop-card glass relative rounded-3xl p-8${shaking ? " augur-shake" : ""}`}>
           <h1 className="font-display text-2xl font-semibold tracking-tight">
             {mode === "signin" ? "Welcome back" : "Create your account"}
           </h1>
@@ -152,15 +156,17 @@ function AuthPage() {
               : "Start forecasting your academic future."}
           </p>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="pop-btn mt-6 w-full"
-            onClick={handleGoogle}
-            disabled={busy}
-          >
-            Continue with Google
-          </Button>
+          <div className="row-enter mt-6" style={{ animationDelay: "100ms" }}>
+            <Button
+              type="button"
+              variant="outline"
+              className="pop-btn h-11 w-full"
+              onClick={handleGoogle}
+              disabled={busy}
+            >
+              Continue with Google
+            </Button>
+          </div>
 
           <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
             <div className="h-px flex-1 bg-border" />
@@ -168,19 +174,22 @@ function AuthPage() {
             <div className="h-px flex-1 bg-border" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form key={mode} onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
-              <div className="space-y-1.5">
+              <div className="row-enter space-y-1.5" style={{ animationDelay: "140ms" }}>
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ada Lovelace" />
+                <Input id="name" autoComplete="name" className="h-11" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ada Lovelace" />
               </div>
             )}
-            <div className="space-y-1.5">
+            <div className="row-enter space-y-1.5" style={{ animationDelay: "180ms" }}>
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 required
+                autoComplete="email"
+                inputMode="email"
+                className="h-11"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@school.edu"
@@ -194,17 +203,30 @@ function AuthPage() {
                 </span>
               </div>
             )}
-            <div className="space-y-1.5">
+            <div className="row-enter space-y-1.5" style={{ animationDelay: "220ms" }}>
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  className="h-11 pr-12"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
             {errorMsg && (
               <div
@@ -215,9 +237,11 @@ function AuthPage() {
                 <span>{errorMsg}</span>
               </div>
             )}
-            <Button type="submit" className="pop-cta w-full" disabled={busy}>
-              {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
-            </Button>
+            <div className="row-enter" style={{ animationDelay: "260ms" }}>
+              <Button type="submit" className="pop-cta h-11 w-full" disabled={busy}>
+                {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+              </Button>
+            </div>
             {mode === "signup" && (
               <p className="text-xs text-muted-foreground">
                 By creating an account, you agree to our{" "}
@@ -247,7 +271,7 @@ function AuthPage() {
             {mode === "signin" ? "New here? " : "Already have an account? "}
             <button
               type="button"
-              onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+              onClick={() => { setErrorMsg(null); setShowPassword(false); setMode(mode === "signin" ? "signup" : "signin"); }}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               {mode === "signin" ? "Create an account" : "Sign in"}

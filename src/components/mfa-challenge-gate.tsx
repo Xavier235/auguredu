@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot, useCodeEntryFeedback } from "@/components/ui/input-otp";
 import { friendlyMfaError, isValidTotpCode, needsMfaChallenge, normalizeTotpCode } from "@/lib/mfa";
 
 /**
@@ -21,6 +21,7 @@ export function MfaChallengeGate() {
   const [gated, setGated] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const feedback = useCodeEntryFeedback();
   const checkedFor = useRef<string | null>(null);
 
   const check = useCallback(async (accessToken: string) => {
@@ -63,6 +64,7 @@ export function MfaChallengeGate() {
 
   const verify = async () => {
     if (!isValidTotpCode(code)) {
+      feedback.trigger();
       toast.error("Enter the 6-digit code from your authenticator app.");
       return;
     }
@@ -85,6 +87,7 @@ export function MfaChallengeGate() {
       });
       if (error) throw error;
       toast.success("Signed in — two-factor confirmed");
+      feedback.reset();
       setCode("");
       // force a recheck with the refreshed token
       checkedFor.current = null;
@@ -96,6 +99,7 @@ export function MfaChallengeGate() {
         setGated(false);
       }
     } catch (e) {
+      feedback.trigger();
       toast.error(friendlyMfaError(e instanceof Error ? e.message : undefined));
     } finally {
       setBusy(false);
@@ -106,7 +110,7 @@ export function MfaChallengeGate() {
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background/80 px-4 backdrop-blur-sm" role="dialog" aria-label="Two-factor sign-in check">
-      <div className="glass-strong w-full max-w-sm rounded-3xl p-6">
+      <div className="glass-strong row-enter w-full max-w-sm rounded-3xl p-6">
         <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent">
           <ShieldCheck className="h-5 w-5 text-primary-foreground" />
         </div>
@@ -114,13 +118,13 @@ export function MfaChallengeGate() {
         <p className="mt-1 text-center text-sm text-muted-foreground">
           Enter the 6-digit code from your authenticator app to finish signing in.
         </p>
-        <div className="mt-5 flex justify-center">
+        <div className={`mt-5 flex justify-center${feedback.error ? " augur-otp-error" : ""}${feedback.shaking ? " augur-shake" : ""}`}>
           <InputOTP
             maxLength={6}
             value={code}
             disabled={busy}
-            onChange={(v) => setCode(normalizeTotpCode(v))}
-            onComplete={() => void verify()}
+            autoComplete="one-time-code"
+            onChange={(v) => { setCode(normalizeTotpCode(v)); feedback.clear(); }}
           >
             <InputOTPGroup>
               <InputOTPSlot index={0} />
@@ -135,6 +139,11 @@ export function MfaChallengeGate() {
             </InputOTPGroup>
           </InputOTP>
         </div>
+        {feedback.error && (
+          <p className="mt-2 text-center text-xs text-destructive">
+            Check the 6 digits and try again.
+          </p>
+        )}
         <Button className="mt-5 w-full" disabled={busy} onClick={() => void verify()}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           {busy ? "Checking…" : "Verify and continue"}

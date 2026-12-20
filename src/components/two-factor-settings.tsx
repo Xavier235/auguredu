@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
+import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot, useCodeEntryFeedback } from "@/components/ui/input-otp";
 import {
   friendlyMfaError,
   isValidTotpCode,
@@ -27,33 +27,40 @@ function CodeEntry({
   value,
   onChange,
   disabled,
+  error,
+  shaking,
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  error?: boolean;
+  shaking?: boolean;
 }) {
   return (
+    <div className={`${error ? "augur-otp-error " : ""}${shaking ? "augur-shake" : ""}`}>
     <InputOTP
       id={id}
       maxLength={6}
       value={value}
       disabled={disabled}
+      autoComplete="one-time-code"
       onChange={(v) => onChange(normalizeTotpCode(v))}
       containerClassName="justify-start"
     >
       <InputOTPGroup>
-        <InputOTPSlot index={0} className="h-11 w-11 text-base" />
-        <InputOTPSlot index={1} className="h-11 w-11 text-base" />
-        <InputOTPSlot index={2} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={0} className="text-base" />
+        <InputOTPSlot index={1} className="text-base" />
+        <InputOTPSlot index={2} className="text-base" />
       </InputOTPGroup>
       <InputOTPSeparator />
       <InputOTPGroup>
-        <InputOTPSlot index={3} className="h-11 w-11 text-base" />
-        <InputOTPSlot index={4} className="h-11 w-11 text-base" />
-        <InputOTPSlot index={5} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={3} className="text-base" />
+        <InputOTPSlot index={4} className="text-base" />
+        <InputOTPSlot index={5} className="text-base" />
       </InputOTPGroup>
     </InputOTP>
+    </div>
   );
 }
 
@@ -72,6 +79,8 @@ export function TwoFactorSettings() {
   const [showSecret, setShowSecret] = useState(false);
   const [turnOffFor, setTurnOffFor] = useState<string | null>(null);
   const [turnOffCode, setTurnOffCode] = useState("");
+  const enrollFeedback = useCodeEntryFeedback();
+  const turnOffFeedback = useCodeEntryFeedback();
 
   const verified = verifiedTotpFactors(factors);
   const unverified = unverifiedTotpFactors(factors);
@@ -115,6 +124,7 @@ export function TwoFactorSettings() {
   const confirmSetup = async () => {
     if (!pending) return;
     if (!isValidTotpCode(enrollCode)) {
+      enrollFeedback.trigger();
       toast.error("Enter the 6-digit code from your authenticator app.");
       return;
     }
@@ -129,11 +139,13 @@ export function TwoFactorSettings() {
       });
       if (error) throw error;
       toast.success("Two-factor is on for your account");
+      enrollFeedback.reset();
       setPending(null);
       setEnrollCode("");
       setShowSecret(false);
       await refresh();
     } catch (e) {
+      enrollFeedback.trigger();
       toast.error(friendlyMfaError(e instanceof Error ? e.message : undefined));
     } finally {
       setBusy(false);
@@ -150,12 +162,14 @@ export function TwoFactorSettings() {
     }
     setPending(null);
     setEnrollCode("");
+    enrollFeedback.reset();
     toast.success("Authenticator setup cancelled");
     await refresh();
   };
 
   const turnOff = async (factorId: string) => {
     if (!isValidTotpCode(turnOffCode)) {
+      turnOffFeedback.trigger();
       toast.error("Enter the current 6-digit code to confirm turning this off.");
       return;
     }
@@ -171,10 +185,12 @@ export function TwoFactorSettings() {
       const { error } = await supabase.auth.mfa.unenroll({ factorId });
       if (error) throw error;
       toast.success("Two-factor turned off on this device's account");
+      turnOffFeedback.reset();
       setTurnOffFor(null);
       setTurnOffCode("");
       await refresh();
     } catch (e) {
+      turnOffFeedback.trigger();
       toast.error(friendlyMfaError(e instanceof Error ? e.message : undefined));
     } finally {
       setBusy(false);
@@ -218,7 +234,7 @@ export function TwoFactorSettings() {
               <span className="text-sm font-medium text-emerald-600 dark:text-emerald-300">On</span>
             </p>
             {turnOffFor !== f.id && (
-              <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setTurnOffFor(f.id); setTurnOffCode(""); }}>
+              <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setTurnOffFor(f.id); setTurnOffCode(""); turnOffFeedback.reset(); }}>
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Turn off
               </Button>
             )}
@@ -228,7 +244,7 @@ export function TwoFactorSettings() {
               <p className="text-xs text-muted-foreground">
                 Enter the current code from your authenticator app to confirm turning two-factor off.
               </p>
-              <CodeEntry id={`turnoff-${f.id}`} value={turnOffCode} onChange={setTurnOffCode} disabled={busy} />
+              <CodeEntry id={`turnoff-${f.id}`} value={turnOffCode} onChange={(v) => { setTurnOffCode(v); turnOffFeedback.clear(); }} disabled={busy} error={turnOffFeedback.error} shaking={turnOffFeedback.shaking} />
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="destructive" className="min-h-11" disabled={busy} onClick={() => void turnOff(f.id)}>
                   {busy ? "Turning off…" : "Confirm turn off"}
@@ -271,7 +287,7 @@ export function TwoFactorSettings() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="confirm-code">6-digit code</Label>
-            <CodeEntry id="confirm-code" value={enrollCode} onChange={setEnrollCode} disabled={busy} />
+            <CodeEntry id="confirm-code" value={enrollCode} onChange={(v) => { setEnrollCode(v); enrollFeedback.clear(); }} disabled={busy} error={enrollFeedback.error} shaking={enrollFeedback.shaking} />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => void confirmSetup()}>

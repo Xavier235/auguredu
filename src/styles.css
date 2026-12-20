@@ -684,6 +684,17 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 }
 .augur-shake { animation: augur-shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
 
+/* Code-entry feedback (reference 35 pattern, AugurEdu own light CSS):
+   each typed digit pops once; wrong-code tiles turn red. Still via the
+   prefers-reduced-motion block below. */
+@keyframes augur-otp-pop {
+  0% { transform: scale(0.85); opacity: 0.4; }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.augur-otp-pop { display: inline-block; animation: augur-otp-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.augur-otp-error [data-augur-otp-slot] { border-color: var(--color-destructive); box-shadow: 0 0 0 1px var(--color-destructive); }
+
 @keyframes augur-number-pop {
   0% { transform: perspective(300px) rotateX(0deg) scale(1); }
   40% { transform: perspective(300px) rotateX(-18deg) scale(1.18); }
@@ -715,7 +726,7 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
   .augur-confetti-piece { opacity: 0; }
   .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }
 }
