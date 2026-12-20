@@ -270,6 +270,8 @@
 @keyframes shimmer { from { background-position:-200% 0; } to { background-position:200% 0; } }
 @keyframes floatY { 0%,100% { transform:translateY(0);} 50% { transform:translateY(-6px);} }
 @keyframes countUp { from { opacity:0.4; } to { opacity:1; } }
+@keyframes rowFadeUp { from { opacity:0; transform: translateY(8px);} to { opacity:1; transform: translateY(0);} }
+@keyframes barGrow { from { width: 0; } }
 
 @layer utilities {
   .page-enter { animation: pageFadeSlide 0.45s cubic-bezier(0.22,1,0.36,1) both; }
@@ -286,18 +288,30 @@
   .btn-futur { position:relative; overflow:hidden; background: linear-gradient(135deg, oklch(0.72 0.19 195), oklch(0.62 0.21 250), oklch(0.68 0.22 275)); box-shadow: 0 8px 32px -8px oklch(0.75 0.18 195 / 0.6), inset 0 1px 0 oklch(1 0 0 / 0.25); }
   .btn-futur:hover { box-shadow: 0 12px 40px -8px oklch(0.75 0.18 195 / 0.75), 0 0 24px -4px oklch(0.65 0.22 275 / 0.5); transform: translateY(-1px); }
   .btn-futur:active { transform: translateY(0) scale(0.97); }
+  /* Remaining reference-32 pieces (20 Dec 2026), own light CSS, no new deps:
+     beUI (MIT, beui.dev) button-press pattern; Arc UI (MIT, Copyright 2026
+     Elia Kuratli, uiarc.dev/license) card polish; transitions.dev free
+     "List row enter" + "Button press and hover" (transitions.dev/terms -
+     keep this comment); EvilCharts (MIT, github.com/legions-developer/
+     evilcharts) animated-bar pattern. All still under reduced-motion below. */
+  .row-enter { animation: rowFadeUp .38s cubic-bezier(0.22,1,0.36,1) both; }
+  .card-lift { transition: transform .25s cubic-bezier(0.22,1,0.36,1), box-shadow .25s ease, border-color .25s ease; }
+  @media (hover: hover) { .card-lift:hover { transform: translateY(-3px); border-color: oklch(0.75 0.18 195 / 0.45); box-shadow: 0 16px 32px -16px oklch(0.75 0.18 195 / 0.3); } }
+  .card-lift:active { transform: scale(0.99); }
+  .bar-fill { width: var(--bar-w, 100%); animation: barGrow .7s cubic-bezier(0.22,1,0.36,1) both; }
 }
 
 a, button { -webkit-tap-highlight-color: transparent; }
 *:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer, .orb-float, .orb-float-slow, .ring-pulse, .shiny-brand-text { animation: none !important; }
+  .page-enter, .gradient-animate, .float-soft, .skeleton-shimmer, .orb-float, .orb-float-slow, .ring-pulse, .shiny-brand-text, .row-enter, .bar-fill { animation: none !important; }
   .animate-bounce, .animate-ping { animation: none !important; }
   /* Motion audit: skeleton pulse + spinner also still (static placeholder /
      static loader icon remain, text labels carry the meaning). */
   .animate-pulse, .animate-spin { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
+  .card-lift:hover, .card-lift:active, .btn-press:active { transform: none; }
   html { scroll-behavior: auto; }
 }
 

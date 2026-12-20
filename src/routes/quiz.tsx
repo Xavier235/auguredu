@@ -167,18 +167,18 @@ function QuizPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-2">
             {(["all", "jamb", "waec", "neco"] as const).map((b) => (
-              <button key={b} onClick={() => setBoardFilter(b)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${boardFilter === b ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{b === "all" ? "All boards" : b.toUpperCase()}</button>
+              <button key={b} onClick={() => setBoardFilter(b)} className={`btn-press inline-flex min-h-[44px] items-center rounded-full border px-4 py-1.5 text-sm font-medium ${boardFilter === b ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{b === "all" ? "All boards" : b.toUpperCase()}</button>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button onClick={() => setDeptFilter("all")} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === "all" ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>All departments · {boardSets.length}</button>
+            <button onClick={() => setDeptFilter("all")} className={`btn-press inline-flex min-h-[44px] items-center rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === "all" ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>All departments · {boardSets.length}</button>
             {deptCounts.map(({ dept, count }) => (
-              <button key={dept} onClick={() => setDeptFilter(dept)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === dept ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{DEPT_LABEL[dept]} · {count}</button>
+              <button key={dept} onClick={() => setDeptFilter(dept)} className={`btn-press inline-flex min-h-[44px] items-center rounded-full border px-4 py-1.5 text-sm font-medium ${deptFilter === dept ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{DEPT_LABEL[dept]} · {count}</button>
             ))}
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {visibleSets.map(s => (
-              <button key={s.id} onClick={() => start(s.id)} className="rounded-3xl border border-border bg-card p-6 text-left transition-colors hover:border-primary/40">
+            {visibleSets.map((s, idx) => (
+              <button key={s.id} onClick={() => start(s.id)} style={{ animationDelay: `${Math.min(idx, 8) * 45}ms` }} className="card-lift row-enter rounded-3xl border border-border bg-card p-6 text-left">
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-widest text-primary">
                   <span>{s.board.toUpperCase()} style</span>
                   {departmentsOf(s).map((d) => (
@@ -211,14 +211,14 @@ function QuizPage() {
                 <p className="mt-2 font-medium">{q.q}</p>
                 <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2">
                   {q.options.map((o, oi) => (
-                    <button key={oi} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`min-h-[44px] min-w-0 rounded-2xl border px-4 py-3 text-left text-sm break-words [overflow-wrap:anywhere] ${picked[qi] === oi ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}>
+                    <button key={oi} aria-pressed={picked[qi] === oi} style={{ animationDelay: `${Math.min(oi, 3) * 45}ms` }} onClick={() => { const n = [...picked]; n[qi] = oi; setPicked(n); }} className={`btn-press row-enter min-h-[44px] min-w-0 rounded-2xl border px-4 py-3 text-left text-sm break-words [overflow-wrap:anywhere] ${picked[qi] === oi ? "border-primary bg-primary/10 ring-1 ring-primary/60 font-medium" : "border-border hover:border-primary/40"}`}>
                       <span className="mr-2 font-semibold text-muted-foreground">{String.fromCharCode(65 + oi)}.</span>{o}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
-            <button onClick={finishNow} className="w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground">Finish & see score now ({picked.length}/{runQuestions.length} answered · unanswered count as wrong)</button>
+            <button onClick={finishNow} className="btn-press w-full rounded-full bg-primary py-4 text-sm font-bold text-primary-foreground">Finish & see score now ({picked.length}/{runQuestions.length} answered · unanswered count as wrong)</button>
             {picked.length < runQuestions.length && (<p className="text-center text-xs text-muted-foreground">You can finish now — anything blank is marked wrong and you see your score immediately.</p>)}
           </div>
         )}

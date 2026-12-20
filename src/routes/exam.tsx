@@ -504,10 +504,10 @@ function ExamPage() {
               {q.options.map((opt, oi) => (
                 <button
                   key={oi}
-                  onClick={() => setAnswers((a) => ({ ...a, [index]: oi }))}
-                  className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                  onClick={() => setAnswers((a) => ({ ...a, [index]: oi }))} aria-pressed={answers[index] === oi} style={{ animationDelay: `${Math.min(oi, 3) * 45}ms` }}
+                  className={`btn-press row-enter min-h-[44px] rounded-lg border px-3 py-2 text-left text-sm ${
                     answers[index] === oi
-                      ? "border-primary bg-primary/10"
+                      ? "border-primary bg-primary/10 ring-1 ring-primary/60 font-medium"
                       : "border-border bg-background/60 hover:bg-accent/10"
                   }`}
                 >
