@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, Check, Loader2, Trash2, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { notificationBodyText } from "@/lib/chat-notifications";
 
 type Notif = {
   id: string;
@@ -203,6 +204,10 @@ export function NotificationCenter() {
                   const payItems = items.filter(isPaymentsActivity);
                   const otherItems = items.filter((n) => !isPaymentsActivity(n));
                   const renderItem = (n: Notif, asCard: boolean) => {
+                    // Chat rows always show context: stored preview when
+                    // present, honest derived words for legacy blanks
+                    // (21/12, Debola: "not just blanks").
+                    const bodyText = notificationBodyText(n);
                     const inner = (
                       <>
                         <div className="flex items-start justify-between gap-2">
@@ -212,7 +217,7 @@ export function NotificationCenter() {
                           <span className="shrink-0 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</span>
                         </div>
                         <div className="mt-2 min-w-0 break-words text-base font-semibold leading-snug [overflow-wrap:anywhere]">{n.title}</div>
-                        {n.body && <div className="mt-1 min-w-0 break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{n.body}</div>}
+                        {bodyText && <div className="mt-1 min-w-0 break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{bodyText}</div>}
                       </>
                     );
                     return (

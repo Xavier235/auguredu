@@ -29,6 +29,7 @@ type PublicProfile = {
   username: string | null;
   avatar_url: string | null;
   subscription_tier?: string | null;
+  last_seen_at?: string | null;
 };
 
 function parseThread(thread: string) {
@@ -47,6 +48,7 @@ function CampusThreadPage() {
   const [peerLabel, setPeerLabel] = useState("Campus student");
   const [peerUsername, setPeerUsername] = useState<string | undefined>();
   const [peerAvatarUrl, setPeerAvatarUrl] = useState<string | null>(null);
+  const [peerLastSeenAt, setPeerLastSeenAt] = useState<string | null>(null);
   const [myRole, setMyRole] = useState<Role>("Student");
   const [peerRole, setPeerRole] = useState<Role>("Student");
   const [groupName, setGroupName] = useState<string | undefined>();
@@ -70,15 +72,17 @@ function CampusThreadPage() {
       // (it would still hold the initial null and the header fell back to
       // initials even though a profile picture exists).
       let myAvatar: string | null = null;
+      let myLastSeenAt: string | null = null;
       try {
         const { data: mine } = await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, subscription_tier")
+          .select("id, display_name, username, avatar_url, subscription_tier, last_seen_at")
           .eq("id", user.id)
           .maybeSingle();
         const p = mine as PublicProfile | null;
         if (alive) {
           myAvatar = p?.avatar_url ?? null;
+          myLastSeenAt = p?.last_seen_at ?? null;
           setMyRole(resolveRole({ email: user.email, subscriptionTier: p?.subscription_tier }));
           setSenderName(
             p?.display_name || (p?.username ? `@${p.username}` : user.email?.split("@")[0] || "Student"),
@@ -92,6 +96,7 @@ function CampusThreadPage() {
             setPeerLabel("You");
             setPeerUsername(undefined);
             setPeerAvatarUrl(myAvatar);
+            setPeerLastSeenAt(myLastSeenAt);
             setLoading(false);
           }
           return;
@@ -99,7 +104,7 @@ function CampusThreadPage() {
         try {
           const { data } = await supabase
             .from("profiles")
-            .select("id, display_name, username, avatar_url, subscription_tier")
+            .select("id, display_name, username, avatar_url, subscription_tier, last_seen_at")
             .eq("id", parsed.id)
             .maybeSingle();
           const p = data as PublicProfile | null;
@@ -107,6 +112,7 @@ function CampusThreadPage() {
             setPeerLabel(p?.display_name || (p?.username ? `@${p.username}` : "Campus student"));
             setPeerUsername(p?.username ?? undefined);
             setPeerAvatarUrl(p?.avatar_url ?? null);
+            setPeerLastSeenAt(p?.last_seen_at ?? null);
             setPeerRole(resolveRole({ subscriptionTier: (p as any)?.subscription_tier }));
             setLoading(false);
           }
@@ -239,6 +245,7 @@ function CampusThreadPage() {
               peerUsername={peerUsername}
               peerAvatarUrl={peerAvatarUrl}
               peerRole={parsed.id === user.id ? myRole : peerRole}
+              peerLastSeenAt={peerLastSeenAt}
               senderName={senderName}
               fullScreen
               onClose={() => {}}

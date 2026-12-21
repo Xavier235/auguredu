@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendToUser } from "@/lib/push-server";
+import { notificationBodyText } from "@/lib/chat-notifications";
 
 export const Route = createFileRoute("/api/cron/push")({
   server: {
@@ -18,12 +19,12 @@ export const Route = createFileRoute("/api/cron/push")({
         try {
           const { data: subs } = await admin.from("push_subscriptions").select("id,user_id,last_notification_id").limit(500);
           for (const s of subs || []) {
-            let q = admin.from("notifications").select("id,title,body,href").eq("user_id", s.user_id).order("created_at", { ascending: true }).limit(10);
+            let q = admin.from("notifications").select("id,kind,title,body,href").eq("user_id", s.user_id).order("created_at", { ascending: true }).limit(10);
             if (s.last_notification_id) q = q.gt("id", s.last_notification_id);
             const { data: notifs } = await q;
             if (notifs?.length) {
               for (const n of notifs) {
-                await sendToUser(s.user_id, { title: n.title, body: n.body || "Augur update", url: n.href || "/" });
+                await sendToUser(s.user_id, { title: n.title, body: notificationBodyText(n) || "Augur update", url: n.href || "/" });
                 await admin.from("push_subscriptions").update({ last_notification_id: n.id }).eq("id", s.id);
               }
             }

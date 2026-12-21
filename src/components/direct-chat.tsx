@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
 import { ProfileSheet } from "@/components/profile-sheet";
-import { ArrowLeft } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { useServerFn } from "@tanstack/react-start";
 import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
 import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
-import { Link } from "@tanstack/react-router";
+import { buildDirectChatNotification } from "@/lib/chat-notifications";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string; read_at?: string | null };
 
@@ -21,6 +20,7 @@ export function DirectChat({
   peerUsername,
   peerAvatarUrl,
   peerRole,
+  peerLastSeenAt,
   senderName,
   fullScreen,
   onClose,
@@ -32,6 +32,8 @@ export function DirectChat({
   peerUsername?: string;
   peerAvatarUrl?: string | null;
   peerRole?: Role;
+  /** Peer profiles.last_seen_at heartbeat for the header presence line. */
+  peerLastSeenAt?: string | null;
   senderName: string;
   fullScreen?: boolean;
   onClose: () => void;
@@ -70,6 +72,33 @@ export function DirectChat({
   const checkMsg = useServerFn(checkChatMessage);
   const getBan = useServerFn(getMyChatBanStatus);
   const [banStatus, setBanStatus] = useState<ChatBanStatus | null>(null);
+  // Header presence follows the peer heartbeat live: seed from the
+  // parent's profile load, then track UPDATEs on the peer's profiles
+  // row. A 30s tick re-derives the label locally so a peer who simply
+  // closes their tab flips to "Not active now" without any new event.
+  const [livePeerLastSeenAt, setLivePeerLastSeenAt] = useState<string | null | undefined>(peerLastSeenAt);
+  const [, setPresenceTick] = useState(0);
+  useEffect(() => { setLivePeerLastSeenAt(peerLastSeenAt); }, [peerLastSeenAt]);
+  useEffect(() => {
+    const id = setInterval(() => setPresenceTick((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!peerId) return;
+    const ch = (supabase as any)
+      .channel(`dm-presence-${peerId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${peerId}` },
+        (payload: any) => {
+          if (payload?.new && "last_seen_at" in payload.new) {
+            setLivePeerLastSeenAt(payload.new.last_seen_at ?? null);
+          }
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [peerId]);
   const refreshBan = async () => {
     try {
       const st = await getBan({});
@@ -346,8 +375,12 @@ export function DirectChat({
         await (supabase as any).from("notifications").insert({
           user_id: peerId,
           kind: "chat",
-          title: `New message from ${senderName}`,
-          body: body ? body.slice(0, 120) : "[Photo]",
+          ...buildDirectChatNotification({
+            senderName,
+            body,
+            hasImage: Boolean(imageUrl || pendingImage),
+            imageName: pendingImage?.name,
+          }),
           href: `/campus/chat/dm-${userId}`,
         });
       } catch {}
@@ -359,19 +392,19 @@ export function DirectChat({
   return (
     <>
     {profileOpen && <ProfileSheet userId={peerId} onClose={() => setProfileOpen(false)} />}
-    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-white/10 bg-[#111B21] ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
+    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-border bg-card ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
       <div className="flex items-center">
-        {fullScreen && (
-          <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        )}
+        {/* No inner back arrow here: the full-screen thread page already
+            shows the labelled "Campus" pill above this panel (21/12,
+            Debola: "remove one back button"). One way back, clearly
+            labelled, is enough. */}
         <div className="min-w-0 flex-1">
           <ChatHeader
             name={peerId === userId ? "You" : peerLabel}
             subtitle={peerId === userId ? "Notes to self" : peerUsername ? `@${peerUsername}` : undefined}
             avatarUrl={peerAvatarUrl}
             role={peerRole}
+            presenceLastSeenAt={peerId === userId ? (livePeerLastSeenAt ?? new Date().toISOString()) : (livePeerLastSeenAt ?? null)}
             onProfileClick={() => setProfileOpen(true)}
           />
         </div>
@@ -402,7 +435,7 @@ export function DirectChat({
       </div>
 
       {banStatus?.banned ? (
-        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-200">
+        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-700 dark:text-red-200">
           {chatBanBannerText(banStatus)}
         </div>
       ) : null}

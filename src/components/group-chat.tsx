@@ -4,14 +4,13 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { ChatBubble, ChatComposer, ChatHeader, DayDivider, dayLabel, formatMsgTime } from "@/components/chat-ui";
 import { ProfileSheet } from "@/components/profile-sheet";
-import { ArrowLeft } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { AvatarInitials, RoleBadge } from "@/components/chat-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { resolveRole, type Role } from "@/lib/roles";
 import { useServerFn } from "@tanstack/react-start";
 import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
 import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
+import { buildGroupChatNotification } from "@/lib/chat-notifications";
 
 type Msg = {
   id: string;
@@ -23,7 +22,7 @@ type Msg = {
   created_at: string;
 };
 
-function StudyRoomPanel({ groupId, userId, senderName, onPosted }: { groupId: string; userId: string; senderName: string; onPosted?: (m: Msg) => void }) {
+function StudyRoomPanel({ groupId, userId, senderName, groupName, onPosted }: { groupId: string; userId: string; senderName: string; groupName?: string; onPosted?: (m: Msg) => void }) {
   const checkMsg = useServerFn(checkChatMessage);
   const [on, setOn] = useState(false);
   const [left, setLeft] = useState(25 * 60);
@@ -74,6 +73,23 @@ function StudyRoomPanel({ groupId, userId, senderName, onPosted }: { groupId: st
     setPosting(false);
     if (error) return toast.error(error.message);
     if (data) onPosted?.(data as Msg);
+    // A study-room note is a group chat message too, so other members
+    // get the same contextual chat notification as a normal group
+    // message (21/12). Best-effort: the note is already posted.
+    try {
+      const { data: members } = await (supabase as any)
+        .from("study_group_members")
+        .select("user_id")
+        .eq("group_id", groupId)
+        .neq("user_id", userId);
+      const ids = [...new Set(((members ?? []) as any[]).map((m: any) => m.user_id))].filter(Boolean);
+      if (ids.length) {
+        const note = buildGroupChatNotification({ senderName, groupName, body });
+        await (supabase as any).from("notifications").insert(
+          ids.map((uid: string) => ({ user_id: uid, kind: "chat", ...note, href: `/campus/chat/group-${groupId}` })),
+        );
+      }
+    } catch {}
     // Posted — clear the shared-notes box (and its saved draft) so the
     // note does not sit in the textbox ready to post again. Failures
     // above return early and keep the text for retry.
@@ -480,7 +496,7 @@ export function GroupChat({
     return out;
   }, [messages, userId]);
 
-  async function notifyMembers(body: string) {
+  async function notifyMembers(body: string, opts: { hasImage?: boolean; imageName?: string } = {}) {
     try {
       const { data: members } = await (supabase as any)
         .from("study_group_members")
@@ -489,12 +505,12 @@ export function GroupChat({
         .neq("user_id", userId);
       const ids = [...new Set(((members ?? []) as any[]).map((m: any) => m.user_id))].filter(Boolean);
       if (!ids.length) return;
+      const note = buildGroupChatNotification({ senderName, groupName, body, ...opts });
       await (supabase as any).from("notifications").insert(
         ids.map((uid: string) => ({
           user_id: uid,
           kind: "chat",
-          title: groupName ? `New message in ${groupName}` : "New group message",
-          body: body ? `${senderName}: ${body.slice(0, 100)}` : `${senderName}: [Photo]`,
+          ...note,
           href: `/campus/chat/group-${groupId}`,
         })),
       );
@@ -621,7 +637,7 @@ export function GroupChat({
     setText("");
     clearPendingImage();
     scrollBottom();
-    void notifyMembers(body);
+    void notifyMembers(body, { hasImage: Boolean(imageUrl || pendingImage), imageName: pendingImage?.name });
     // Clear group notification badge for sender (new + legacy hrefs).
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
@@ -632,13 +648,12 @@ export function GroupChat({
   return (
     <>
     {profileUserId && <ProfileSheet userId={profileUserId} onClose={() => setProfileUserId(null)} />}
-    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-white/10 bg-[#111B21] ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
+    <div className={`flex h-full w-full min-w-0 max-w-full flex-col overflow-hidden overflow-x-hidden rounded-[24px] border border-border bg-card ${fullScreen ? "min-h-0" : "min-h-[min(520px,60dvh)]"}`}>
       <div className="flex items-center">
-        {fullScreen && (
-          <Link to="/campus" aria-label="Back to Campus" className="ml-2 shrink-0 rounded-full p-1.5 hover:bg-muted">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        )}
+        {/* No inner back arrow here: the full-screen thread page already
+            shows the labelled "Campus" pill above this panel (21/12,
+            Debola: "remove one back button"). One way back, clearly
+            labelled, is enough. */}
         <div className="min-w-0 flex-1">
           <ChatHeader name={groupNameLocal || groupName || "Study group"} avatarUrl={groupPictureUrl} subtitle={typeof memberCount === "number" ? `${memberCount} member${memberCount === 1 ? "" : "s"}` : undefined} />
         </div>
@@ -684,7 +699,7 @@ export function GroupChat({
           onPictureChange={setGroupPictureUrl}
         />
       )}
-      <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} onPosted={appendMessage} />
+      <StudyRoomPanel groupId={groupId} userId={userId} senderName={senderName} groupName={groupNameLocal || groupName} onPosted={appendMessage} />
       <div
         ref={scrollerRef}
         className={`chat-scroll ${fullScreen ? "min-h-0" : "h-[min(520px,60dvh)]"} min-w-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto px-2 py-3 sm:px-3`}
@@ -705,7 +720,7 @@ export function GroupChat({
       </div>
 
       {banStatus?.banned ? (
-        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-200">
+        <div role="alert" className="border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-center text-xs font-medium text-red-700 dark:text-red-200">
           {chatBanBannerText(banStatus)}
         </div>
       ) : null}

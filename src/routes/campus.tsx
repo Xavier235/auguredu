@@ -16,6 +16,7 @@ import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import { resolveAvatarUrls } from "@/lib/avatar";
 import { RoleBadge } from "@/components/chat-ui";
+import { isUserActive, presenceLabel } from "@/lib/presence";
 import { resolveRole } from "@/lib/roles";
 import {
   BookOpen,
@@ -66,12 +67,14 @@ type PublicProfile = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  last_seen_at?: string | null;
 };
 
 type Person = StudyProfile & {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  last_seen_at?: string | null;
 };
 
 type GroupMessage = {
@@ -107,10 +110,11 @@ type ChatEntry = {
   subtitle?: string;
   memberCount?: number;
   capacity?: number;
+  lastSeenAt?: string | null;
 };
 
 type Tab = "chats" | "groups" | "people" | "matches";
-type ChatFilter = "all" | "unread" | "favourites" | "groups" | "dms";
+type ChatFilter = "all" | "unread" | "favourites" | "groups";
 
 const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "chats", label: "Chats", icon: MessagesSquare },
@@ -333,6 +337,13 @@ function CampusPage() {
   const location = useLocation();
   const isThread = location.pathname.startsWith("/campus/chat/");
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
+  // Presence labels re-derive every 30s so a peer whose heartbeat goes
+  // stale flips to "Not active now" on screen without a reload.
+  const [, setPresenceTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setPresenceTick((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
   const [expandedMatch, setExpandedMatch] = useState<string | null>(null);
   const [groupQuery, setGroupQuery] = useState("");
   const [groupFilter, setGroupFilter] = useState<"all" | "joined" | "open">("all");
@@ -374,7 +385,7 @@ function CampusPage() {
     const ids = [user.id, ...personRows.map((p) => p.user_id as string)];
     const { data: publicRows } = await supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url")
+      .select("id, display_name, username, avatar_url, last_seen_at")
       .in("id", ids)
       .limit(301);
     const publicById = new Map<string, PublicProfile>();
@@ -402,7 +413,7 @@ function CampusPage() {
     const missingPeerIds = dmPeerIds.filter((id) => !mergedPeople.some((pp) => pp.user_id === id));
     if (missingPeerIds.length) {
       const { data: peerStudy } = await (supabase as any).from("study_profiles").select("*").in("user_id", missingPeerIds);
-      const { data: peerPublic } = await supabase.from("profiles").select("id, display_name, username, avatar_url").in("id", [...missingPeerIds, ...mergedPeople.map((pp) => pp.user_id)].filter(Boolean).slice(0, 301));
+      const { data: peerPublic } = await supabase.from("profiles").select("id, display_name, username, avatar_url, last_seen_at").in("id", [...missingPeerIds, ...mergedPeople.map((pp) => pp.user_id)].filter(Boolean).slice(0, 301));
       const peerPublicById = new Map<string, PublicProfile>();
       for (const row of ((peerPublic ?? []) as any[])) { peerPublicById.set(row.id, row); publicById.set(row.id, row); }
       const peerStudyById = new Map<string, any>();
@@ -534,6 +545,7 @@ function CampusPage() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `recipient_id=eq.${user.id}` }, schedule)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages", filter: `sender_id=eq.${user.id}` }, schedule)
       .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, schedule)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, schedule)
       .subscribe();
     return () => { supabase.removeChannel(channel); if (timer) clearTimeout(timer); };
   }, [user?.id, load]);
@@ -612,6 +624,7 @@ function CampusPage() {
           : "Say hello — no messages yet",
         time: last?.created_at ?? null,
         unread: unreadDirect[p.user_id] ?? 0,
+        lastSeenAt: p.last_seen_at ?? null,
         subtitle: personMeta(p) || undefined,
       };
     });
@@ -625,7 +638,6 @@ function CampusPage() {
       if (chatFilter === "unread" && e.unread <= 0) return false;
       if (chatFilter === "favourites" && !favourites.has(e.key)) return false;
       if (chatFilter === "groups" && e.kind !== "group") return false;
-      if (chatFilter === "dms" && e.kind !== "dm") return false;
       if (!q) return true;
       return [e.title, e.username && `@${e.username}`, e.username, e.snippet, e.subtitle]
         .filter(Boolean)
@@ -653,7 +665,7 @@ function CampusPage() {
       try {
         const { data: hits } = await (supabase as any)
           .from("profiles")
-          .select("id, display_name, username, avatar_url")
+          .select("id, display_name, username, avatar_url, last_seen_at")
           .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
           .limit(20);
         const rows = (hits ?? []) as any[];
@@ -668,6 +680,7 @@ function CampusPage() {
           display_name: r.display_name,
           username: r.username,
           avatar_url: r.avatar_url,
+          last_seen_at: r.last_seen_at ?? null,
         } as Person));
         if (!cancelled) setProfileHits(synthesized);
       } catch {}
@@ -699,6 +712,7 @@ function CampusPage() {
   }, [people, profileHits, chatQuery, user?.id]);
 
   const totalUnread = chatEntries.reduce((sum, e) => sum + e.unread, 0);
+  const activePeopleCount = people.filter((pp) => pp.user_id !== user?.id && isUserActive(pp.last_seen_at)).length;
   // Debola's account shows Creator everywhere; others resolve their own badge.
   const myRole = resolveRole({ email: user?.email, subscriptionTier: (myPublic as any)?.subscription_tier });
 
@@ -783,7 +797,10 @@ function CampusPage() {
     { id: "all", label: "All chats" },
     { id: "unread", label: `Unread${totalUnread ? ` · ${totalUnread}` : ""}` },
     { id: "groups", label: "Groups" },
-    { id: "dms", label: "People" },
+    // No top "People" pill (21 Dec, Debola: "remove the top people
+    // icon leave the one at the button"): it only filtered this list
+    // to DMs. The bottom People tab is the people directory and
+    // stays; DMs remain under All chats and via People -> Message.
   ];
 
   if (isThread) return <Outlet />;
@@ -815,7 +832,7 @@ function CampusPage() {
         <div className="flex items-center justify-between gap-3 px-1 py-2">
           <div>
             <h1 className="font-display text-[34px] font-bold leading-none tracking-tight">Campus</h1>
-            <p className="mt-1 text-xs text-foreground/50">{people.length} people online for a study session</p>
+            <p className="mt-1 text-xs text-foreground/50">{activePeopleCount} {activePeopleCount === 1 ? "person" : "people"} active now for a study session</p>
           </div>
 
         </div>
@@ -890,7 +907,7 @@ function CampusPage() {
                       </button>
                     </div>
                   ) : (
-                    <ul className="divide-y divide-white/[0.06]">
+                    <ul className="divide-y divide-border">
                       {filteredChatEntries.map((entry) => {
                         const threadParam = `${entry.kind}-${entry.id}`;
                         return (
@@ -932,6 +949,12 @@ function CampusPage() {
                                   </span>
                                 </span>
                                 <span className="mt-0.5 block truncate text-sm text-muted-foreground">{entry.snippet}</span>
+                                {entry.kind === "dm" && (
+                                  <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                    <span className={`inline-block h-2 w-2 rounded-full ${isUserActive(entry.lastSeenAt) ? "bg-green-500" : "bg-muted-foreground/50"}`} />
+                                    {presenceLabel(entry.lastSeenAt)}
+                                  </span>
+                                )}
                               </span>
                               {entry.unread > 0 && (
                                 <span className="mt-1 shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
@@ -965,7 +988,7 @@ function CampusPage() {
                     <p className="mt-1 text-xs">Try a username without the @, or search by department and school.</p>
                   </div>
                 ) : (
-                  <ul className="divide-y divide-white/[0.06]">
+                  <ul className="divide-y divide-border">
                     {peopleSearchMatches.map((person) => (
                       <li key={person.user_id} className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3" style={{ overflowWrap: "break-word" }}>
                         <span
@@ -990,6 +1013,10 @@ function CampusPage() {
                             {person.user_id === user?.id ? <RoleBadge role={myRole} /> : null}
                           </span>
                           <span className="block truncate text-xs text-primary" title={person.username ? `@${person.username}` : "No username set"}>{person.username ? `@${person.username}` : "No username set"}</span>
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className={`inline-block h-2 w-2 rounded-full ${isUserActive(person.last_seen_at) ? "bg-green-500" : "bg-muted-foreground/50"}`} />
+                            {presenceLabel(person.last_seen_at)}
+                          </span>
                           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{personMeta(person) || "Discoverable on campus"}</span>
                           {(person.study_style || person.goal) && (
                             <span className="mt-0.5 block truncate text-[11px] text-foreground/45">
