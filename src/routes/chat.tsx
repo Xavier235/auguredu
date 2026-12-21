@@ -359,8 +359,30 @@ function ChatPage() {
       toast.error(`File too large (max ${uploadCapMb}MB${isPremium ? "" : " on Free — upgrade for 20MB"})`);
       return;
     }
+    // Sanitise the ending: only plain letters/digits from a known-safe list
+    // may reach the storage path, so a crafted file name cannot smuggle a
+    // slash, a second ending, or a dangerous type into storage. When the
+    // name ending is unusable, fall back to the file's own declared type.
+    const rawExt = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10);
+    const EXT_BY_MIME: Record<string, string> = {
+      "application/pdf": "pdf",
+      "image/png": "png",
+      "image/jpeg": "jpg",
+      "image/webp": "webp",
+      "image/gif": "gif",
+      "image/avif": "avif",
+      "image/bmp": "bmp",
+      "image/heic": "heic",
+      "image/heif": "heif",
+      "image/tiff": "tiff",
+    };
+    const SAFE_EXTS = new Set([...Object.values(EXT_BY_MIME), "jpeg", "tif"]);
+    const ext = SAFE_EXTS.has(rawExt) ? rawExt : (EXT_BY_MIME[file.type] ?? "");
+    if (!ext) {
+      toast.error("Unsupported file type. Please attach a PDF or a photo.");
+      return;
+    }
     setUploading(true);
-    const ext = file.name.split(".").pop() || "bin";
     const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from("chat-uploads").upload(path, file);
     setUploading(false);

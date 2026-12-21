@@ -136,7 +136,11 @@ function UpgradePage() {
 
     setUploading(true);
     try {
-      const ext = (file!.name.split(".").pop() || "png").toLowerCase();
+      // Sanitised copy of the already-validated ending: plain letters only,
+      // from the receipt allow-list, so nothing crafted in the name can
+      // reach the storage path.
+      const rawExt = (file!.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const ext = ["png", "jpg", "jpeg", "webp", "heic", "heif", "pdf"].includes(rawExt) ? rawExt : "png";
       const path = `${user.id}/${Date.now()}-${plan}.${ext}`;
       const { error: upErr } = await supabase.storage.from("receipts").upload(path, file!, {
         contentType: file!.type || "image/png",

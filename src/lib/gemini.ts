@@ -60,6 +60,20 @@ export type ChatMsg = {
   content: string | Array<Record<string, unknown>>;
 };
 
+// SSRF guard: attachment URLs are fetched server-side below, so only links
+// to AugurEdu's own Supabase storage may ever be followed. Anything else (a
+// crafted URL pointing at an internal address or a third-party host) is
+// treated as unreadable and never fetched. Redirects are refused too, so a
+// storage link cannot bounce the server somewhere else.
+function isAllowedAttachmentUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" && u.hostname.endsWith(".supabase.co");
+  } catch {
+    return false;
+  }
+}
+
 async function toGeminiParts(content: string | Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
   if (typeof content === "string") return [{ text: content }];
   const parts: Array<Record<string, unknown>> = [];
@@ -72,8 +86,12 @@ async function toGeminiParts(content: string | Array<Record<string, unknown>>): 
     if (type === "image_url") {
       const url = (p as any).image_url?.url as string | undefined;
       if (!url) continue;
+      if (!isAllowedAttachmentUrl(url)) {
+        parts.push({ text: "[An image was attached but could not be read.]" });
+        continue;
+      }
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { redirect: "error" });
         if (!res.ok) throw new Error(`image fetch ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
         const mime = res.headers.get("content-type")?.split(";")[0] || "image/png";
@@ -87,8 +105,12 @@ async function toGeminiParts(content: string | Array<Record<string, unknown>>): 
       const url = (p as any).file?.file_data as string | undefined;
       const name = (p as any).file?.filename as string | undefined;
       if (!url) continue;
+      if (!isAllowedAttachmentUrl(url)) {
+        parts.push({ text: `[File "${name ?? "attachment"}" attached but could not be read.]` });
+        continue;
+      }
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { redirect: "error" });
         if (!res.ok) throw new Error(`file fetch ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
         const mime = res.headers.get("content-type")?.split(";")[0] || "application/pdf";
