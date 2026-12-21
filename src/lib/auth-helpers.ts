@@ -1,9 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
+import { captchaTokenOption } from "@/lib/turnstile";
 
-export async function sendMagicLink(email: string) {
+export async function sendMagicLink(email: string, captchaToken?: string) {
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    options: {
+      emailRedirectTo: `${window.location.origin}/auth/callback`,
+      ...captchaTokenOption(captchaToken),
+    },
   });
   if (error) throw error;
 }

@@ -10,6 +10,13 @@ import { Label } from "@/components/ui/label";
 import { classifyEmail, friendlyAuthError } from "@/lib/student-email";
 import { pageMeta, canonical } from "@/lib/seo";
 import { sendMagicLink, signInWithGoogle } from "@/lib/auth-helpers";
+import { TurnstileWidget } from "@/components/turnstile-widget";
+import {
+  TURNSTILE_EXPIRED_MESSAGE,
+  captchaTokenOption,
+  isTurnstileEnabled,
+  turnstileGate,
+} from "@/lib/turnstile";
 import { Mail } from "lucide-react";
 
 
@@ -37,6 +44,18 @@ function AuthPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [shaking, setShaking] = useState(false);
+  // Cloudflare Turnstile: disabled until VITE_TURNSTILE_SITE_KEY is set.
+  // Token is single-use, so it is cleared (widget reset) after every
+  // auth attempt made with it.
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+  const [turnstileExpired, setTurnstileExpired] = useState(false);
+  const turnstileEnabled = isTurnstileEnabled();
+  const resetTurnstile = () => {
+    setTurnstileToken("");
+    setTurnstileExpired(false);
+    setTurnstileResetSignal((n) => n + 1);
+  };
 
   useEffect(() => {
     if (!loading && user) navigate({ to: "/" });
@@ -51,6 +70,13 @@ function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    const gate = turnstileGate(turnstileToken, turnstileEnabled);
+    if (!gate.ok) {
+      setErrorMsg(gate.message);
+      toast.error(gate.message);
+      return;
+    }
+    const activeToken = gate.token;
     setBusy(true);
     try {
       if (mode === "signup") {
@@ -60,12 +86,17 @@ function AuthPage() {
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: { display_name: name },
+            ...captchaTokenOption(activeToken),
           },
         });
         if (error) throw error;
         toast.success("Account created! Check your email to confirm, then sign in."); setMode("signin");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+          ...(activeToken ? { options: { captchaToken: activeToken } } : {}),
+        });
         if (error) throw error;
         toast.success("Welcome back!");
         navigate({ to: "/" });
@@ -77,6 +108,7 @@ function AuthPage() {
       window.setTimeout(() => setShaking(false), 520);
       toast.error(msg);
     } finally {
+      if (turnstileEnabled) resetTurnstile();
       setBusy(false);
     }
   };
@@ -116,9 +148,15 @@ function AuthPage() {
       toast.error("Enter your email first");
       return;
     }
+    const gate = turnstileGate(turnstileToken, turnstileEnabled);
+    if (!gate.ok) {
+      setErrorMsg(gate.message);
+      toast.error(gate.message);
+      return;
+    }
     setBusy(true);
     try {
-      await sendMagicLink(email);
+      await sendMagicLink(email, gate.token || undefined);
       setMagicSent(true);
       toast.success("Magic link sent — check your inbox.");
     } catch (err: unknown) {
@@ -126,6 +164,7 @@ function AuthPage() {
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
+      if (turnstileEnabled) resetTurnstile();
       setBusy(false);
     }
   };
@@ -228,6 +267,23 @@ function AuthPage() {
                 </button>
               </div>
             </div>
+            <TurnstileWidget
+              onTokenChange={(token) => {
+                setTurnstileToken(token);
+                if (token) setTurnstileExpired(false);
+              }}
+              onExpire={() => setTurnstileExpired(true)}
+              resetSignal={turnstileResetSignal}
+            />
+            {turnstileExpired && turnstileEnabled && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{TURNSTILE_EXPIRED_MESSAGE}</span>
+              </div>
+            )}
             {errorMsg && (
               <div
                 role="alert"
@@ -271,7 +327,7 @@ function AuthPage() {
             {mode === "signin" ? "New here? " : "Already have an account? "}
             <button
               type="button"
-              onClick={() => { setErrorMsg(null); setShowPassword(false); setMode(mode === "signin" ? "signup" : "signin"); }}
+              onClick={() => { setErrorMsg(null); setShowPassword(false); setTurnstileToken(""); setTurnstileExpired(false); setTurnstileResetSignal((n) => n + 1); setMode(mode === "signin" ? "signup" : "signin"); }}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               {mode === "signin" ? "Create an account" : "Sign in"}

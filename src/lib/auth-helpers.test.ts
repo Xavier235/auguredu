@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   signInWithIdToken: vi.fn(),
   signInWithOAuth: vi.fn(),
+  signInWithOtp: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -10,12 +11,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: {
       signInWithIdToken: mocks.signInWithIdToken,
       signInWithOAuth: mocks.signInWithOAuth,
-      signInWithOtp: vi.fn(),
+      signInWithOtp: mocks.signInWithOtp,
     },
   },
 }));
 
-import { gisMomentOutcome, signInWithGoogle } from "@/lib/auth-helpers";
+import { gisMomentOutcome, sendMagicLink, signInWithGoogle } from "@/lib/auth-helpers";
 
 type NotificationStub = {
   isNotDisplayed: () => boolean;
@@ -68,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.signInWithIdToken.mockResolvedValue({ error: null });
   mocks.signInWithOAuth.mockResolvedValue({ error: null });
+  mocks.signInWithOtp.mockResolvedValue({ error: null });
   stubGoogle();
 });
 
@@ -136,5 +138,52 @@ describe("signInWithGoogle settlement", () => {
     await expect(promise).resolves.toBe("signed-in");
     expect(mocks.signInWithIdToken).toHaveBeenCalledWith({ provider: "google", token: "test-id-token" });
     expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendMagicLink captcha token (disabled by default)", () => {
+  it("sends no captchaToken when none is given (today's behaviour)", async () => {
+    await expect(sendMagicLink("ada@school.edu")).resolves.toBeUndefined();
+    expect(mocks.signInWithOtp).toHaveBeenCalledTimes(1);
+    const call = mocks.signInWithOtp.mock.calls[0][0] as {
+      options: Record<string, unknown>;
+    };
+    expect(call.options.emailRedirectTo).toBe(
+      "https://www.auguredu.com.ng/auth/callback",
+    );
+    expect("captchaToken" in call.options).toBe(false);
+  });
+
+  it("passes the token through to Supabase when present", async () => {
+    await sendMagicLink("ada@school.edu", "tok-1");
+    const call = mocks.signInWithOtp.mock.calls[0][0] as {
+      options: Record<string, unknown>;
+    };
+    expect(call.options.captchaToken).toBe("tok-1");
+  });
+
+  it("trims a padded token and omits a blank one", async () => {
+    await sendMagicLink("ada@school.edu", "  tok-2  ");
+    let call = mocks.signInWithOtp.mock.calls.at(-1)![0] as {
+      options: Record<string, unknown>;
+    };
+    expect(call.options.captchaToken).toBe("tok-2");
+
+    vi.clearAllMocks();
+    mocks.signInWithOtp.mockResolvedValue({ error: null });
+    await sendMagicLink("ada@school.edu", "   ");
+    call = mocks.signInWithOtp.mock.calls[0][0] as {
+      options: Record<string, unknown>;
+    };
+    expect("captchaToken" in call.options).toBe(false);
+  });
+
+  it("still throws the Supabase error for the caller to show", async () => {
+    mocks.signInWithOtp.mockResolvedValue({
+      error: new Error("captcha_failed"),
+    });
+    await expect(sendMagicLink("ada@school.edu", "tok-1")).rejects.toThrow(
+      "captcha_failed",
+    );
   });
 });
