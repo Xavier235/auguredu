@@ -16,8 +16,8 @@ import { levelDifficulty, levelLabel, resolveQuizDefault, type QuizDefault } fro
 import { supabase } from "@/integrations/supabase/client";
 
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
-import { Loader2, Timer, Play, RotateCcw, CheckCircle2, XCircle, Trophy } from "lucide-react";
-import { ConfettiBurst, QuestionSkeleton, SuccessCheck } from "@/components/micro-interactions";
+import { Loader2, Timer, Play, RotateCcw, Trophy } from "lucide-react";
+import { AnswerMark, ConfettiBurst, QuestionSkeleton, SuccessCheck } from "@/components/micro-interactions";
 
 export const Route = createFileRoute("/exam")({
   head: () => ({
@@ -661,11 +661,7 @@ function ExamPage() {
               return (
                 <div key={i} className={`rounded-2xl border border-border bg-card p-5 ${right ? "" : "augur-shake"}`} style={right ? undefined : { animationDelay: `${Math.min(i, 8) * 70}ms` }}>
                   <div className="flex items-start gap-2">
-                    {right ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                    ) : (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                    )}
+                    <AnswerMark correct={right} className="mt-0.5 h-4 w-4" correctClassName="text-emerald-400" wrongClassName="text-destructive" />
                     <p className="text-sm font-medium">
                       {i + 1}. {qq.q}
                     </p>

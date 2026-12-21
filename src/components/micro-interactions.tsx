@@ -18,6 +18,37 @@ export function SuccessCheck({ className = "h-12 w-12" }: { className?: string }
   );
 }
 
+/** Per-answer mark for submitted review rows (21 Dec item F): a small
+ * animated tick ONLY when the real marking logic says the answer is
+ * correct. Wrong/unanswered keep the plain X (and the existing row shake
+ * in the routes). The tick reuses SuccessCheck's draw animation wrapped
+ * in a short springy pop; it stills completely under reduced motion
+ * (see styles.css) and always carries a text label for screen readers. */
+export function AnswerMark({
+  correct,
+  className = "h-5 w-5",
+  correctClassName = "text-emerald-300",
+  wrongClassName = "text-rose-300",
+}: {
+  correct: boolean;
+  className?: string;
+  correctClassName?: string;
+  wrongClassName?: string;
+}) {
+  if (correct) {
+    return (
+      <span className={`augur-correct-pop inline-flex shrink-0 ${className} ${correctClassName}`} role="img" aria-label="Correct answer">
+        <SuccessCheck className="h-full w-full" />
+      </span>
+    );
+  }
+  return (
+    <span className={`inline-flex shrink-0 ${className} ${wrongClassName}`} role="img" aria-label="Wrong answer">
+      <X className="h-full w-full" />
+    </span>
+  );
+}
+
 const CONFETTI_COLORS = ["#8b5cf6", "#f59e0b", "#10b981", "#38bdf8", "#f472b6"];
 
 function pseudoRandom(seed: number) {

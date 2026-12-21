@@ -5,14 +5,14 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { QUIZ_SETS, QUIZ_SUBJECTS, departmentsOf } from "@/data/examBank";
 import type { QuizDepartment } from "@/data/examBank";
-import { Brain, CheckCircle2, XCircle, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
+import { Brain, RotateCcw, ArrowRight, Sparkles, WifiOff, Wifi, History } from "lucide-react";
 import { saveDraft, loadDraft, saveResult, loadBestMap, clearDraft } from "@/lib/quiz-progress";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { COURSES, DEPARTMENTS } from "@/lib/course-catalogue";
 import { resolveQuizDefault, type QuizDefault } from "@/lib/academic-stage";
 import { remixAndRemember, setLastSignature, signatureOf } from "@/lib/retry-remix";
-import { ConfettiBurst, SuccessCheck } from "@/components/micro-interactions";
+import { AnswerMark, ConfettiBurst, SuccessCheck } from "@/components/micro-interactions";
 import type { GuestQuestion } from "@/data/examBank";
 
 const DEPT_LABEL: Record<QuizDepartment, string> = { arts: "Arts", commercial: "Commercial", science: "Science" };
@@ -241,7 +241,7 @@ function QuizPage() {
               const ok = picked[qi] === q.answer;
               return (
                 <div key={qi} className={`rounded-3xl border border-border bg-card p-6 ${ok ? "" : "augur-shake"}`} style={ok ? undefined : { animationDelay: `${Math.min(qi, 8) * 70}ms` }}>
-                  <div className="flex items-start gap-2">{ok ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-300" /> : <XCircle className="mt-0.5 h-5 w-5 text-rose-300" />}{q.q}</div>
+                  <div className="flex items-start gap-2"><AnswerMark correct={ok} className="mt-0.5 h-5 w-5" />{q.q}</div>
                   <p className="mt-3 text-sm text-muted-foreground">Your answer: <span className={ok ? "text-emerald-200" : "text-rose-200"}>{q.options[picked[qi] ?? -1] ?? "—"}</span>{!ok && <> · Correct: <span className="text-emerald-200">{q.options[q.answer]}</span></>}</p>
                   <p className="mt-2 text-sm text-muted-foreground">{q.explanation}</p>
                 </div>

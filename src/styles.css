@@ -746,6 +746,16 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
   100% { opacity: 0; transform: translate3d(var(--augur-drift, 0px), 260px, 0) rotate(var(--augur-spin, 360deg)); }
 }
 
+/* Correct-answer pop (21 Dec item F): one short springy tick on the
+   submitted review row, only where marking says correct. Stilled in the
+   reduced-motion block below; the drawn tick itself is already still-safe. */
+@keyframes augur-correct-pop {
+  0% { transform: scale(0.55); opacity: 0.35; }
+  60% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.augur-correct-pop { animation: augur-correct-pop 0.45s cubic-bezier(.22,1,.36,1) both; transform-origin: center; }
+
 .augur-check-circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: augur-draw 0.6s ease forwards; }
 .augur-check-path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: augur-draw 0.35s 0.45s ease forwards; }
 @keyframes augur-draw { to { stroke-dashoffset: 0; } }
@@ -757,7 +767,7 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-correct-pop, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent { animation: none !important; }
   /* Radix sheet/dialog + tw-animate entrances stay still too; content is visible immediately without the slide/zoom. */
   .animate-in, .animate-out { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
   .augur-stat-card { transition: none; }
