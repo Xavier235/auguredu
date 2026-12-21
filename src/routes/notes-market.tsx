@@ -466,6 +466,12 @@ function NotesMarketPage() {
   const [showBuyPoints, setShowBuyPoints] = useState(false);
   const [buyPtsAmount, setBuyPtsAmount] = useState("500");
   const [buyingPts, setBuyingPts] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  // Unhappy-path guards (reference 50): synchronous refs stop a fast
+  // double-tap landing before React re-renders the disabled buttons.
+  const buyPointsInFlight = useRef(false);
+  const buyInFlight = useRef(false);
+  const withdrawInFlight = useRef(false);
   const [wForm, setWForm] = useState({ amount: "", bankName: "", accountNumber: "", accountName: "" });
   const [usingWalletDb, setUsingWalletDb] = useState(false);
   const [groupShares, setGroupShares] = useState<Record<string, GroupShare>>({});
@@ -825,10 +831,12 @@ function NotesMarketPage() {
   };
 
   const buyPointsFlow = async () => {
+    if (buyPointsInFlight.current) return;
     if (!user) { alert("Sign in to buy points."); return; }
     const pts = Math.floor(Number(buyPtsAmount) || 0);
     if (pts <= 0) { alert("Enter how many points you want to buy."); return; }
     if (pts > MAX_NOTE_POINTS) { alert(`Max ${MAX_NOTE_POINTS.toLocaleString()} pts per purchase. Choose ₦500, ₦1,000 or ₦1,500.`); return; }
+    buyPointsInFlight.current = true;
     setBuyingPts(true);
     // Test mode only (no Paystack public key configured): device-local demo
     // credit, no database writes. Live payments credit via the server after
@@ -846,6 +854,8 @@ function NotesMarketPage() {
       if (!isPaystackConfigured() || !pubKey) {
         alert(`Test mode: ${formatNairaShort(pts)} for ${fmtPts(pts)}. Add VITE_PAYSTACK_PUBLIC_KEY to go live.`);
         await creditTestMode();
+        buyPointsInFlight.current = false;
+        setBuyingPts(false);
         return;
       }
       const loaded = await loadPaystackScript();
@@ -856,11 +866,13 @@ function NotesMarketPage() {
       const popup = new window.PaystackPop();
       // Business account: points purchases also settle in the Augur.edu Paystack
       // account. Points are an internal wallet credit only.
+      let settled = false;
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(pts), currency: "NGN",
         ref: payRef, reference: payRef,
         metadata: { points: pts, user_id: user.id, kind: "points_purchase", settles_to: "business_paystack_account" },
         onSuccess: async () => {
+          settled = true;
           try {
             const r: any = await verifyPointsFn({ data: { reference: payRef } });
             if (r?.status === "success") {
@@ -878,14 +890,21 @@ function NotesMarketPage() {
             }
           } catch (e: any) {
             alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
+          } finally {
+            buyPointsInFlight.current = false;
+            setBuyingPts(false);
           }
         },
-        onCancel: () => alert("Payment cancelled."),
-        onError: () => alert("Payment failed. Try again."),
+        onCancel: () => { if (settled) return; settled = true; buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment cancelled. Nothing was taken."); },
+        onError: () => { if (settled) return; settled = true; buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment failed. Nothing was taken — try again."); },
       });
     } catch (e) {
+      buyPointsInFlight.current = false;
+      setBuyingPts(false);
       alert(e instanceof Error ? e.message : "Payment could not start.");
-    } finally { setBuyingPts(false); }
+    }
+    // No finally here: in the live path the Paystack popup is async, so the
+    // buying state must stay on until a popup callback above clears it.
   };
 
   const requestWithdraw = async () => {
@@ -902,6 +921,9 @@ function NotesMarketPage() {
     // are recomputed there from ledger rows. Local state mutates ONLY after the server succeeds, so a
     // blocked attempt (locked / insufficient / tampered / rate-limited) never deducts anything.
     // Phase 2: no legacy direct-write fallback — if the RPC is missing or errors, fail closed.
+    if (withdrawInFlight.current) return;
+    withdrawInFlight.current = true;
+    setWithdrawing(true);
     const idemKey = newIdemKey("wd");
     try {
       const { data: rpcData, error: rpcError } = await (supabase as any).rpc("request_withdrawal", {
@@ -936,6 +958,9 @@ function NotesMarketPage() {
     } catch (e: any) {
       alert(`Blocked: ${e?.message || "withdrawal could not reach the server"} Nothing was deducted.`);
       return;
+    } finally {
+      withdrawInFlight.current = false;
+      setWithdrawing(false);
     }
   };
 
@@ -1175,7 +1200,9 @@ function NotesMarketPage() {
   const buy = async (l: Listing) => {
     if (isAdminUser) { downloadText(l); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); await recordPurchase(l.id, 0); return; }
+    if (buyInFlight.current) return;
     if (!user) { alert("Please sign in to pay with Paystack."); return; }
+    buyInFlight.current = true;
     setPaying(l.id);
     try {
       const pubKey = getPaystackPublicKey();
@@ -1186,6 +1213,8 @@ function NotesMarketPage() {
         await recordPurchase(l.id, l.priceNaira);
         setHasPriorPurchase(true);
         void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
+        buyInFlight.current = false;
+        setPaying(null);
         return;
       }
       const loaded = await loadPaystackScript();
@@ -1198,11 +1227,13 @@ function NotesMarketPage() {
       // account (pk_live_* key). No split/subaccount to sellers — sellers are
       // credited internally in their wallet and withdraw via the wallet flow.
       // The seller credit itself happens server-side after verification.
+      let settled = false;
       popup.newTransaction({
         key: pubKey, email, amount: nairaToKobo(l.priceNaira), currency: "NGN",
         ref: payRef, reference: payRef,
         metadata: { listing: l.id, user_id: user.id, settles_to: "business_paystack_account" },
         onSuccess: async () => {
+          settled = true;
           try {
             const r: any = await verifyNoteFn({ data: { reference: payRef, listingId: l.id } });
             if (r?.status === "success" || r?.status === "local_only") {
@@ -1216,16 +1247,21 @@ function NotesMarketPage() {
             }
           } catch (e: any) {
             alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
+          } finally {
+            buyInFlight.current = false;
+            setPaying(null);
           }
         },
-        onCancel: () => alert("Payment cancelled."),
-        onError: () => alert("Payment failed. Try again or pay another way."),
+        onCancel: () => { if (settled) return; settled = true; buyInFlight.current = false; setPaying(null); alert("Payment cancelled. Nothing was taken."); },
+        onError: () => { if (settled) return; settled = true; buyInFlight.current = false; setPaying(null); alert("Payment failed. Nothing was taken — try again or pay another way."); },
       });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Payment could not start.");
-    } finally {
+      buyInFlight.current = false;
       setPaying(null);
+      alert(e instanceof Error ? e.message : "Payment could not start.");
     }
+    // No finally here: the live popup is async, so the paying state must
+    // stay on until a popup callback above clears it.
   };
 
   const isApproved = (l: Listing) => (l.reviewStatus ?? "approved") === "approved";
@@ -1524,7 +1560,7 @@ function NotesMarketPage() {
                 <div><label className={labelCls}>Bank name</label><input aria-label="Bank name" value={wForm.bankName} onChange={(e)=>setWForm({...wForm, bankName:e.target.value})} className={inputCls} placeholder="e.g. Opay" /></div>
                 <div><label className={labelCls}>Account number (10 digits)</label><input aria-label="Account number (10 digits)" inputMode="numeric" value={wForm.accountNumber} onChange={(e)=>setWForm({...wForm, accountNumber:e.target.value})} className={inputCls} placeholder="0123456789" /></div>
                 <div><label className={labelCls}>Account name</label><input aria-label="Account name" value={wForm.accountName} onChange={(e)=>setWForm({...wForm, accountName:e.target.value})} className={inputCls} placeholder="Full name on account" /></div>
-                <button onClick={requestWithdraw} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold">{withdrawalSpeed === "instant" ? "Request withdrawal — Instant" : "Request withdrawal — Processing (awaiting Paystack settlement)"}</button>
+                <button onClick={requestWithdraw} disabled={withdrawing} className="sm:col-span-2 min-h-[44px] rounded-full bg-primary text-primary-foreground font-semibold disabled:opacity-50">{withdrawing ? "Sending…" : withdrawalSpeed === "instant" ? "Request withdrawal — Instant" : "Request withdrawal — Processing (awaiting Paystack settlement)"}</button>
               </div>
             )}
             {(walletTxs.length > 0 || withdrawals.length > 0) && (

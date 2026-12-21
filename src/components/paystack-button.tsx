@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, CreditCard, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, CreditCard, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -25,19 +25,31 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
   const init = useServerFn(initializePaystackPayment);
   const verify = useServerFn(verifyPaystackPayment);
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<"idle" | "success" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "success" | "failed" | "uncertain">("idle");
+  // Synchronous in-flight guard: a fast double-tap can land before React
+  // re-renders the disabled button, so the guard cannot rely on state alone.
+  const inFlightRef = useRef(false);
 
   const plan = PLANS[planId];
   const amountNaira = priceFor(planId, referralCode || null);
   const amountKobo = nairaToKobo(amountNaira);
 
   async function handlePay() {
+    if (inFlightRef.current) return;
     if (!user) {
       toast.error("Please sign in to pay");
       return;
     }
+    inFlightRef.current = true;
     setLoading(true);
     setStatus("idle");
+    const finish = () => {
+      inFlightRef.current = false;
+      setLoading(false);
+    };
+    // One terminal outcome per attempt: Paystack must never toast
+    // "cancelled" after a success (or vice versa) if callbacks overlap.
+    let settled = false;
     try {
       // Initialize server-side (secret stays on server)
       const initRes: any = await init({ data: { plan: planId, referralCode: referralCode || undefined } });
@@ -50,6 +62,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         );
         setStatus("success");
         onSuccess?.(initRes.reference);
+        finish();
         return;
       }
 
@@ -74,32 +87,58 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         reference: initRes.reference,
         metadata: { plan: planId, user_id: user.id },
         onCancel: () => {
-          setLoading(false);
-          toast.info("Payment cancelled");
+          if (settled) return;
+          settled = true;
+          finish();
+          toast.info("Payment cancelled. Nothing was taken — you can try again when ready.");
         },
         onError: (err: any) => {
+          if (settled) return;
+          settled = true;
           setStatus("failed");
-          toast.error(err?.message || "Payment failed");
-          setLoading(false);
+          finish();
+          toast.error(err?.message || "Payment failed. Nothing was taken — please try again.");
         },
         onSuccess: async (res: any) => {
+          settled = true;
+          const reference = res.reference || initRes.reference;
+          let v: any = null;
+          let verifyError: any = null;
           try {
-            const v: any = await verify({ data: { reference: res.reference || initRes.reference } });
+            v = await verify({ data: { reference } });
+          } catch (e: any) {
+            // Signal lost while confirming: verify is idempotent server-side
+            // (same reference), so one quiet retry is safe and never re-charges.
+            verifyError = e;
+            await new Promise((r) => setTimeout(r, 1500));
+            try {
+              v = await verify({ data: { reference } });
+              verifyError = null;
+            } catch (e2: any) {
+              verifyError = e2;
+            }
+          }
+          try {
             if (v?.status === "success" || v?.mock) {
               setStatus("success");
               toast.success(
                 v?.mock ? `Test payment confirmed — ${formatNaira(amountNaira)}` : `Payment confirmed — ${formatNaira(amountNaira)}`,
               );
-              onSuccess?.(res.reference || initRes.reference);
+              onSuccess?.(reference);
+            } else if (verifyError) {
+              // Money may have moved but confirmation did not arrive. Never
+              // invite a second payment: the webhook activates the plan too.
+              setStatus("uncertain");
+              toast.error(
+                `Your payment went through, but we could not confirm it yet because of a connection problem. Please do not pay again — your plan should appear shortly (refresh this page if it does not). Reference: ${reference}`,
+                { duration: 10000 },
+              );
             } else {
               setStatus("failed");
-              toast.error(v?.message || "Payment verification failed");
+              toast.error(v?.message || "Payment could not be confirmed. If money left your account, contact support with your reference.");
             }
-          } catch (e: any) {
-            setStatus("failed");
-            toast.error(e?.message || "Verification failed");
           } finally {
-            setLoading(false);
+            finish();
           }
         },
       });
@@ -110,8 +149,14 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
       }
     } catch (e: any) {
       setStatus("failed");
-      toast.error(e?.message || "Payment failed");
-      setLoading(false);
+      const msg = e?.message || "";
+      const isNetwork = e instanceof TypeError || /fetch|network|load failed/i.test(msg);
+      toast.error(
+        isNetwork
+          ? "No connection right now — nothing was charged. Check your internet and try again."
+          : msg || "Payment failed. Nothing was taken — please try again.",
+      );
+      finish();
     }
   }
 
@@ -119,7 +164,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
     <div className={cn("inline-flex flex-col gap-2", className)}>
       <Button
         onClick={handlePay}
-        disabled={loading}
+        disabled={loading || status === "success" || status === "uncertain"}
         size={size}
         className={cn(
           "group relative overflow-hidden transition-all duration-200",
@@ -139,6 +184,11 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
           <>
             <CheckCircle2 className="h-4 w-4" />
             Paid ✓
+          </>
+        ) : status === "uncertain" ? (
+          <>
+            <Clock className="h-4 w-4" />
+            Payment sent — confirming, please don’t pay again
           </>
         ) : status === "failed" ? (
           <>
