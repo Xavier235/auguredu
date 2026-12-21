@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { resolveAvatarUrls } from "@/lib/avatar";
 import { RoleBadge } from "@/components/chat-ui";
 import { isUserActive, presenceLabel } from "@/lib/presence";
+import { fetchDmPeerProfiles } from "@/lib/dm-peer-profiles";
 import { resolveRole } from "@/lib/roles";
 import {
   BookOpen,
@@ -283,7 +284,7 @@ function writeSet(key: string, values: Set<string>) {
 }
 
 function personLabel(p: Person) {
-  return p.display_name || p.department || p.school || "Campus student";
+  return p.display_name || (p.username ? "@" + p.username : null) || p.department || p.school || "Campus student";
 }
 
 function personMeta(p: Person) {
@@ -416,6 +417,17 @@ function CampusPage() {
       const { data: peerPublic } = await supabase.from("profiles").select("id, display_name, username, avatar_url, last_seen_at").in("id", [...missingPeerIds, ...mergedPeople.map((pp) => pp.user_id)].filter(Boolean).slice(0, 301));
       const peerPublicById = new Map<string, PublicProfile>();
       for (const row of ((peerPublic ?? []) as any[])) { peerPublicById.set(row.id, row); publicById.set(row.id, row); }
+      // Scoped DM-peer read (Debola chose "Show their name + online in
+      // DM"): a missing peer who is not discoverable cannot be read
+      // from profiles at all, so read the dm_peer_profiles view, which
+      // returns header columns only for people this caller already
+      // DMs with. This stays inside the DM-peer merge only -- People
+      // search below still queries profiles alone.
+      const dmPeerById = await fetchDmPeerProfiles(missingPeerIds);
+      for (const pid of missingPeerIds) {
+        const scoped = dmPeerById.get(pid);
+        if (scoped) { peerPublicById.set(pid, scoped as PublicProfile); publicById.set(pid, scoped as PublicProfile); }
+      }
       const peerStudyById = new Map<string, any>();
       for (const row of ((peerStudy ?? []) as any[])) peerStudyById.set(row.user_id, row);
       for (const pid of missingPeerIds) {

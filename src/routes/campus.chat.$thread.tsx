@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { pageMeta, canonical } from "@/lib/seo";
 import { toast } from "sonner";
 import { resolveRole, type Role } from "@/lib/roles";
+import { fetchDmPeerProfiles, dmPeerLabel } from "@/lib/dm-peer-profiles";
 
 export const Route = createFileRoute("/campus/chat/$thread")({
   head: ({ params }: { params: { thread: string } }) => ({
@@ -107,9 +108,20 @@ function CampusThreadPage() {
             .select("id, display_name, username, avatar_url, subscription_tier, last_seen_at")
             .eq("id", parsed.id)
             .maybeSingle();
-          const p = data as PublicProfile | null;
+          let p = data as PublicProfile | null;
+          // Scoped DM-peer fallback (Debola chose "Show their name +
+          // online in DM"): when profiles RLS returns no row because
+          // this peer is not discoverable, read the dm_peer_profiles
+          // view, which allows header columns only for an existing DM
+          // pair with the signed-in caller. Role keeps its Student
+          // default here: the scoped view carries no tier column.
+          if (!p) {
+            const scopedById = await fetchDmPeerProfiles([parsed.id]);
+            const scoped = scopedById.get(parsed.id);
+            if (scoped) p = scoped as PublicProfile;
+          }
           if (alive) {
-            setPeerLabel(p?.display_name || (p?.username ? `@${p.username}` : "Campus student"));
+            setPeerLabel(dmPeerLabel(p));
             setPeerUsername(p?.username ?? undefined);
             setPeerAvatarUrl(p?.avatar_url ?? null);
             setPeerLastSeenAt(p?.last_seen_at ?? null);
@@ -165,6 +177,28 @@ function CampusThreadPage() {
     return () => {
       alive = false;
     };
+  }, [user?.id, thread]);
+
+  // Keep a DM peer's presence honest while this thread stays open. The
+  // realtime subscription in DirectChat listens on profiles, which
+  // never delivers a non-discoverable peer's row; re-read the scoped
+  // DM-peer view on a slow tick instead. DM threads only, never touch
+  // group headers (groups show no presence line).
+  useEffect(() => {
+    if (!user || !parsed || parsed.kind !== "dm" || parsed.id === user.id) return;
+    const peerId = parsed.id;
+    const timer = setInterval(async () => {
+      try {
+        const scopedById = await fetchDmPeerProfiles([peerId]);
+        const scoped = scopedById.get(peerId);
+        if (!scoped) return;
+        setPeerLabel(dmPeerLabel(scoped));
+        setPeerUsername(scoped.username ?? undefined);
+        setPeerAvatarUrl(scoped.avatar_url ?? null);
+        setPeerLastSeenAt(scoped.last_seen_at ?? null);
+      } catch {}
+    }, 30000);
+    return () => clearInterval(timer);
   }, [user?.id, thread]);
 
   async function joinGroup() {
