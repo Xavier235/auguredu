@@ -695,6 +695,12 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 .augur-otp-pop { display: inline-block; animation: augur-otp-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .augur-otp-error [data-augur-otp-slot] { border-color: var(--color-destructive); box-shadow: 0 0 0 1px var(--color-destructive); }
 
+/* Admin stat cards (reference 51 pattern, AugurEdu own light CSS): a gentle
+   lift on hover only. The value is always fully readable without hover, and
+   everything is still under prefers-reduced-motion below. */
+.augur-stat-card { transition: transform .2s cubic-bezier(0.22,1,0.36,1), box-shadow .2s cubic-bezier(0.22,1,0.36,1); }
+@media (hover: hover) { .augur-stat-card:hover { transform: translateY(-5px); } }
+
 @keyframes augur-number-pop {
   0% { transform: perspective(300px) rotateX(0deg) scale(1); }
   40% { transform: perspective(300px) rotateX(-18deg) scale(1.18); }
@@ -727,6 +733,8 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
+  .augur-stat-card { transition: none; }
+  .augur-stat-card:hover { transform: none; }
   .augur-confetti-piece { opacity: 0; }
   .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }
 }

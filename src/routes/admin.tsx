@@ -108,11 +108,13 @@ function AdminPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((c) => (
-            <div key={c.label} className="glass rounded-3xl p-5">
-              <c.icon className="h-5 w-5 text-primary" />
-              <div className="mt-3 text-xs text-muted-foreground">{c.label}</div>
-              <div className="mt-1 font-display text-2xl font-bold">{c.value}</div>
-              <div className="text-[11px] text-muted-foreground">{c.sub}</div>
+            <div key={c.label} className="glass augur-stat-card rounded-3xl p-5">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary"><c.icon className="h-5 w-5" /></span>
+                <div className="min-w-0 text-xs text-muted-foreground">{c.label}</div>
+              </div>
+              <div className="mt-3 font-display text-3xl font-bold leading-tight [overflow-wrap:anywhere]">{c.value}</div>
+              <div className="mt-1 text-[11px] text-muted-foreground">{c.sub}</div>
             </div>
           ))}
         </div>
