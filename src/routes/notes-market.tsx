@@ -83,6 +83,8 @@ type Listing = {
   attachmentName?: string | null;
   contentHash?: string | null;
   fileHash?: string | null;
+  sellerVerifiedStudent?: boolean;
+  sellerPremium?: boolean;
 };
 
 // Duplicate-note check: literally identical (same title + same content, or
@@ -384,6 +386,8 @@ function rowToListing(r: any): Listing {
     attachmentName: (r.attachment_name ?? null) as string | null,
     contentHash: (r.content_hash ?? null) as string | null,
     fileHash: (r.file_hash ?? null) as string | null,
+    sellerVerifiedStudent: !!r.seller_verified_student,
+    sellerPremium: !!r.seller_is_premium,
   };
 }
 
@@ -398,11 +402,37 @@ function listingToRow(l: Listing, userId: string, sellerName: string) {
   };
 }
 
-async function fetchShared(): Promise<{ ok: boolean; rows: Listing[] }> {
+// Column-level fix (21 Dec 2026): the public board reads ONLY safe columns
+// through notes_market_public (approved rows, no seller_id / file path /
+// review internals / hashes). A signed-in seller's own rows (incl. pending)
+// come separately from notes_market_mine. Fallbacks keep the page working
+// before the SQL migration has been applied.
+const TABLE_SAFE_COLS = "id,seller_name,title,course_code,subject,exam_board,description,content,price_naira,verified,created_at,cover_url,review_status";
+const PUBLIC_VIEW_COLS = TABLE_SAFE_COLS + ",is_own,seller_verified_student,seller_is_premium";
+
+async function fetchShared(userId?: string | null): Promise<{ ok: boolean; rows: Listing[] }> {
   try {
-    const { data, error } = await supabase.from("notes_market_listings").select("*").order("created_at", { ascending: false }).limit(100);
-    if (error || !data) return { ok: false, rows: [] };
-    return { ok: true, rows: (data as any[]).map(rowToListing) };
+    let data: any[] | null = null;
+    const pub = await supabase.from("notes_market_public").select(PUBLIC_VIEW_COLS).order("created_at", { ascending: false }).limit(100);
+    if (!pub.error && pub.data) data = pub.data as any[];
+    if (!data) {
+      const fb = await supabase.from("notes_market_listings").select(TABLE_SAFE_COLS).order("created_at", { ascending: false }).limit(100);
+      if (fb.error || !fb.data) return { ok: false, rows: [] };
+      data = fb.data as any[];
+    }
+    const byId = new Map<string, Listing>();
+    for (const r of data) { const l = rowToListing(r); byId.set(l.id, l); }
+    if (userId) {
+      let mine: any[] | null = null;
+      const mv = await supabase.from("notes_market_mine").select("*").eq("seller_id", userId);
+      if (!mv.error && mv.data) mine = mv.data as any[];
+      if (!mine) {
+        const mf = await supabase.from("notes_market_listings").select("*").eq("seller_id", userId);
+        if (!mf.error && mf.data) mine = mf.data as any[];
+      }
+      for (const r of mine ?? []) { const l = rowToListing(r); byId.set(l.id, l); }
+    }
+    return { ok: true, rows: [...byId.values()] };
   } catch {
     return { ok: false, rows: [] };
   }
@@ -625,7 +655,7 @@ function NotesMarketPage() {
         } catch { /* ignore */ }
       }
 
-      const shared = await fetchShared();
+      const shared = await fetchShared(user?.id);
       if (cancelled) return;
       setSharedChecked(true);
 
@@ -650,9 +680,10 @@ function NotesMarketPage() {
               const toPush = local.filter((l) => !l.id.startsWith("seed-") && !fingerprints.has(`${l.title}|${l.courseCode}|${l.content.slice(0, 80)}`));
               if (toPush.length) {
                 const payload = toPush.map((l) => listingToRow(l, user.id, sellerName));
-                const { data: inserted, error } = await supabase.from("notes_market_listings").insert(payload).select("*");
+                const { data: inserted, error } = await supabase.from("notes_market_listings").insert(payload).select(TABLE_SAFE_COLS);
                 if (!error && inserted) {
-                  rows = [...(inserted as any[]).map(rowToListing), ...rows];
+                  const localByKey = new Map(toPush.map((l) => [`${l.title}|${l.courseCode}`, l]));
+                  rows = [...(inserted as any[]).map((r) => { const row = rowToListing(r); const loc = localByKey.get(`${row.title}|${row.courseCode}`); return loc ? { ...row, sellerId: loc.sellerId, attachmentPath: loc.attachmentPath ?? row.attachmentPath, attachmentName: loc.attachmentName ?? row.attachmentName, contentHash: loc.contentHash ?? row.contentHash, fileHash: loc.fileHash ?? row.fileHash, reviewNote: loc.reviewNote ?? row.reviewNote } : row; }), ...rows];
                 }
               }
               // Purchases: push local owned ids that match shared listings.
@@ -714,7 +745,7 @@ function NotesMarketPage() {
     setReviewing(id);
     try {
       const r: any = await reviewNowFn({ data: { id } });
-      const shared = await fetchShared();
+      const shared = await fetchShared(user?.id);
       if (shared.ok) { setListings(shared.rows); setUsingSupabase(true); saveLocal(shared.rows); }
       if (r?.status === "approved") {
         // Fulfill any matching campus note request (best-effort)
@@ -1112,9 +1143,9 @@ function NotesMarketPage() {
           mine.attachmentPath = path; mine.attachmentName = pickedFile.name;
         }
         const { data: inserted, error } = await supabase.from("notes_market_listings")
-          .insert(listingToRow(mine, user.id, sellerName)).select("*").maybeSingle();
+          .insert(listingToRow(mine, user.id, sellerName)).select(TABLE_SAFE_COLS).maybeSingle();
         if (!error && inserted) {
-          const row = rowToListing(inserted);
+          const row: Listing = { ...mine, ...rowToListing(inserted), sellerId: user.id, attachmentPath: mine.attachmentPath ?? null, attachmentName: mine.attachmentName ?? null, contentHash: mine.contentHash ?? null, fileHash: mine.fileHash ?? null, reviewNote: mine.reviewNote ?? null };
           const next = [row, ...listings].slice(0, 100);
           setListings(next);
           saveLocal(next);
@@ -1145,7 +1176,7 @@ function NotesMarketPage() {
     if (!user) { alert("Sign in first, then migrate."); return; }
     setMigrating(true);
     try {
-      const shared = await fetchShared();
+      const shared = await fetchShared(user?.id);
       if (!shared.ok) {
         alert("Shared tables are not live yet. Run the SQL file in Supabase SQL Editor, then tap Migrate again.");
         return;
@@ -1159,8 +1190,11 @@ function NotesMarketPage() {
       const toPush = local.filter((l) => !l.id.startsWith("seed-") && !fingerprints.has(`${l.title}|${l.courseCode}|${l.content.slice(0, 80)}`));
       if (toPush.length) {
         const { data: inserted, error } = await supabase.from("notes_market_listings")
-          .insert(toPush.map((l) => listingToRow(l, user.id, sellerName))).select("*");
-        if (!error && inserted) rows = [...(inserted as any[]).map(rowToListing), ...rows];
+          .insert(toPush.map((l) => listingToRow(l, user.id, sellerName))).select(TABLE_SAFE_COLS);
+        if (!error && inserted) {
+          const localByKey = new Map(toPush.map((l) => [`${l.title}|${l.courseCode}`, l]));
+          rows = [...(inserted as any[]).map((r) => { const row = rowToListing(r); const loc = localByKey.get(`${row.title}|${row.courseCode}`); return loc ? { ...row, sellerId: loc.sellerId, attachmentPath: loc.attachmentPath ?? row.attachmentPath, attachmentName: loc.attachmentName ?? row.attachmentName, contentHash: loc.contentHash ?? row.contentHash, fileHash: loc.fileHash ?? row.fileHash, reviewNote: loc.reviewNote ?? row.reviewNote } : row; }), ...rows];
+        }
       }
       const localOwned = loadOwned();
       const sharedIds = new Set(rows.map((r) => r.id));
@@ -1298,8 +1332,11 @@ function NotesMarketPage() {
   };
 
   const sellerVerifiedInfo = (l: Listing): { how: string } | null => {
+    if (isDemoListing(l)) return null;
+    if (l.sellerVerifiedStudent) return { how: "student" };
+    if (l.sellerPremium) return { how: "premium" };
     const sid = l.sellerId;
-    if (isDemoListing(l) || !sid) return null;
+    if (!sid) return null;
     if (user && sid === user.id && effectiveSellerVerified) return { how: "premium" };
     const m = sellerMarks[sid];
     if (!m) return null;
