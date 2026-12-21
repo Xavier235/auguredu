@@ -8,6 +8,7 @@ import { BookOpen, Upload, Search, BadgeCheck, Download, CreditCard, Loader2, X,
 import { supabase } from "@/integrations/supabase/client";
 import { isAdmin } from "@/lib/admin.functions";
 import { reviewSubmittedNote } from "@/lib/notes-review.functions";
+import { getNoteAttachmentUrl } from "@/lib/notes-attachment.functions";
 import { verifyPointsPurchasePayment, verifyNotePurchasePayment } from "@/lib/paystack.functions";
 import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
@@ -346,17 +347,32 @@ function saveOwned(o: Record<string, boolean>) {
   try { localStorage.setItem(OWN_KEY, JSON.stringify(o)); } catch { /* ignore */ }
 }
 
-async function downloadText(l: Listing) {
+async function downloadText(l: Listing, resolveAttachmentUrl?: (listingId: string) => Promise<string | null>) {
+  const openSigned = (url: string, name?: string | null) => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name ?? l.title;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.click();
+  };
   if (l.attachmentPath) {
     try {
       const { data, error } = await supabase.storage.from("note-attachments").createSignedUrl(l.attachmentPath, 300);
       if (!error && data?.signedUrl) {
-        const a = document.createElement("a");
-        a.href = data.signedUrl;
-        a.download = l.attachmentName ?? l.title;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.click();
+        openSigned(data.signedUrl, l.attachmentName);
+        return;
+      }
+    } catch { /* fall through to the server-checked link below */ }
+  }
+  // Buyers never see attachment_path (the public view hides it), so ask the
+  // server for a signed link instead. It only answers for the seller, the
+  // admin, a free approved note, or a student with a paid purchase.
+  if (resolveAttachmentUrl && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(l.id)) {
+    try {
+      const url = await resolveAttachmentUrl(l.id);
+      if (url) {
+        openSigned(url, l.attachmentName);
         return;
       }
     } catch { /* fall through to text download */ }
@@ -739,6 +755,16 @@ function NotesMarketPage() {
 
   // Oga AI review runner: ask the server to read one pending note now.
   const reviewNowFn = useServerFn(reviewSubmittedNote);
+  const noteAttachmentFn = useServerFn(getNoteAttachmentUrl);
+  const downloadNote = (l: Listing) =>
+    downloadText(l, async (listingId) => {
+      try {
+        const r: any = await noteAttachmentFn({ data: { listingId } });
+        return (r?.url as string | null) ?? null;
+      } catch {
+        return null;
+      }
+    });
   const verifyPointsFn = useServerFn(verifyPointsPurchasePayment);
   const verifyNoteFn = useServerFn(verifyNotePurchasePayment);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -818,10 +844,10 @@ function NotesMarketPage() {
       : `${prefix}-${user?.id ?? "guest"}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   const buyWithPoints = async (l: Listing) => {
-    if (isAdminUser) { downloadText(l); return; }
+    if (isAdminUser) { void downloadNote(l); return; }
     if (!user) { alert("Please sign in to buy with points."); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); return; }
-    if (owned[l.id]) { downloadText(l); return; }
+    if (owned[l.id]) { void downloadNote(l); return; }
     if (l.sellerId && l.sellerId === user.id) { alert("This is your own note — it is already yours."); return; }
     const ptsCost = pointsForNaira(l.priceNaira);
     if (wallet.points < ptsCost) { alert(`Not enough points — you have ${fmtPts(wallet.points)}, this note is ${fmtPts(ptsCost)} (1 pt = ₦1). Free: 2,000-pt starter + 300/mo. Basic: 1,500/mo. Premium: 2,500/mo.`); return; }
@@ -1247,7 +1273,7 @@ function NotesMarketPage() {
   };
 
   const buy = async (l: Listing) => {
-    if (isAdminUser) { downloadText(l); return; }
+    if (isAdminUser) { void downloadNote(l); return; }
     if (l.priceNaira <= 0) { markOwned(l.id); await recordPurchase(l.id, 0); return; }
     if (buyInFlight.current) return;
     if (!user) { alert("Please sign in to pay with Paystack."); return; }
@@ -1716,7 +1742,7 @@ function NotesMarketPage() {
                     {(l.reviewStatus ?? "approved") !== "approved" ? (
                       <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-xs font-semibold text-muted-foreground">{(l.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI" : "Not live — needs changes"}</span>
                     ) : isOwned ? (
-                      <button onClick={() => void downloadText(l)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground"><Download className="h-3.5 w-3.5" /> Download</button>
+                      <button onClick={() => void downloadNote(l)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
                       <>
                         <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} {paying === l.id ? (notePayPhase === "confirming" ? "Confirming your payment…" : "Starting payment…") : `Buy for ${formatNairaShort(l.priceNaira)}`}</button>
@@ -1817,7 +1843,7 @@ function NotesMarketPage() {
                 {(selected.reviewStatus ?? "approved") !== "approved" ? (
                   <span className="inline-flex min-h-[44px] items-center rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground">{(selected.reviewStatus ?? "approved") === "pending_review" ? "Waiting for Oga AI review" : "Not live — needs changes"}</span>
                 ) : (selected.priceNaira <= 0 || owned[selected.id] || (user && groupShares[selected.id]?.sharedWith.includes(user.id))) ? (
-                  <button onClick={() => void downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
+                  <button onClick={() => void downloadNote(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
                   <>
                     <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {paying === selected.id ? (notePayPhase === "confirming" ? "Confirming your payment…" : "Starting payment…") : `Buy for ${formatNairaShort(selected.priceNaira)}`}</button>
