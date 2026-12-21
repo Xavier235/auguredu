@@ -11,8 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, CalendarClock, Play, Database, UserRound, Palette, MessageSquareText, Scale, LifeBuoy, Cookie } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, ArrowLeft, Users, BellRing, CalendarClock, Play, Database, UserRound, Palette, MessageSquareText, Scale, LifeBuoy, Cookie, Trash2 } from "lucide-react";
 import { SETTINGS_SECTIONS, settingsSectionHref } from "@/lib/settings-sections";
+import { deleteMyAccount } from "@/lib/account-deletion.functions";
+import { isDeletionConfirmed } from "@/lib/account-deletion";
 
 // Below-the-fold sections load as their own chunks, so the first settings
 // paint does not wait on the study catalogue, OTP inputs or push helpers.
@@ -59,6 +61,8 @@ function SettingsPage() {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Profile basics (profiles table row) — same fields and save path as /profile.
   const [profileForm, setProfileForm] = useState({ display_name: "", username: "", level: "", bio: "" });
@@ -165,6 +169,20 @@ function SettingsPage() {
   const doSignOut = async () => {
     await signOut();
     navigate({ to: "/" });
+  };
+
+  const deleteAccount = async () => {
+    if (deletingAccount || !isDeletionConfirmed(deleteText)) return;
+    setDeletingAccount(true);
+    try {
+      await deleteMyAccount({ data: { confirmation: deleteText } });
+      try { await signOut(); } catch {}
+      toast.success("Your account and your AugurEdu data are deleted.");
+      navigate({ to: "/auth" });
+    } catch (err: any) {
+      toast.error(err?.message || "Could not delete your account. Please try again, or email support from your account email.");
+      setDeletingAccount(false);
+    }
   };
 
   const replayTutorial = () => {
@@ -527,7 +545,8 @@ function SettingsPage() {
             <p className="mt-1 text-sm text-muted-foreground">
               Delete saved predictions from your{" "}
               <Link to="/profile" className="underline underline-offset-4 hover:text-foreground">profile</Link>.
-              To delete your account and its data, email support from your account email — see{" "}
+              To delete your account and its data yourself, use the permanent delete box just below.
+              If anything goes wrong there, email support from your account email — see{" "}
               <Link to="/help" className="underline underline-offset-4 hover:text-foreground">Help &amp; contact</Link>.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -537,6 +556,37 @@ function SettingsPage() {
               <Button variant="outline" className="min-h-11" asChild>
                 <Link to="/help">Help &amp; contact</Link>
               </Button>
+            </div>
+            <div className="mt-6 rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
+              <h3 className="flex items-center gap-2 font-display text-base font-semibold text-destructive">
+                <Trash2 className="h-4 w-4" /> Delete account permanently
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This removes your sign-in and your AugurEdu data — profile, predictions, chats,
+                notes you sell, wallet, points and files you uploaded. This cannot be undone.
+                To confirm, type <strong>DELETE</strong> below, then tap the red button.
+              </p>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Input
+                  id="delete-confirm"
+                  aria-label="Type DELETE to confirm account deletion"
+                  value={deleteText}
+                  onChange={(e) => setDeleteText(e.target.value)}
+                  placeholder="Type DELETE"
+                  autoComplete="off"
+                  className="h-11 sm:max-w-56"
+                  disabled={deletingAccount}
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="min-h-11"
+                  disabled={!isDeletionConfirmed(deleteText) || deletingAccount}
+                  onClick={deleteAccount}
+                >
+                  {deletingAccount ? "Deleting…" : "Delete my account"}
+                </Button>
+              </div>
             </div>
           </section>
 
