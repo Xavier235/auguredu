@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import {
+  RESTING_TILT,
   estimatePointerVelocity,
   formatTiltTransform,
   formatTranslateTransform,
@@ -10,6 +11,7 @@ import {
   retargetSpring,
   stepSpring,
   tiltTargetFromPointer,
+  tiltTargetFromViewport,
   type PointerSample,
   type SpringValue,
 } from "@/lib/motion";
@@ -188,16 +190,22 @@ export function PoppyFx() {
       });
     }
 
-    // Live 3D tilt for marked surfaces: follows the pointer (hover) or a
-    // pressed finger (touch), springs back flat on release, keeps its
-    // speed when reversed mid-move, and only runs while on screen.
+    // Live 3D tilt for marked surfaces. 21 Dec fix (Debola: "I can't see
+    // any 3D effects on the home screen"): the old version was flat at rest
+    // and only tilted while a finger/mouse was pressed, springing flat the
+    // instant it lifted or a scroll cancelled the touch — so on a phone it
+    // was effectively invisible. Now: CSS gives a resting lean + layered
+    // shadow (see styles.css), JS adds scroll-linked lean while simply
+    // scrolling, and pointer/touch tilt is stronger (9deg) and settles
+    // back to the scroll/resting pose — never flat. All handlers passive,
+    // so scroll and taps are never blocked.
     function attachTilt(el: HTMLElement) {
       if (el.dataset.augurTiltInit) return;
       el.dataset.augurTiltInit = "1";
       let rotX: SpringValue = { value: 0, velocity: 0 };
       let rotY: SpringValue = { value: 0, velocity: 0 };
-      let targetX = 0;
-      let targetY = 0;
+      let targetX = RESTING_TILT.rotateX;
+      let targetY = RESTING_TILT.rotateY;
       let raf = 0;
       let lastTs = 0;
       let visible = false;
@@ -207,6 +215,8 @@ export function PoppyFx() {
       };
       const atRest = () =>
         isSpringAtRest(rotX, targetX, 0.01, 0.01) && isSpringAtRest(rotY, targetY, 0.01, 0.01);
+      const isRestingTarget = () =>
+        Math.abs(targetX - RESTING_TILT.rotateX) < 0.01 && Math.abs(targetY - RESTING_TILT.rotateY) < 0.01;
       const loop = (ts: number) => {
         raf = 0;
         if (!visible || document.hidden) {
@@ -221,7 +231,10 @@ export function PoppyFx() {
         if (atRest()) {
           rotX = { value: targetX, velocity: 0 };
           rotY = { value: targetY, velocity: 0 };
-          if (targetX === 0 && targetY === 0) {
+          if (isRestingTarget()) {
+            // Clearing the inline transform hands back to the CSS resting
+            // pose (same lean + layered shadow), which also survives any
+            // GSAP reveal clearProps on the same element.
             el.style.transform = "";
           } else {
             paint();
@@ -240,22 +253,22 @@ export function PoppyFx() {
           raf = requestAnimationFrame(loop);
         }
       };
-      const resetTarget = () => {
-        rotX = retargetSpring(rotX, 0);
-        rotY = retargetSpring(rotY, 0);
-        targetX = 0;
-        targetY = 0;
+      const setTarget = (next: { rotateX: number; rotateY: number }) => {
+        const resolved = resolveTiltTarget(next, reduced);
+        rotX = retargetSpring(rotX, resolved.rotateX);
+        rotY = retargetSpring(rotY, resolved.rotateY);
+        targetX = resolved.rotateX;
+        targetY = resolved.rotateY;
         kick();
       };
+      const scrollTarget = () =>
+        tiltTargetFromViewport(el.getBoundingClientRect(), window.innerHeight, 4);
+      // Back to the live scroll/resting pose — never flat.
+      const resetTarget = () => setTarget(scrollTarget());
       const trackPointer = (e: PointerEvent) => {
         const rect = el.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const target = resolveTiltTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 6), reduced);
-        rotX = retargetSpring(rotX, target.rotateX);
-        rotY = retargetSpring(rotY, target.rotateY);
-        targetX = target.rotateX;
-        targetY = target.rotateY;
-        kick();
+        setTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 9));
       };
       const onMove = (e: PointerEvent) => {
         const fineKind = e.pointerType === "mouse" || e.pointerType === "pen";
@@ -275,7 +288,12 @@ export function PoppyFx() {
         resetTarget();
       };
       const onLeave = () => {
+        pressing = false;
         resetTarget();
+      };
+      const onScroll = () => {
+        if (pressing) return;
+        setTarget(scrollTarget());
       };
       const observer = new IntersectionObserver(
         (entries) => {
@@ -286,16 +304,18 @@ export function PoppyFx() {
             lastTs = 0;
             return;
           }
-          kick();
+          if (!pressing) setTarget(scrollTarget());
+          else kick();
         },
         { threshold: 0.05 },
       );
       observer.observe(el);
-      el.addEventListener("pointermove", onMove);
-      el.addEventListener("pointerdown", onDown);
-      el.addEventListener("pointerup", onUp);
-      el.addEventListener("pointercancel", onUp);
-      el.addEventListener("pointerleave", onLeave);
+      el.addEventListener("pointermove", onMove, { passive: true });
+      el.addEventListener("pointerdown", onDown, { passive: true });
+      el.addEventListener("pointerup", onUp, { passive: true });
+      el.addEventListener("pointercancel", onUp, { passive: true });
+      el.addEventListener("pointerleave", onLeave, { passive: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
       cleanups.push(() => {
         observer.disconnect();
         el.removeEventListener("pointermove", onMove);
@@ -303,6 +323,7 @@ export function PoppyFx() {
         el.removeEventListener("pointerup", onUp);
         el.removeEventListener("pointercancel", onUp);
         el.removeEventListener("pointerleave", onLeave);
+        window.removeEventListener("scroll", onScroll);
         if (raf) cancelAnimationFrame(raf);
         el.style.transform = "";
         el.style.willChange = "";

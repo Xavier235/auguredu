@@ -13,6 +13,8 @@ import {
   stepExponential,
   stepSpring,
   tiltTargetFromPointer,
+  tiltTargetFromViewport,
+  RESTING_TILT,
   type PointerSample,
   type SpringValue,
 } from "./motion";
@@ -168,6 +170,34 @@ describe("pointer velocity", () => {
   it("returns zero for empty or single samples", () => {
     expect(estimatePointerVelocity([], 100)).toEqual({ x: 0, y: 0 });
     expect(estimatePointerVelocity(samples.slice(0, 1), 100)).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("resting and scroll-linked tilt (home 3D visibility, 21 Dec)", () => {
+  it("resting pose is a visible lean, never flat", () => {
+    expect(RESTING_TILT.rotateX).not.toBe(0);
+    expect(RESTING_TILT.rotateY).not.toBe(0);
+    expect(Math.abs(RESTING_TILT.rotateX)).toBeLessThanOrEqual(4);
+    expect(Math.abs(RESTING_TILT.rotateY)).toBeLessThanOrEqual(4);
+  });
+
+  it("scroll tilt changes as the card moves through the viewport", () => {
+    const top = tiltTargetFromViewport({ left: 0, top: 0, width: 100, height: 100 }, 800, 4);
+    const mid = tiltTargetFromViewport({ left: 0, top: 350, width: 100, height: 100 }, 800, 4);
+    const bot = tiltTargetFromViewport({ left: 0, top: 700, width: 100, height: 100 }, 800, 4);
+    expect(top.rotateX).toBeGreaterThan(mid.rotateX);
+    expect(mid.rotateX).toBeGreaterThan(bot.rotateX);
+    expect(top.rotateY).toBe(RESTING_TILT.rotateY);
+  });
+
+  it("scroll tilt clamps far off-screen and falls back to resting on bad viewport", () => {
+    expect(tiltTargetFromViewport({ left: 0, top: -9999, width: 10, height: 10 }, 800, 4).rotateX).toBeCloseTo(RESTING_TILT.rotateX + 4);
+    expect(tiltTargetFromViewport({ left: 0, top: 0, width: 10, height: 10 }, 0)).toEqual(RESTING_TILT);
+    expect(tiltTargetFromViewport({ left: 0, top: 0, width: 10, height: 10 }, Number.NaN)).toEqual(RESTING_TILT);
+  });
+
+  it("a stronger touch tilt stays clamped to its max", () => {
+    expect(tiltTargetFromPointer(300, 100, { left: 100, top: 50, width: 200, height: 100 }, 9)).toEqual({ rotateX: 0, rotateY: 9 });
   });
 });
 

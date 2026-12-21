@@ -219,6 +219,34 @@ export function formatTiltTransform(tilt: TiltTarget, perspectivePx: number = 90
   );
 }
 
+/** Resting pose for tilted surfaces: a small, always-visible lean so the
+ * 3D depth is there at rest (Debola, 21 Dec: "I can't see any 3D effects
+ * on the home screen" — the old pose was flat at rest and only tilted
+ * while pressed). CSS [data-augur-tilt] mirrors this exact pose, so the
+ * depth shows even before/without JS, and reduced-motion keeps a layered
+ * shadow instead of any transform. */
+export const RESTING_TILT: TiltTarget = { rotateX: 2.5, rotateY: -2 };
+
+/**
+ * Scroll-linked tilt: as a card travels through the viewport its lean
+ * changes, so the 3D is live while simply scrolling on a phone (no press
+ * or hover needed). Element near the top leans back furthest; near the
+ * bottom it settles past flat. Always includes the resting lean.
+ */
+export function tiltTargetFromViewport(
+  rect: TiltRect,
+  viewportHeight: number,
+  maxTiltDegrees: number = 4,
+): TiltTarget {
+  if (!viewportHeight || !Number.isFinite(viewportHeight) || viewportHeight <= 0) {
+    return { ...RESTING_TILT };
+  }
+  const max = Number.isFinite(maxTiltDegrees) ? Math.abs(maxTiltDegrees) : 4;
+  const centre = rect.top + rect.height / 2;
+  const ny = clampRange((centre / viewportHeight) * 2 - 1, -1, 1);
+  return { rotateX: RESTING_TILT.rotateX - ny * max + 0, rotateY: RESTING_TILT.rotateY + 0 };
+}
+
 export function formatTranslateTransform(x: number, y: number): string {
   return "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0px)";
 }

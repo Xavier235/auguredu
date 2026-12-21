@@ -109,7 +109,7 @@ export function QuestsCard() {
 
   return (
     <section aria-label="Daily quests" className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
-      <div className={`${cardBox} border-violet-500/25`}>
+      <div data-augur-tilt="" className={`${cardBox} border-violet-500/25`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Daily quests</p>

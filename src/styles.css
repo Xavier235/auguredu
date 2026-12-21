@@ -244,7 +244,15 @@
     transform-style: preserve-3d;
   }
   .tilt-card:hover { transform: translateY(-6px) rotateX(2deg) rotateY(-2deg); }
-  [data-augur-tilt] { transform-style: preserve-3d; }
+  [data-augur-tilt] {
+    transform-style: preserve-3d;
+    /* Resting 3D depth (21 Dec fix): visible lean + layered shadow at rest,
+       so depth shows in a still screenshot and on a real phone without any
+       press/hover. JS springs override transform while interacting and
+       clear it back to this pose at rest. Mirrors RESTING_TILT in motion.ts. */
+    transform: perspective(900px) rotateX(2.5deg) rotateY(-2deg);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  }
   .header-glow-line { /* sticky header is the positioned ancestor for the ::after glow */ }
   .header-glow-line::after {
     content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px;
@@ -316,7 +324,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .animate-pulse, .animate-spin { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
   .tilt-card { transition: none; }
-  [data-augur-tilt] { transform: none !important; }
+  [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
   .card-lift:hover, .card-lift:active, .btn-press:active { transform: none; }
   html { scroll-behavior: auto; }
 }
@@ -945,12 +953,12 @@ html.dark .pop-cta::before {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
   .pop-in, .pop-cta, .pop-cta::before, .pop-ripple, .pop-logo, .space-rule, .header-glow-line::after, .pop-footer::before { animation: none !important; }
   .pop-card:hover { transform: none; }
-  [data-augur-tilt] { transform: none !important; }
+  [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
   .pop-panel { transition: none; }
 }
 html.pop-reduced .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 html.pop-reduced .pop-in, html.pop-reduced .pop-cta, html.pop-reduced .pop-cta::before { animation: none !important; }
-html.pop-reduced [data-augur-tilt] { transform: none !important; }
+html.pop-reduced [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
 @media print {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 }

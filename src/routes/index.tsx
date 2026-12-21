@@ -615,7 +615,7 @@ function GuestHome() {
           <div className="orb orb-brand orb-float -left-20 -top-20 h-60 w-60 sm:h-72 sm:w-72" />
           <div className="orb orb-accent orb-float-slow -right-16 top-28 h-52 w-52 sm:h-64 sm:w-64" />
         </div>
-        <div className="relative mx-auto max-w-3xl text-center" data-reveal>
+        <div className="relative mx-auto max-w-3xl text-center" data-reveal data-augur-tilt="">
           <p className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             Made for Nigerian students
