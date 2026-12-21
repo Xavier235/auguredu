@@ -726,7 +726,7 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-otp-pop, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
   .augur-confetti-piece { opacity: 0; }
   .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }
 }
