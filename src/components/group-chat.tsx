@@ -10,7 +10,6 @@ import { resolveRole, type Role } from "@/lib/roles";
 import { useServerFn } from "@tanstack/react-start";
 import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
 import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
-import { buildGroupChatNotification } from "@/lib/chat-notifications";
 
 type Msg = {
   id: string;
@@ -73,23 +72,10 @@ function StudyRoomPanel({ groupId, userId, senderName, groupName, onPosted }: { 
     setPosting(false);
     if (error) return toast.error(error.message);
     if (data) onPosted?.(data as Msg);
-    // A study-room note is a group chat message too, so other members
-    // get the same contextual chat notification as a normal group
-    // message (21/12). Best-effort: the note is already posted.
-    try {
-      const { data: members } = await (supabase as any)
-        .from("study_group_members")
-        .select("user_id")
-        .eq("group_id", groupId)
-        .neq("user_id", userId);
-      const ids = [...new Set(((members ?? []) as any[]).map((m: any) => m.user_id))].filter(Boolean);
-      if (ids.length) {
-        const note = buildGroupChatNotification({ senderName, groupName, body });
-        await (supabase as any).from("notifications").insert(
-          ids.map((uid: string) => ({ user_id: uid, kind: "chat", ...note, href: `/campus/chat/group-${groupId}` })),
-        );
-      }
-    } catch {}
+    // Member notifications for this note are created by the DB
+    // trigger on study_group_messages (notify_group_message): a
+    // sender cannot insert notifications rows for other members
+    // (RLS auth.uid() = user_id), so no client insert is needed.
     // Posted — clear the shared-notes box (and its saved draft) so the
     // note does not sit in the textbox ready to post again. Failures
     // above return early and keep the text for retry.
@@ -496,27 +482,6 @@ export function GroupChat({
     return out;
   }, [messages, userId]);
 
-  async function notifyMembers(body: string, opts: { hasImage?: boolean; imageName?: string } = {}) {
-    try {
-      const { data: members } = await (supabase as any)
-        .from("study_group_members")
-        .select("user_id")
-        .eq("group_id", groupId)
-        .neq("user_id", userId);
-      const ids = [...new Set(((members ?? []) as any[]).map((m: any) => m.user_id))].filter(Boolean);
-      if (!ids.length) return;
-      const note = buildGroupChatNotification({ senderName, groupName, body, ...opts });
-      await (supabase as any).from("notifications").insert(
-        ids.map((uid: string) => ({
-          user_id: uid,
-          kind: "chat",
-          ...note,
-          href: `/campus/chat/group-${groupId}`,
-        })),
-      );
-    } catch {}
-  }
-
   function onImageSelect(file: File) {
     if (!file.type.startsWith("image/")) {
       toast.error("Choose a photo");
@@ -637,7 +602,7 @@ export function GroupChat({
     setText("");
     clearPendingImage();
     scrollBottom();
-    void notifyMembers(body, { hasImage: Boolean(imageUrl || pendingImage), imageName: pendingImage?.name });
+    // Member notifications: DB trigger notify_group_message.
     // Clear group notification badge for sender (new + legacy hrefs).
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })

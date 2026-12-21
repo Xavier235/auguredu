@@ -152,6 +152,15 @@ describe("campus follows the shared site theme", () => {
     expect(notificationCenter).not.toContain("{n.body &&");
   });
 
+  it("chat notifications are trigger-created, not dead client inserts", () => {
+    // Sender-side inserts into notifications for peers are blocked by
+    // RLS (auth.uid() = user_id) and failed silently in catch{}; the
+    // DB triggers (migration 20261221160000) create DM/group rows
+    // with sender/group title, real preview and deep-link hrefs.
+    expect(directChat).not.toContain('from("notifications").insert');
+    expect(groupChat).not.toContain('from("notifications").insert');
+  });
+
   it("avatar initials keep distinct hues without the old palette", () => {
     expect(campus).toContain("avatarColor");
     expect(campus).toContain("oklch(0.62 0.15 285)");

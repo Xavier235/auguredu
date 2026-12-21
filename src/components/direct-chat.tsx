@@ -8,7 +8,6 @@ import type { Role } from "@/lib/roles";
 import { useServerFn } from "@tanstack/react-start";
 import { checkChatMessage, getMyChatBanStatus } from "@/lib/moderation.functions";
 import { chatBanBannerText, isTextBlockedByModeration, type ChatBanStatus } from "@/lib/moderation";
-import { buildDirectChatNotification } from "@/lib/chat-notifications";
 
 type Msg = { id: string; sender_id: string; recipient_id: string; body: string; image_url?: string | null; created_at: string; read_at?: string | null };
 
@@ -368,23 +367,12 @@ export function DirectChat({
     clearPendingImage();
     setMessages((prev) => [...prev, data as Msg]);
     scrollBottom();
-    // Notify the recipient with a deep-link back to this chat.
-    // Self-DM (notes to self) sends no notification and never counts unread.
-    if (peerId !== userId) {
-      try {
-        await (supabase as any).from("notifications").insert({
-          user_id: peerId,
-          kind: "chat",
-          ...buildDirectChatNotification({
-            senderName,
-            body,
-            hasImage: Boolean(imageUrl || pendingImage),
-            imageName: pendingImage?.name,
-          }),
-          href: `/campus/chat/dm-${userId}`,
-        });
-      } catch {}
-    }
+    // The recipient's notification is created by the DB trigger
+    // (notify_direct_message, migration 20261221160000): a sender
+    // cannot insert a notifications row for the peer (RLS
+    // auth.uid() = user_id), so the old client insert silently
+    // failed and only the trigger row (deep link + preview) lands.
+    // Self-DM skipping lives in the trigger too.
     // Clear notification badge for our own view (new + legacy hrefs).
     try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).in("href", [`/campus/chat/dm-${peerId}`, `/campus#chat-dm-${peerId}`]).is("read_at", null); } catch {}
   }
