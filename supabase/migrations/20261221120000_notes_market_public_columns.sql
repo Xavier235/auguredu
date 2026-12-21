@@ -6,6 +6,49 @@
 -- and narrowed for authenticated to the safe columns only (still enough for
 -- insert-returning in the app). Idempotent -- safe to run more than once.
 
+-- Live table was missing exam_board/cover_url (repo migrations
+-- 20261210130000 / 20261210120000 had not been applied live), so add them
+-- first; the app already reads and writes these columns.
+alter table public.notes_market_listings
+  add column if not exists exam_board text not null default 'university';
+alter table public.notes_market_listings
+  add column if not exists cover_url text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'notes_market_listings_exam_board_check'
+  ) then
+    alter table public.notes_market_listings
+      add constraint notes_market_listings_exam_board_check
+      check (exam_board in ('university', 'jamb', 'waec', 'neco'));
+  end if;
+end $$;
+
+create index if not exists notes_market_listings_exam_board_idx
+  on public.notes_market_listings (exam_board);
+
+update public.notes_market_listings
+set exam_board = 'university'
+where exam_board is null
+   or exam_board not in ('university', 'jamb', 'waec', 'neco');
+
+-- Correct existing demo/seed rows inserted before exam_board existed.
+update public.notes_market_listings
+set exam_board = 'jamb'
+where exam_board = 'university'
+  and (course_code like 'JAMB/%' or title like 'JAMB %');
+
+update public.notes_market_listings
+set exam_board = 'waec'
+where exam_board = 'university'
+  and (course_code like 'WAEC/%' or title like 'WAEC %');
+
+update public.notes_market_listings
+set exam_board = 'neco'
+where exam_board = 'university'
+  and (course_code like 'NECO/%' or title like 'NECO %');
+
 create or replace view public.notes_market_public
 with (security_barrier = true) as
 select
