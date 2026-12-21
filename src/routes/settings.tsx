@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useReplyStyle } from "@/hooks/use-reply-style";
 import { REPLY_STYLES, type ReplyStyle } from "@/lib/reply-style";
 import { Input } from "@/components/ui/input";
+import { DISPLAY_NAME_MAX_LENGTH, isDisplayNameTooLong } from "@/lib/signup-draft";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -95,6 +96,10 @@ function SettingsPage() {
   const saveProfileBasics = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (isDisplayNameTooLong(profileForm.display_name)) {
+      toast.error(`Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer.`);
+      return;
+    }
     const username = profileForm.username.trim().replace(/^@/, "").toLowerCase();
     setUsernameError("");
     if (!/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)) {
@@ -282,7 +287,8 @@ function SettingsPage() {
                     className="h-11"
                     id="display-name"
                     value={profileForm.display_name}
-                    onChange={(e) => setProfileForm({ ...profileForm, display_name: e.target.value })}
+                    maxLength={DISPLAY_NAME_MAX_LENGTH}
+                    onChange={(e) => setProfileForm({ ...profileForm, display_name: e.target.value.slice(0, DISPLAY_NAME_MAX_LENGTH) })}
                     placeholder="Your name"
                     disabled={profileLoading}
                   />

@@ -41,6 +41,7 @@ import { resolveAvatarUrl, uploadAvatar } from "@/lib/avatar";
 import { SORTED_UNIVERSITIES } from "@/lib/universities";
 import { RoleBadge } from "@/components/chat-ui";
 import type { PredictorInput, PredictorResult } from "@/lib/predictor";
+import { DISPLAY_NAME_MAX_LENGTH, isDisplayNameTooLong } from "@/lib/signup-draft";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -172,6 +173,10 @@ function ProfilePage() {
 
   const saveProfile = async () => {
     if (!user) return;
+    if (isDisplayNameTooLong(form.display_name)) {
+      toast.error(`Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer.`);
+      return;
+    }
     const username = (form.username || "").trim().replace(/^@/, "").toLowerCase();
     setUsernameError("");
     if (!/^[a-z0-9][a-z0-9_]{2,23}$/.test(username)) {
@@ -500,7 +505,8 @@ function ProfilePage() {
                 <Input
                   id="dn"
                   value={form.display_name || ""}
-                  onChange={(e) => setForm({ ...form, display_name: e.target.value })}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
+                  onChange={(e) => setForm({ ...form, display_name: e.target.value.slice(0, DISPLAY_NAME_MAX_LENGTH) })}
                   placeholder="Ada Lovelace"
                 />
               </div>

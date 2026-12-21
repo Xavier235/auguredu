@@ -18,6 +18,14 @@ import {
   turnstileGate,
 } from "@/lib/turnstile";
 import { Mail } from "lucide-react";
+import {
+  clearSignupDraft,
+  DISPLAY_NAME_MAX_LENGTH,
+  isDisplayNameTooLong,
+  readSignupDraft,
+  saveSignupDraft,
+  SIGNUP_DRAFT_TTL_MS,
+} from "@/lib/signup-draft";
 
 
 export const Route = createFileRoute("/auth")({
@@ -61,6 +69,19 @@ function AuthPage() {
     if (!loading && user) navigate({ to: "/" });
   }, [user, loading, navigate]);
 
+  // Only sign-up keeps a same-tab, short-lived draft. It contains the name
+  // and email only; the password, CAPTCHA token and auth state stay in memory.
+  useEffect(() => {
+    if (mode !== "signup") return;
+    let storage: Storage | null = null;
+    try { storage = window.sessionStorage; } catch { /* storage may be blocked */ }
+    const savedAt = Date.now();
+    saveSignupDraft(storage, { name, email }, savedAt);
+    // Old timers are harmless: reading after the TTL removes only an expired
+    // record, so a more recently edited draft is preserved.
+    window.setTimeout(() => readSignupDraft(storage, savedAt + SIGNUP_DRAFT_TTL_MS), SIGNUP_DRAFT_TTL_MS);
+  }, [mode, name, email]);
+
   const authLocation = useLocation();
   if (authLocation.pathname.startsWith("/auth/callback")) return <Outlet />;
 
@@ -74,6 +95,12 @@ function AuthPage() {
     if (!gate.ok) {
       setErrorMsg(gate.message);
       toast.error(gate.message);
+      return;
+    }
+    if (mode === "signup" && isDisplayNameTooLong(name)) {
+      const message = `Name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer.`;
+      setErrorMsg(message);
+      toast.error(message);
       return;
     }
     const activeToken = gate.token;
@@ -90,6 +117,11 @@ function AuthPage() {
           },
         });
         if (error) throw error;
+        let storage: Storage | null = null;
+        try { storage = window.sessionStorage; } catch { /* storage may be blocked */ }
+        clearSignupDraft(storage);
+        setName("");
+        setPassword("");
         toast.success("Account created! Check your email to confirm, then sign in."); setMode("signin");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -217,7 +249,17 @@ function AuthPage() {
             {mode === "signup" && (
               <div className="row-enter space-y-1.5" style={{ animationDelay: "140ms" }}>
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" autoComplete="name" className="h-11" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ada Lovelace" />
+                <Input
+                  id="name"
+                  autoComplete="name"
+                  className="h-11"
+                  value={name}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
+                  onChange={(e) => setName(e.target.value.slice(0, DISPLAY_NAME_MAX_LENGTH))}
+                  placeholder="Ada Lovelace"
+                  aria-describedby="signup-name-limit"
+                />
+                <p id="signup-name-limit" className="text-xs text-muted-foreground">Maximum {DISPLAY_NAME_MAX_LENGTH} characters.</p>
               </div>
             )}
             <div className="row-enter space-y-1.5" style={{ animationDelay: "180ms" }}>
@@ -327,7 +369,28 @@ function AuthPage() {
             {mode === "signin" ? "New here? " : "Already have an account? "}
             <button
               type="button"
-              onClick={() => { setErrorMsg(null); setShowPassword(false); setTurnstileToken(""); setTurnstileExpired(false); setTurnstileResetSignal((n) => n + 1); setMode(mode === "signin" ? "signup" : "signin"); }}
+              onClick={() => {
+                setErrorMsg(null);
+                setShowPassword(false);
+                setPassword("");
+                setTurnstileToken("");
+                setTurnstileExpired(false);
+                setTurnstileResetSignal((n) => n + 1);
+                if (mode === "signup") {
+                  let storage: Storage | null = null;
+                  try { storage = window.sessionStorage; } catch { /* storage may be blocked */ }
+                  clearSignupDraft(storage);
+                  setName("");
+                  setEmail("");
+                  setMode("signin");
+                } else {
+                  let draft = null;
+                  try { draft = readSignupDraft(window.sessionStorage); } catch { /* storage may be blocked */ }
+                  setName(draft?.name ?? "");
+                  setEmail(draft?.email ?? "");
+                  setMode("signup");
+                }
+              }}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               {mode === "signin" ? "Create an account" : "Sign in"}
