@@ -12,6 +12,7 @@ import { verifyPointsPurchasePayment, verifyNotePurchasePayment } from "@/lib/pa
 import { CREATOR_EMAIL } from "@/lib/roles";
 import { useAuth } from "@/hooks/use-auth";
 import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaToKobo, formatNairaShort } from "@/lib/paystack";
+import { paymentPhasePresentation, type PaymentPhase } from "@/lib/payment-phase";
 import { toast } from "sonner";
 import { AnimatedNumber } from "@/components/micro-interactions";
 import { MIN_WITHDRAWAL_PAYOUT_NAIRA, withdrawalFeeNaira, withdrawalBreakdown } from "@/lib/withdrawal-fee";
@@ -274,13 +275,13 @@ function NoteCover({ listing, onOpen, compact = false }: { listing: Listing; onO
   const url = (listing.coverUrl || "").trim();
   if (url && isImageUrl(url)) {
     return (
-      <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className="mb-3 block h-28 w-full overflow-hidden rounded-xl border border-border bg-card">
+      <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} data-augur-tilt="" className="mb-3 block h-28 w-full overflow-hidden rounded-xl border border-border bg-card">
         <img src={url} alt="" className="h-full w-full object-cover opacity-90" loading="lazy" draggable={false} />
       </button>
     );
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} className={`relative ${compact ? "h-24" : "h-28"} mb-3 block w-full overflow-hidden rounded-xl border border-border bg-gradient-to-br from-violet-500/25 via-card to-primary/10 text-left`}>
+    <button type="button" onClick={onOpen} aria-label={`Cover for ${listing.title} — open note`} data-augur-tilt="" className={`relative ${compact ? "h-24" : "h-28"} mb-3 block w-full overflow-hidden rounded-xl border border-border bg-gradient-to-br from-violet-500/25 via-card to-primary/10 text-left`}>
       <span aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-violet-500/20 blur-xl" />
       <span aria-hidden className="pointer-events-none absolute -bottom-12 -left-6 h-28 w-28 rounded-full bg-primary/15 blur-xl" />
       <span className="relative flex h-full flex-col justify-between p-3">
@@ -466,6 +467,7 @@ function NotesMarketPage() {
   const [selected, setSelected] = useState<Listing | null>(null);
   const [owned, setOwned] = useState<Record<string, boolean>>({});
   const [paying, setPaying] = useState<string | null>(null);
+  const [notePayPhase, setNotePayPhase] = useState<PaymentPhase>("idle");
   const [showUpload, setShowUpload] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const [form, setForm] = useState({ title: "", courseCode: "", subject: "", examBoard: "university" as ExamBoard, department: "all" as "all" | "Arts" | "Commercial" | "Science", description: "", content: "", price: "" });
@@ -496,6 +498,7 @@ function NotesMarketPage() {
   const [showBuyPoints, setShowBuyPoints] = useState(false);
   const [buyPtsAmount, setBuyPtsAmount] = useState("500");
   const [buyingPts, setBuyingPts] = useState(false);
+  const [pointsPayPhase, setPointsPayPhase] = useState<PaymentPhase>("idle");
   const [withdrawing, setWithdrawing] = useState(false);
   // Unhappy-path guards (reference 50): synchronous refs stop a fast
   // double-tap landing before React re-renders the disabled buttons.
@@ -869,6 +872,9 @@ function NotesMarketPage() {
     if (pts > MAX_NOTE_POINTS) { alert(`Max ${MAX_NOTE_POINTS.toLocaleString()} pts per purchase. Choose ₦500, ₦1,000 or ₦1,500.`); return; }
     buyPointsInFlight.current = true;
     setBuyingPts(true);
+    // On the tap itself, in parallel with the popup below — no delay
+    // is added before Paystack opens.
+    setPointsPayPhase("starting");
     // Test mode only (no Paystack public key configured): device-local demo
     // credit, no database writes. Live payments credit via the server after
     // Paystack verification — popup onSuccess alone can never mint points.
@@ -876,6 +882,7 @@ function NotesMarketPage() {
       const nw = { ...wallet, points: wallet.points + pts }; setWallet(nw); saveWalletLocal(nw);
       addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: 0, amountPoints: pts, createdAt: Date.now() });
       setHasPriorPurchase(true);
+      setPointsPayPhase("success");
       setShowBuyPoints(false);
       void notifyNotes("payment", "You got points", "Your payment went through. You now have " + fmtPts(nw.points) + ".");
       toast.success(`${fmtPts(pts)} in your wallet`);
@@ -904,9 +911,13 @@ function NotesMarketPage() {
         metadata: { points: pts, user_id: user.id, kind: "points_purchase", settles_to: "business_paystack_account" },
         onSuccess: async () => {
           settled = true;
+          // Popup success is not credited yet: confirming until the
+          // server verification answer actually lands.
+          setPointsPayPhase("confirming");
           try {
             const r: any = await verifyPointsFn({ data: { reference: payRef } });
             if (r?.status === "success") {
+              setPointsPayPhase("success");
               const newPoints = r.points_balance != null ? Number(r.points_balance) : wallet.points + pts;
               const nw = { ...wallet, points: newPoints }; setWallet(nw); saveWalletLocal(nw);
               if (!r.duplicate) addTx({ id: "pts-buy-" + Date.now(), kind: "points_purchase", amountNaira: pts, amountPoints: pts, createdAt: Date.now() });
@@ -917,22 +928,26 @@ function NotesMarketPage() {
             } else if (r?.status === "test_mode") {
               await creditTestMode();
             } else {
+              setPointsPayPhase("uncertain");
               alert(`Payment went through but points were not credited yet: ${r?.message || "verification failed"} Keep this reference: ${payRef}`);
             }
           } catch (e: any) {
+            setPointsPayPhase("uncertain");
             alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
           } finally {
             buyPointsInFlight.current = false;
             setBuyingPts(false);
           }
         },
-        onCancel: () => { if (settled) return; settled = true; buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment cancelled. Nothing was taken."); },
-        onError: () => { if (settled) return; settled = true; buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment failed. Nothing was taken — try again."); },
+        onCancel: () => { if (settled) return; settled = true; setPointsPayPhase("cancelled"); buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment cancelled. Nothing was taken."); },
+        onError: () => { if (settled) return; settled = true; setPointsPayPhase("failed"); buyPointsInFlight.current = false; setBuyingPts(false); alert("Payment failed. Nothing was taken — try again."); },
       });
     } catch (e) {
       buyPointsInFlight.current = false;
       setBuyingPts(false);
-      alert(e instanceof Error ? e.message : "Payment could not start.");
+      const msg = e instanceof Error ? e.message : "Payment could not start.";
+      setPointsPayPhase(/script|popup|blocked/i.test(msg) ? "blocked" : "failed");
+      alert(msg);
     }
     // No finally here: in the live path the Paystack popup is async, so the
     // buying state must stay on until a popup callback above clears it.
@@ -1238,6 +1253,9 @@ function NotesMarketPage() {
     if (!user) { alert("Please sign in to pay with Paystack."); return; }
     buyInFlight.current = true;
     setPaying(l.id);
+    // On the tap itself, in parallel with the popup below — no delay
+    // is added before Paystack opens.
+    setNotePayPhase("starting");
     try {
       const pubKey = getPaystackPublicKey();
       if (!isPaystackConfigured() || !pubKey) {
@@ -1246,6 +1264,7 @@ function NotesMarketPage() {
         markOwned(l.id);
         await recordPurchase(l.id, l.priceNaira);
         setHasPriorPurchase(true);
+        setNotePayPhase("success");
         void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
         buyInFlight.current = false;
         setPaying(null);
@@ -1268,31 +1287,39 @@ function NotesMarketPage() {
         metadata: { listing: l.id, user_id: user.id, settles_to: "business_paystack_account" },
         onSuccess: async () => {
           settled = true;
+          // Confirming until the server verification answer lands;
+          // the note unlocks only on that verified answer below.
+          setNotePayPhase("confirming");
           try {
             const r: any = await verifyNoteFn({ data: { reference: payRef, listingId: l.id } });
             if (r?.status === "success" || r?.status === "local_only") {
+              setNotePayPhase("success");
               markOwned(l.id);
               await recordPurchase(l.id, l.priceNaira);
               setHasPriorPurchase(true);
               void notifyNotes("note_purchase", "You bought a note", "You paid \u20a6" + l.priceNaira + " for \u201c" + l.title + "\u201d. It is ready to download.");
               alert("Payment successful — download is ready.");
             } else {
+              setNotePayPhase("uncertain");
               alert(`Payment went through but could not be verified yet: ${r?.message || "verification failed"} Keep this reference: ${payRef}`);
             }
           } catch (e: any) {
+            setNotePayPhase("uncertain");
             alert(`Payment went through but verification could not finish: ${e?.message || "error"} Keep this reference: ${payRef}`);
           } finally {
             buyInFlight.current = false;
             setPaying(null);
           }
         },
-        onCancel: () => { if (settled) return; settled = true; buyInFlight.current = false; setPaying(null); alert("Payment cancelled. Nothing was taken."); },
-        onError: () => { if (settled) return; settled = true; buyInFlight.current = false; setPaying(null); alert("Payment failed. Nothing was taken — try again or pay another way."); },
+        onCancel: () => { if (settled) return; settled = true; setNotePayPhase("cancelled"); buyInFlight.current = false; setPaying(null); alert("Payment cancelled. Nothing was taken."); },
+        onError: () => { if (settled) return; settled = true; setNotePayPhase("failed"); buyInFlight.current = false; setPaying(null); alert("Payment failed. Nothing was taken — try again or pay another way."); },
       });
     } catch (e) {
       buyInFlight.current = false;
       setPaying(null);
-      alert(e instanceof Error ? e.message : "Payment could not start.");
+      const msg = e instanceof Error ? e.message : "Payment could not start.";
+      setNotePayPhase(/script|popup|blocked/i.test(msg) ? "blocked" : "failed");
+      alert(msg);
     }
     // No finally here: the live popup is async, so the paying state must
     // stay on until a popup callback above clears it.
@@ -1584,10 +1611,13 @@ function NotesMarketPage() {
                 </div>
                 <input aria-label="Custom points amount" inputMode="numeric" value={buyPtsAmount} onChange={(e) => setBuyPtsAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))} className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm" placeholder="Custom pts amount" />
                 <p className="mt-1 text-sm text-muted-foreground">Custom amount: 0\u20131,500 pts per purchase (free cap is 1,500 pts max per note).</p>
-                <button onClick={buyPointsFlow} disabled={buyingPts} className="mt-3 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-                  {buyingPts ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
-                  Pay {formatNairaShort(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))} for {fmtPts(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))}
+                <button onClick={buyPointsFlow} disabled={buyingPts || pointsPayPhase === "uncertain" || pointsPayPhase === "success"} className="mt-3 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+                  {buyingPts || pointsPayPhase === "starting" || pointsPayPhase === "confirming" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
+                  {pointsPayPhase === "starting" ? "Starting payment…" : pointsPayPhase === "confirming" ? "Confirming your payment…" : pointsPayPhase === "uncertain" ? "Payment sent — please do not pay again" : `Pay ${formatNairaShort(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))} for ${fmtPts(Math.max(0, Math.floor(Number(buyPtsAmount) || 0)))}`}
                 </button>
+                {pointsPayPhase !== "idle" && (
+                  <p role="status" aria-live={paymentPhasePresentation(pointsPayPhase).ariaLive} className="mt-2 text-xs text-muted-foreground">{paymentPhasePresentation(pointsPayPhase).detail}</p>
+                )}
               </div>
             )}
 
@@ -1689,7 +1719,7 @@ function NotesMarketPage() {
                       <button onClick={() => void downloadText(l)} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground"><Download className="h-3.5 w-3.5" /> Download</button>
                     ) : (
                       <>
-                        <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} Buy for {formatNairaShort(l.priceNaira)}</button>
+                        <button onClick={() => buy(l)} disabled={paying === l.id} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">{paying === l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />} {paying === l.id ? (notePayPhase === "confirming" ? "Confirming your payment…" : "Starting payment…") : `Buy for ${formatNairaShort(l.priceNaira)}`}</button>
                         {user ? (
                           <button onClick={() => buyWithPoints(l)} disabled={paying === l.id || wallet.points < pointsForNaira(l.priceNaira)} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-violet-500/50 px-3 text-xs font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-3.5 w-3.5" /> Buy with {fmtPts(pointsForNaira(l.priceNaira))}</button>
                         ) : (
@@ -1790,7 +1820,7 @@ function NotesMarketPage() {
                   <button onClick={() => void downloadText(selected)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold"><Download className="h-4 w-4" /> Download</button>
                 ) : (
                   <>
-                    <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} Buy for {formatNairaShort(selected.priceNaira)}</button>
+                    <button onClick={() => buy(selected)} disabled={paying === selected.id} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{paying === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />} {paying === selected.id ? (notePayPhase === "confirming" ? "Confirming your payment…" : "Starting payment…") : `Buy for ${formatNairaShort(selected.priceNaira)}`}</button>
                     {user ? (
                       <button onClick={() => buyWithPoints(selected)} disabled={paying === selected.id || wallet.points < pointsForNaira(selected.priceNaira)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-violet-500/50 px-5 py-2.5 text-sm font-semibold text-violet-300 disabled:opacity-50"><Coins className="h-4 w-4" /> Buy with {fmtPts(pointsForNaira(selected.priceNaira))}</button>
                     ) : (

@@ -10,6 +10,16 @@ import { QuestRewardClaim } from "@/components/quest-reward-claim";
 import { DashboardContinue } from "@/components/dashboard-continue";
 import { useAuth } from "@/hooks/use-auth";
 import { getSeasonalTheme, seasonalContent } from "@/lib/seasonal";
+import {
+  estimatePointerVelocity,
+  formatTranslateTransform,
+  frameDeltaSeconds,
+  isSpringAtRest,
+  retargetSpring,
+  stepSpring,
+  type PointerSample,
+  type SpringValue,
+} from "@/lib/motion";
 import { NUC_COURSE_COUNT } from "@/data/courseSource";
 import {
   ArrowRight,
@@ -94,7 +104,7 @@ function useLandingMotion() {
           lenis.raf(time * 1000);
         };
         gsap.ticker.add(tick);
-        gsap.ticker.lagSmoothing(0);
+        gsap.ticker.lagSmoothing(500, 33);
         lenis.on("scroll", ScrollTrigger.update);
 
         const ctx = gsap.context(() => {
@@ -147,31 +157,97 @@ function useLandingMotion() {
                 duration: 0.7,
                 ease: "power3.out",
                 scrollTrigger: { trigger: el, start: "top 88%", once: true },
+                clearProps: "transform,opacity",
               },
             );
           });
         }, root);
 
         // React Bits Magnet spirit (reference 6): the primary CTA leans
-        // gently toward a fine pointer and springs back on leave.
-        // Pointer-fine only, so touch scrolling/taps are never affected.
-        const disposers: Array<() => void> = [];
+        // gently toward a fine pointer. Elapsed-time springs now: the lean
+        // settles in the same real time at 60Hz and 185Hz, keeps its speed
+        // when the pointer reverses, and carries a little pointer momentum
+        // into the return. Pointer-fine only, so touch is never affected.
+        const disposers: (() => void)[] = [];
         if (window.matchMedia("(pointer: fine)").matches) {
           root.querySelectorAll<HTMLElement>("[data-magnet]").forEach((el) => {
+            let posX: SpringValue = { value: 0, velocity: 0 };
+            let posY: SpringValue = { value: 0, velocity: 0 };
+            let targetX = 0;
+            let targetY = 0;
+            let raf = 0;
+            let lastTs = 0;
+            const samples: PointerSample[] = [];
+            const atRest = () =>
+              isSpringAtRest(posX, targetX, 0.05, 0.05) && isSpringAtRest(posY, targetY, 0.05, 0.05);
+            const loop = (ts: number) => {
+              raf = 0;
+              if (document.hidden) {
+                lastTs = 0;
+                return;
+              }
+              if (!lastTs) lastTs = ts;
+              const dt = frameDeltaSeconds(ts, lastTs);
+              lastTs = ts;
+              posX = stepSpring(posX, targetX, dt, { stiffness: 240, dampingRatio: 1 });
+              posY = stepSpring(posY, targetY, dt, { stiffness: 240, dampingRatio: 1 });
+              if (atRest()) {
+                posX = { value: targetX, velocity: 0 };
+                posY = { value: targetY, velocity: 0 };
+                el.style.transform =
+                  targetX === 0 && targetY === 0 ? "" : formatTranslateTransform(posX.value, posY.value);
+                lastTs = 0;
+                return;
+              }
+              el.style.transform = formatTranslateTransform(posX.value, posY.value);
+              raf = requestAnimationFrame(loop);
+            };
+            const kick = () => {
+              if (!raf) {
+                lastTs = 0;
+                raf = requestAnimationFrame(loop);
+              }
+            };
             const move = (e: MouseEvent) => {
               const r = el.getBoundingClientRect();
+              if (!r.width || !r.height) return;
               const x = e.clientX - (r.left + r.width / 2);
               const y = e.clientY - (r.top + r.height / 2);
-              gsap.to(el, { x: x * 0.18, y: y * 0.22, duration: 0.35, ease: "power2.out" });
+              const mx = Math.max(-40, Math.min(40, x * 0.18));
+              const my = Math.max(-34, Math.min(34, y * 0.22));
+              samples.push({ timeMs: e.timeStamp, x: e.clientX, y: e.clientY });
+              const cutoff = e.timeStamp - 160;
+              while (samples.length > 0 && cutoff - samples[0].timeMs > 0) samples.shift();
+              posX = retargetSpring(posX, mx);
+              posY = retargetSpring(posY, my);
+              targetX = mx;
+              targetY = my;
+              kick();
             };
-            const leave = () =>
-              gsap.to(el, { x: 0, y: 0, duration: 0.6, ease: "elastic.out(1, 0.45)" });
+            const leave = (e: MouseEvent) => {
+              const vel = estimatePointerVelocity(samples, e.timeStamp);
+              posX = retargetSpring(posX, 0);
+              posY = retargetSpring(posY, 0);
+              posX = {
+                value: posX.value,
+                velocity: posX.velocity + Math.max(-120, Math.min(120, vel.x * 0.05)),
+              };
+              posY = {
+                value: posY.value,
+                velocity: posY.velocity + Math.max(-100, Math.min(100, vel.y * 0.05)),
+              };
+              targetX = 0;
+              targetY = 0;
+              samples.length = 0;
+              kick();
+            };
             el.addEventListener("mousemove", move);
             el.addEventListener("mouseleave", leave);
             disposers.push(() => {
               el.removeEventListener("mousemove", move);
               el.removeEventListener("mouseleave", leave);
-              gsap.set(el, { clearProps: "transform" });
+              if (raf) cancelAnimationFrame(raf);
+              el.style.transform = "";
             });
           });
         }
@@ -478,7 +554,7 @@ function ConsolidatedTools() {
   return (
     <div className="mt-8 grid min-w-0 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {TOOLS.map((t) => (
-        <div key={t.title} data-reveal className={card + " flex flex-col"}>
+        <div key={t.title} data-reveal data-augur-tilt="" className={card + " flex flex-col"}>
           <span className={chip}>
             <t.icon className="h-5 w-5" />
           </span>

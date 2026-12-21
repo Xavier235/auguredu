@@ -244,6 +244,7 @@
     transform-style: preserve-3d;
   }
   .tilt-card:hover { transform: translateY(-6px) rotateX(2deg) rotateY(-2deg); }
+  [data-augur-tilt] { transform-style: preserve-3d; }
   .header-glow-line { /* sticky header is the positioned ancestor for the ::after glow */ }
   .header-glow-line::after {
     content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px;
@@ -314,6 +315,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
      static loader icon remain, text labels carry the meaning). */
   .animate-pulse, .animate-spin { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
+  .tilt-card { transition: none; }
+  [data-augur-tilt] { transform: none !important; }
   .card-lift:hover, .card-lift:active, .btn-press:active { transform: none; }
   html { scroll-behavior: auto; }
 }
@@ -639,7 +642,7 @@ a, button { touch-action: manipulation; }
 
 /* Immersive hero depth: floating prediction cards (spec --u scale) */
 .float-card{
-  position:absolute; z-index:2; border-radius:20px;
+  position:absolute; z-index:2; transform-style:preserve-3d; border-radius:20px;
   padding:14px 20px;
   background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14);
   backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
@@ -942,10 +945,12 @@ html.dark .pop-cta::before {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
   .pop-in, .pop-cta, .pop-cta::before, .pop-ripple, .pop-logo, .space-rule, .header-glow-line::after, .pop-footer::before { animation: none !important; }
   .pop-card:hover { transform: none; }
+  [data-augur-tilt] { transform: none !important; }
   .pop-panel { transition: none; }
 }
 html.pop-reduced .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 html.pop-reduced .pop-in, html.pop-reduced .pop-cta, html.pop-reduced .pop-cta::before { animation: none !important; }
+html.pop-reduced [data-augur-tilt] { transform: none !important; }
 @media print {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 }

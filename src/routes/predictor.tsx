@@ -654,6 +654,7 @@ function ResultPanel({
             <MetricCard
               icon={TrendingUp}
               label="Aggregate screening score"
+              tilt
               value={`${result.aggregateScore}`}
               unit="/100"
               hint={`JAMB ${input.jambScore} • Post-UTME ${input.postUtmeScore} • O'Level ${result.oLevelPoints}/30`}
@@ -868,6 +869,7 @@ function MetricCard({
   hint,
   accent,
   small,
+  tilt,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
@@ -876,9 +878,11 @@ function MetricCard({
   hint?: string;
   accent?: boolean;
   small?: boolean;
+  tilt?: boolean;
 }) {
   return (
     <div
+      {...(tilt ? { "data-augur-tilt": "" } : {})}
       className={`glass relative h-full overflow-hidden rounded-3xl p-7 ${
         accent ? "ring-1 ring-primary/40 glow-primary" : ""
       }`}

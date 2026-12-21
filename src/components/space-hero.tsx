@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { frameDeltaSeconds, isSpringAtRest, retargetSpring, stepSpring, type SpringValue } from "@/lib/motion";
 
 /* ------------------------------------------------------------------ */
 /* Hero — immersive + prompt STRUCTURE (SpaceEdu spec, Augur brand):
@@ -25,49 +26,92 @@ export function SpaceHero() {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // Subtle pointer parallax on floating cards (fine pointers + motion ok).
+  // Subtle pointer parallax with a gentle 3D lean on the floating cards.
+  // Elapsed-time springs: the lean takes the same real time on a 60Hz
+  // phone and a 185Hz phone, keeps its speed when the pointer reverses,
+  // and the loop only runs while the hero is on screen and moving.
   useEffect(() => {
     if (reduced || typeof window === "undefined") return;
     if (!window.matchMedia("(pointer: fine)").matches) return;
     const section = sectionRef.current;
     if (!section) return;
     let raf = 0;
+    let lastTs = 0;
+    let visible = true;
     let tx = 0;
     let ty = 0;
-    let cx = 0;
-    let cy = 0;
+    let sx: SpringValue = { value: 0, velocity: 0 };
+    let sy: SpringValue = { value: 0, velocity: 0 };
     const apply = () => {
       cardsRef.current.forEach((card, i) => {
         if (!card) return;
         const depth = i === 0 ? 14 : -18;
-        card.style.transform = `translate(${cx * depth}px, ${cy * depth}px)`;
+        const x = sx.value * depth;
+        const y = sy.value * depth;
+        const rx = (-sy.value * 8).toFixed(2);
+        const ry = (sx.value * 8).toFixed(2);
+        card.style.transform =
+          "perspective(900px) translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0px) rotateX(" + rx + "deg) rotateY(" + ry + "deg)";
+        card.style.willChange = "transform";
       });
     };
-    const loop = () => {
-      cx += (tx - cx) * 0.06;
-      cy += (ty - cy) * 0.06;
-      // Settled: snap to the target, paint once, and stop the loop.
-      // The next pointermove restarts it, so idle heroes cost nothing.
-      if (Math.abs(tx - cx) < 0.0005 && Math.abs(ty - cy) < 0.0005) {
-        cx = tx;
-        cy = ty;
+    const atRest = () =>
+      isSpringAtRest(sx, tx, 0.0005, 0.0005) && isSpringAtRest(sy, ty, 0.0005, 0.0005);
+    const loop = (ts: number) => {
+      raf = 0;
+      if (!visible || document.hidden) {
+        lastTs = 0;
+        return;
+      }
+      if (!lastTs) lastTs = ts;
+      const dt = frameDeltaSeconds(ts, lastTs);
+      lastTs = ts;
+      sx = stepSpring(sx, tx, dt, { stiffness: 120, dampingRatio: 1 });
+      sy = stepSpring(sy, ty, dt, { stiffness: 120, dampingRatio: 1 });
+      if (atRest()) {
+        sx = { value: tx, velocity: 0 };
+        sy = { value: ty, velocity: 0 };
         apply();
-        raf = 0;
+        cardsRef.current.forEach((card) => {
+          if (card) card.style.willChange = "";
+        });
+        lastTs = 0;
         return;
       }
       apply();
       raf = requestAnimationFrame(loop);
     };
-    const onMove = (e: PointerEvent) => {
-      tx = e.clientX / window.innerWidth - 0.5;
-      ty = e.clientY / window.innerHeight - 0.5;
-      if (!raf) raf = requestAnimationFrame(loop);
+    const kick = () => {
+      if (!raf) {
+        lastTs = 0;
+        raf = requestAnimationFrame(loop);
+      }
     };
+    const onMove = (e: PointerEvent) => {
+      const nextX = e.clientX / window.innerWidth - 0.5;
+      const nextY = e.clientY / window.innerHeight - 0.5;
+      sx = retargetSpring(sx, nextX);
+      sy = retargetSpring(sy, nextY);
+      tx = nextX;
+      ty = nextY;
+      kick();
+    };
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+      if (visible) kick();
+    });
+    observer.observe(section);
     section.addEventListener("pointermove", onMove);
-    raf = requestAnimationFrame(loop);
+    kick();
     return () => {
+      observer.disconnect();
       section.removeEventListener("pointermove", onMove);
       cancelAnimationFrame(raf);
+      cardsRef.current.forEach((card) => {
+        if (!card) return;
+        card.style.transform = "";
+        card.style.willChange = "";
+      });
     };
   }, [reduced]);
 

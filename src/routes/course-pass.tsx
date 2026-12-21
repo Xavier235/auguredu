@@ -68,7 +68,7 @@ function CourseCard({ course, unlocks, onBuy, buying }: {
           className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-60"
         >
           {buying === course.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
-          Get access — {course.monthPoints.toLocaleString()} pts/month
+          {buying === course.id ? "Unlocking…" : `Get access — ${course.monthPoints.toLocaleString()} pts/month`}
         </button>
       )}
     </article>

@@ -36,7 +36,12 @@ export function SiteHeader() {
     if (!open || !showAll) return;
     const el = panelRef.current;
     if (!el) return;
-    requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }));
+    requestAnimationFrame(() =>
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      }),
+    );
   }, [open, showAll]);
   useEffect(() => {
     if (!open) return;

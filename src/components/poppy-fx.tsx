@@ -1,5 +1,18 @@
 import { useEffect } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import {
+  estimatePointerVelocity,
+  formatTiltTransform,
+  formatTranslateTransform,
+  frameDeltaSeconds,
+  isSpringAtRest,
+  resolveTiltTarget,
+  retargetSpring,
+  stepSpring,
+  tiltTargetFromPointer,
+  type PointerSample,
+  type SpringValue,
+} from "@/lib/motion";
 
 /**
  * Site-wide poppy effects (saved references 2, 4, 5, 6, 13). CSS in
@@ -87,17 +100,213 @@ export function PoppyFx() {
 
     const cleanups: Array<() => void> = [];
 
-    function onMagnetMove(this: HTMLElement, e: PointerEvent) {
-      const r = this.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
-      const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-      const mx = Math.max(-1, Math.min(1, dx)) * 10;
-      const my = Math.max(-1, Math.min(1, dy)) * 7;
-      this.style.transform = "translate(" + mx.toFixed(1) + "px," + my.toFixed(1) + "px)";
+    function attachMagnet(el: HTMLElement) {
+      let posX: SpringValue = { value: 0, velocity: 0 };
+      let posY: SpringValue = { value: 0, velocity: 0 };
+      let targetX = 0;
+      let targetY = 0;
+      let raf = 0;
+      let lastTs = 0;
+      const samples: PointerSample[] = [];
+      const prevTransition = el.style.transition;
+      // JS springs own the transform now; keep only shadow/opacity CSS.
+      el.style.transition = "box-shadow 0.3s ease, opacity 0.2s ease";
+      const atRest = () =>
+        isSpringAtRest(posX, targetX, 0.05, 0.05) && isSpringAtRest(posY, targetY, 0.05, 0.05);
+      const loop = (ts: number) => {
+        raf = 0;
+        if (document.hidden) {
+          lastTs = 0;
+          return;
+        }
+        if (!lastTs) lastTs = ts;
+        const dt = frameDeltaSeconds(ts, lastTs);
+        lastTs = ts;
+        posX = stepSpring(posX, targetX, dt, { stiffness: 260, dampingRatio: 1 });
+        posY = stepSpring(posY, targetY, dt, { stiffness: 260, dampingRatio: 1 });
+        if (atRest()) {
+          posX = { value: targetX, velocity: 0 };
+          posY = { value: targetY, velocity: 0 };
+          el.style.transform =
+            targetX === 0 && targetY === 0 ? "" : formatTranslateTransform(posX.value, posY.value);
+          el.style.willChange = "";
+          lastTs = 0;
+          return;
+        }
+        el.style.willChange = "transform";
+        el.style.transform = formatTranslateTransform(posX.value, posY.value);
+        raf = requestAnimationFrame(loop);
+      };
+      const kick = () => {
+        if (!raf) {
+          lastTs = 0;
+          raf = requestAnimationFrame(loop);
+        }
+      };
+      const onMove = (e: PointerEvent) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+        const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        const mx = Math.max(-1, Math.min(1, dx)) * 10;
+        const my = Math.max(-1, Math.min(1, dy)) * 7;
+        samples.push({ timeMs: e.timeStamp, x: e.clientX, y: e.clientY });
+        const cutoff = e.timeStamp - 160;
+        while (samples.length > 0 && cutoff - samples[0].timeMs > 0) samples.shift();
+        posX = retargetSpring(posX, mx);
+        posY = retargetSpring(posY, my);
+        targetX = mx;
+        targetY = my;
+        kick();
+      };
+      const onLeave = (e: PointerEvent) => {
+        const vel = estimatePointerVelocity(samples, e.timeStamp);
+        posX = retargetSpring(posX, 0);
+        posY = retargetSpring(posY, 0);
+        posX = {
+          value: posX.value,
+          velocity: posX.velocity + Math.max(-140, Math.min(140, vel.x * 0.06)),
+        };
+        posY = {
+          value: posY.value,
+          velocity: posY.velocity + Math.max(-110, Math.min(110, vel.y * 0.06)),
+        };
+        targetX = 0;
+        targetY = 0;
+        samples.length = 0;
+        kick();
+      };
+      el.addEventListener("pointermove", onMove);
+      el.addEventListener("pointerleave", onLeave);
+      cleanups.push(() => {
+        el.removeEventListener("pointermove", onMove);
+        el.removeEventListener("pointerleave", onLeave);
+        if (raf) cancelAnimationFrame(raf);
+        el.style.transform = "";
+        el.style.transition = prevTransition;
+        el.style.willChange = "";
+      });
     }
-    function onMagnetLeave(this: HTMLElement) {
-      this.style.transform = "";
+
+    // Live 3D tilt for marked surfaces: follows the pointer (hover) or a
+    // pressed finger (touch), springs back flat on release, keeps its
+    // speed when reversed mid-move, and only runs while on screen.
+    function attachTilt(el: HTMLElement) {
+      if (el.dataset.augurTiltInit) return;
+      el.dataset.augurTiltInit = "1";
+      let rotX: SpringValue = { value: 0, velocity: 0 };
+      let rotY: SpringValue = { value: 0, velocity: 0 };
+      let targetX = 0;
+      let targetY = 0;
+      let raf = 0;
+      let lastTs = 0;
+      let visible = false;
+      let pressing = false;
+      const paint = () => {
+        el.style.transform = formatTiltTransform({ rotateX: rotX.value, rotateY: rotY.value });
+      };
+      const atRest = () =>
+        isSpringAtRest(rotX, targetX, 0.01, 0.01) && isSpringAtRest(rotY, targetY, 0.01, 0.01);
+      const loop = (ts: number) => {
+        raf = 0;
+        if (!visible || document.hidden) {
+          lastTs = 0;
+          return;
+        }
+        if (!lastTs) lastTs = ts;
+        const dt = frameDeltaSeconds(ts, lastTs);
+        lastTs = ts;
+        rotX = stepSpring(rotX, targetX, dt, { stiffness: 220, dampingRatio: 1 });
+        rotY = stepSpring(rotY, targetY, dt, { stiffness: 220, dampingRatio: 1 });
+        if (atRest()) {
+          rotX = { value: targetX, velocity: 0 };
+          rotY = { value: targetY, velocity: 0 };
+          if (targetX === 0 && targetY === 0) {
+            el.style.transform = "";
+          } else {
+            paint();
+          }
+          el.style.willChange = "";
+          lastTs = 0;
+          return;
+        }
+        el.style.willChange = "transform";
+        paint();
+        raf = requestAnimationFrame(loop);
+      };
+      const kick = () => {
+        if (!raf) {
+          lastTs = 0;
+          raf = requestAnimationFrame(loop);
+        }
+      };
+      const resetTarget = () => {
+        rotX = retargetSpring(rotX, 0);
+        rotY = retargetSpring(rotY, 0);
+        targetX = 0;
+        targetY = 0;
+        kick();
+      };
+      const trackPointer = (e: PointerEvent) => {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const target = resolveTiltTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 6), reduced);
+        rotX = retargetSpring(rotX, target.rotateX);
+        rotY = retargetSpring(rotY, target.rotateY);
+        targetX = target.rotateX;
+        targetY = target.rotateY;
+        kick();
+      };
+      const onMove = (e: PointerEvent) => {
+        const fineKind = e.pointerType === "mouse" || e.pointerType === "pen";
+        if (fineKind) {
+          if (!finePointer) return;
+        } else if (!pressing) {
+          return;
+        }
+        trackPointer(e);
+      };
+      const onDown = (e: PointerEvent) => {
+        pressing = true;
+        trackPointer(e);
+      };
+      const onUp = () => {
+        pressing = false;
+        resetTarget();
+      };
+      const onLeave = () => {
+        resetTarget();
+      };
+      const observer = new IntersectionObserver(
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting);
+          if (!visible) {
+            if (raf) cancelAnimationFrame(raf);
+            raf = 0;
+            lastTs = 0;
+            return;
+          }
+          kick();
+        },
+        { threshold: 0.05 },
+      );
+      observer.observe(el);
+      el.addEventListener("pointermove", onMove);
+      el.addEventListener("pointerdown", onDown);
+      el.addEventListener("pointerup", onUp);
+      el.addEventListener("pointercancel", onUp);
+      el.addEventListener("pointerleave", onLeave);
+      cleanups.push(() => {
+        observer.disconnect();
+        el.removeEventListener("pointermove", onMove);
+        el.removeEventListener("pointerdown", onDown);
+        el.removeEventListener("pointerup", onUp);
+        el.removeEventListener("pointercancel", onUp);
+        el.removeEventListener("pointerleave", onLeave);
+        if (raf) cancelAnimationFrame(raf);
+        el.style.transform = "";
+        el.style.willChange = "";
+      });
     }
 
     function scan() {
@@ -150,13 +359,12 @@ export function PoppyFx() {
           el.dataset.popCta = "1";
           el.classList.add(asBtn ? "pop-btn" : "pop-cta");
           if (!asBtn && finePointer && !el.hasAttribute("data-magnet")) {
-            el.addEventListener("pointermove", onMagnetMove);
-            el.addEventListener("pointerleave", onMagnetLeave);
-            cleanups.push(() => {
-              el.removeEventListener("pointermove", onMagnetMove);
-              el.removeEventListener("pointerleave", onMagnetLeave);
-            });
+            attachMagnet(el);
           }
+        });
+        main.querySelectorAll<HTMLElement>("[data-augur-tilt]").forEach((el) => {
+          if (inNoPopZone(el)) return;
+          attachTilt(el);
         });
         main.querySelectorAll<HTMLElement>("[data-pop-count]").forEach((el) => {
           if (el.dataset.popCountInit) return;

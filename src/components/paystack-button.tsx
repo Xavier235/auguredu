@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, CreditCard, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { Loader2, CreditCard, XCircle, Clock } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -11,6 +11,8 @@ import { loadPaystackScript, getPaystackPublicKey, isPaystackConfigured, nairaTo
 import { PLANS, priceFor, formatNaira, type PlanId } from "@/lib/payments-config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { paymentPhasePresentation, type PaymentPhase } from "@/lib/payment-phase";
+import { SuccessCheck } from "@/components/micro-interactions";
 
 interface Props {
   planId: PlanId;
@@ -25,7 +27,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
   const init = useServerFn(initializePaystackPayment);
   const verify = useServerFn(verifyPaystackPayment);
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<"idle" | "success" | "failed" | "uncertain">("idle");
+  const [status, setStatus] = useState<PaymentPhase>("idle");
   // Synchronous in-flight guard: a fast double-tap can land before React
   // re-renders the disabled button, so the guard cannot rely on state alone.
   const inFlightRef = useRef(false);
@@ -33,6 +35,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
   const plan = PLANS[planId];
   const amountNaira = priceFor(planId, referralCode || null);
   const amountKobo = nairaToKobo(amountNaira);
+  const presentation = paymentPhasePresentation(status);
 
   async function handlePay() {
     if (inFlightRef.current) return;
@@ -42,7 +45,10 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
     }
     inFlightRef.current = true;
     setLoading(true);
-    setStatus("idle");
+    // Starting state lands on the tap itself, in parallel with the
+    // server init and popup below — no animation or wait is added
+    // before Paystack opens, so the popup keeps its direct gesture.
+    setStatus("starting");
     const finish = () => {
       inFlightRef.current = false;
       setLoading(false);
@@ -89,6 +95,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         onCancel: () => {
           if (settled) return;
           settled = true;
+          setStatus("cancelled");
           finish();
           toast.info("Payment cancelled. Nothing was taken — you can try again when ready.");
         },
@@ -101,6 +108,9 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         },
         onSuccess: async (res: any) => {
           settled = true;
+          // Popup success is not payment success: show confirming
+          // while the server verification call is actually in flight.
+          setStatus("confirming");
           const reference = res.reference || initRes.reference;
           let v: any = null;
           let verifyError: any = null;
@@ -148,8 +158,8 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
         throw new Error("Paystack public key not configured");
       }
     } catch (e: any) {
-      setStatus("failed");
       const msg = e?.message || "";
+      setStatus(/script|popup|blocked/i.test(msg) ? "blocked" : "failed");
       const isNetwork = e instanceof TypeError || /fetch|network|load failed/i.test(msg);
       toast.error(
         isNetwork
@@ -175,14 +185,24 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
       >
         {/* shine sweep */}
         <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-        {loading ? (
+        {status === "starting" ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Starting payment…
+          </>
+        ) : status === "confirming" ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Confirming your payment…
+          </>
+        ) : loading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
             Processing…
           </>
         ) : status === "success" ? (
           <>
-            <CheckCircle2 className="h-4 w-4" />
+            <SuccessCheck className="h-5 w-5" />
             Paid ✓
           </>
         ) : status === "uncertain" ? (
@@ -190,7 +210,7 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
             <Clock className="h-4 w-4" />
             Payment sent — confirming, please don’t pay again
           </>
-        ) : status === "failed" ? (
+        ) : status === "failed" || status === "cancelled" || status === "blocked" ? (
           <>
             <XCircle className="h-4 w-4" />
             Try again — {formatNaira(amountNaira)}
@@ -202,6 +222,11 @@ export function PaystackButton({ planId, referralCode, className, size = "defaul
           </>
         )}
       </Button>
+      {status !== "idle" && (
+        <p role="status" aria-live={presentation.ariaLive} className="text-center text-xs text-muted-foreground">
+          {presentation.detail}
+        </p>
+      )}
       <p className="text-center text-[11px] text-muted-foreground">
         Naira · Bank transfer, card & USSD · Secured by Paystack
       </p>
