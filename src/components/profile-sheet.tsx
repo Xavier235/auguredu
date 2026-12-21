@@ -205,7 +205,7 @@ export function ProfileSheet({
         onClick={onClose}
         className="absolute inset-0 bg-black/55 backdrop-blur-sm"
       />
-      <div className="relative w-full max-w-[calc(100vw-1rem)] overflow-x-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl sm:max-w-md">
+      <div className="augur-dissolve-in relative w-full max-w-[calc(100vw-1rem)] overflow-x-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl sm:max-w-md">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <p className="text-sm font-semibold">Student profile</p>
           <button

@@ -128,7 +128,7 @@ export function SiteHeader() {
   return (
     <>
     <header className="header-glow-line sticky top-0 z-[100] w-full border-b border-border bg-background/80 backdrop-blur-md saturate-150">
-      <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)}`}</style>
+      <style>{`@keyframes menuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}} @keyframes drawerIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}} .menu-tile{animation:menuIn .35s ease both} .menu-drawer{animation:drawerIn .25s ease both} .nav-pop{transition:transform .15s ease} .nav-pop:hover{transform:translateY(-1px)} .nav-pop:active{transform:scale(.96)} @media (prefers-reduced-motion: reduce){.menu-tile,.menu-drawer{animation:none !important}.nav-pop{transition:none}.nav-pop:hover,.nav-pop:active{transform:none}}`}</style>
       <div className="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6">
         <Link to="/" className="group relative flex shrink-0 items-center gap-2.5 nav-pop">
           <img src="/icon-512.png" alt="Augur.edu" className="pop-logo h-10 w-10 rounded-2xl object-cover shadow-[0_0_28px_-4px_rgba(139,92,246,0.6)]" />
@@ -252,7 +252,7 @@ export function SiteHeader() {
       {open && (
         <div id="mobile-nav" className="fixed inset-x-0 top-[65px] z-[99] xl:hidden">
           <div aria-hidden="true" onClick={() => setOpen(false)} className="fixed inset-0 top-[65px] bg-black/40" />
-          <div ref={panelRef} role="dialog" aria-label="Menu" data-lenis-prevent="" className="relative mx-4 mt-2 max-h-[calc(100dvh-85px)] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
+          <div ref={panelRef} role="dialog" aria-label="Menu" data-lenis-prevent="" className="menu-drawer relative mx-4 mt-2 max-h-[calc(100dvh-85px)] overflow-y-auto rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
             <form onSubmit={submitSearch} className="mb-3 flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input aria-label="Search Augur" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Augur…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />

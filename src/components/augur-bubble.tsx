@@ -170,7 +170,7 @@ export function AugurBubble() {
       {open && (
         <div
           style={pos ? { left: Math.min(Math.max(pos.x + FAB / 2 - 176, 16), Math.max(16, window.innerWidth - 368)), bottom: window.innerHeight - pos.y + 12 } : undefined}
-          className="fixed bottom-24 right-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur">
+          className="augur-dissolve-in fixed bottom-24 right-4 z-50 flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground">

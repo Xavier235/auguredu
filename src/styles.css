@@ -702,6 +702,17 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
    lift on hover only. The value is always fully readable without hover, and
    everything is still under prefers-reduced-motion below. */
 .augur-stat-card { transition: transform .2s cubic-bezier(0.22,1,0.36,1), box-shadow .2s cubic-bezier(0.22,1,0.36,1); }
+
+/* Mobile-feel additions (21 Dec 2026, own light CSS): exam question slide-in,
+   subtle low-time timer pulse, Campus bottom-tab pill press, smooth CGPA bar
+   width. Everything here is stilled in the reduced-motion block below. */
+@keyframes augur-question-enter { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+.augur-question-enter { animation: augur-question-enter .28s cubic-bezier(.22,1,.36,1) both; }
+@keyframes augur-timer-urgent { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.augur-timer-urgent { animation: augur-timer-urgent 1s ease-in-out infinite; }
+.augur-bottom-pill { transition: background-color .2s ease, color .2s ease, transform .15s ease; }
+.augur-bottom-pill:active { transform: scale(.95); }
+.augur-bar-smooth { transition: width .6s cubic-bezier(.22,1,.36,1); }
 @media (hover: hover) { .augur-stat-card:hover { transform: translateY(-5px); } }
 
 @keyframes augur-number-pop {
@@ -735,8 +746,13 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent { animation: none !important; }
+  /* Radix sheet/dialog + tw-animate entrances stay still too; content is visible immediately without the slide/zoom. */
+  .animate-in, .animate-out { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
   .augur-stat-card { transition: none; }
+  .augur-bottom-pill { transition: none; }
+  .augur-bottom-pill:active { transform: none; }
+  .augur-bar-smooth { transition: none; }
   .augur-stat-card:hover { transform: none; }
   .augur-confetti-piece { opacity: 0; }
   .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }

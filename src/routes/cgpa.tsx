@@ -1,6 +1,6 @@
 import { pageMeta, canonical, serviceJsonLd } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { PageHero } from "@/components/page-hero";
@@ -520,6 +520,16 @@ function CgpaPage() {
               </div>
               <div className="mt-1 text-sm text-muted-foreground">
                 {result.classification}
+              </div>
+              <div
+                className="mt-3 h-2 overflow-hidden rounded-full bg-surface"
+                role="img"
+                aria-label={`Projected CGPA ${result.projectedCgpa.toFixed(2)} out of 5.0`}
+              >
+                <div
+                  className="bar-fill augur-bar-smooth h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-violet-500"
+                  style={{ "--bar-w": `${Math.min(100, Math.max(0, (result.projectedCgpa / 5) * 100))}%` } as CSSProperties}
+                />
               </div>
             </div>
 

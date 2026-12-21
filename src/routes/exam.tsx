@@ -481,7 +481,7 @@ function ExamPage() {
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${
-                  left < 60 ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-border"
+                  left < 60 ? "border-destructive/50 bg-destructive/10 text-destructive augur-timer-urgent" : "border-border"
                 }`}
               >
                 <Timer className="h-3.5 w-3.5" /> {fmt(left)}
@@ -495,6 +495,7 @@ function ExamPage() {
               />
             </div>
 
+            <div key={index} className="augur-question-enter">
             <p className="mt-4 text-xs text-muted-foreground">
               Question {index + 1} of {questions.length} · {q.topic}
             </p>
@@ -525,6 +526,7 @@ function ExamPage() {
               board={mode}
               hintOnly
             />
+            </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <button

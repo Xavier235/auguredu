@@ -1275,7 +1275,7 @@ function CampusPage() {
               const active = tab === t.id;
               const badge = t.id === "chats" ? totalUnread : t.id === "people" ? people.length : t.id === "groups" ? groups.length : matches.length;
               return (
-                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`relative flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold ${active ? "bg-[#005C4B] text-white" : "text-[#8696A0] hover:text-white"}`}>
+                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`augur-bottom-pill relative flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold ${active ? "bg-[#005C4B] text-white" : "text-[#8696A0] hover:text-white"}`}>
                   <t.icon className="h-5 w-5" />
                   <span className="max-w-full truncate">{t.label}</span>
                   {badge > 0 && <span className="absolute right-6 top-1 rounded-full bg-[#00A884] px-1.5 text-[10px] font-bold text-[#06251F]">{badge > 99 ? "99+" : badge}</span>}
