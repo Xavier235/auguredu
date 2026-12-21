@@ -218,19 +218,22 @@ function CapacityBar({ count, capacity }: { count: number; capacity: number }) {
     <div className="mt-2 flex items-center gap-2">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
         <div
-          className={`h-full rounded-full transition-all duration-500 ${full ? "bg-amber-400" : "bg-primary"}`}
+          className={`h-full rounded-full transition-all duration-500 ${full ? "bg-accent" : "bg-primary"}`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className={`text-[10px] font-semibold ${full ? "text-amber-400" : "text-muted-foreground"}`}>
+      <span className={`text-[10px] font-semibold ${full ? "text-accent" : "text-muted-foreground"}`}>
         {full ? "Full" : `${count}/${capacity}`}
       </span>
     </div>
   );
 }
 
+// Per-person hues for initials: one lightness family spread around
+// the brand hues, so people stay distinct in light and dark alike
+// without a separate campus-only palette.
 function avatarColor(name: string) {
-  const colors = ["#00A884", "#0088CC", "#A033FF", "#F15C6D", "#F5A623", "#25D366", "#6C5CE7", "#E17055"];
+  const colors = ["oklch(0.62 0.15 285)", "oklch(0.62 0.14 210)", "oklch(0.62 0.15 330)", "oklch(0.68 0.15 30)", "oklch(0.62 0.12 160)", "oklch(0.68 0.14 90)", "oklch(0.58 0.16 260)", "oklch(0.65 0.15 25)"];
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return colors[hash % colors.length];
@@ -787,15 +790,15 @@ function CampusPage() {
 
   if (!user) {
     return (
-      <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
+      <div className="min-h-screen bg-background text-foreground">
         <SiteHeader />
         <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-center">
+          <div className="rounded-3xl border border-border bg-card p-10 text-center">
             <h1 className="font-display text-3xl font-bold">Campus chats</h1>
-            <p className="mt-3 text-sm text-white/60">
+            <p className="mt-3 text-sm text-foreground/60">
               Sign in to text discoverable students, join study groups and keep planning where to read.
             </p>
-            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#00A884] px-4 sm:px-6 py-3 text-sm font-bold text-[#06251F]">
+            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-bold text-primary-foreground">
               <LogIn className="h-4 w-4" /> Sign in
             </Link>
           </div>
@@ -806,32 +809,32 @@ function CampusPage() {
   }
 
   return (
-    <div className="augur-dark-zone min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-[#0B141A] text-white">
+    <div className="min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto w-full max-w-7xl min-w-0 max-w-full px-3 pb-28 pt-4 sm:px-6">
         <div className="flex items-center justify-between gap-3 px-1 py-2">
           <div>
             <h1 className="font-display text-[34px] font-bold leading-none tracking-tight">Campus</h1>
-            <p className="mt-1 text-xs text-white/50">{people.length} people online for a study session</p>
+            <p className="mt-1 text-xs text-foreground/50">{people.length} people online for a study session</p>
           </div>
 
         </div>
 
-        <div className="mt-3 flex items-center gap-3 rounded-full bg-[#202C33] px-4 py-1.5 shadow-inner">
-          <Search className="h-5 w-5 shrink-0 text-[#8696A0]" />
+        <div className="mt-3 flex items-center gap-3 rounded-full bg-muted px-4 py-1.5 shadow-inner">
+          <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
           <input aria-label="Search people and groups"
             ref={searchRef}
             value={chatQuery}
             onChange={(e) => setChatQuery(e.target.value)}
             placeholder="Search @username, name, group…"
-            className="min-w-0 w-full flex-1 bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[#8696A0]"
+            className="min-w-0 w-full flex-1 bg-transparent py-2 text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           {chatQuery && (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => setChatQuery("")}
-              className="augur-dissolve-in rounded-full px-2 py-1 text-xs font-semibold text-[#8696A0] hover:bg-white/10"
+              className="augur-dissolve-in rounded-full px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted"
             >
               Clear
             </button>
@@ -839,17 +842,17 @@ function CampusPage() {
         </div>
 
         {myPublic && !myPublic.username && !loading && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#00A884]/40 bg-[#00A884]/10 px-4 py-3">
-            <p className="text-sm text-white/85">Set your @username so others can find and add you.</p>
-            <Link to="/profile" className="inline-flex items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/40 bg-primary/10 px-4 py-3">
+            <p className="text-sm text-foreground/85">Set your @username so others can find and add you.</p>
+            <Link to="/profile" className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90">
               Set your @username
             </Link>
           </div>
         )}
 
         {loading ? (
-          <div className="mt-8 flex items-center gap-2 rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-sm text-white/60">
-            <Loader2 className="h-4 w-4 animate-spin text-[#00A884]" /> Loading your campus
+          <div className="mt-8 flex items-center gap-2 rounded-3xl border border-border bg-card p-10 text-sm text-foreground/60">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading your campus
           </div>
         ) : (
           <>
@@ -861,8 +864,8 @@ function CampusPage() {
                   onClick={() => setChatFilter(f.id)}
                   className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
                     chatFilter === f.id
-                      ? "border-[#005C4B] bg-[#005C4B] text-white"
-                      : "border-white/10 bg-[#202C33] text-[#8696A0] hover:border-[#00A884]/50 hover:text-white"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-muted text-muted-foreground hover:border-primary/50 hover:text-foreground"
                   }`}
                 >
                   {f.label}
@@ -872,16 +875,16 @@ function CampusPage() {
 
             {tab === "chats" && (
               <section className="relative mt-4">
-                <div className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0B141A]">
+                <div className="overflow-hidden rounded-[28px] border border-border bg-card">
                   {filteredChatEntries.length === 0 ? (
                     <div className="p-8 text-center">
-                      <MessageCircle className="mx-auto h-8 w-8 text-[#00A884]" />
+                      <MessageCircle className="mx-auto h-8 w-8 text-primary" />
                       <p className="mt-3 text-sm font-semibold">No chats found</p>
-                      <p className="mt-1 text-xs text-white/55">Search a group, department or @username — or open People to text anyone.</p>
+                      <p className="mt-1 text-xs text-foreground/55">Search a group, department or @username — or open People to text anyone.</p>
                       <button
                         type="button"
                         onClick={() => setTab("people")}
-                        className="mt-4 rounded-full bg-[#00A884] px-5 py-2.5 text-xs font-bold text-[#06251F]"
+                        className="mt-4 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground"
                       >
                         Find people
                       </button>
@@ -896,7 +899,7 @@ function CampusPage() {
                               type="button"
                               aria-label={entry.kind === "dm" ? `Open chat with ${entry.title}` : `Open ${entry.title}`}
                               onClick={() => openThread(entry.kind, entry.id)}
-                              className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
+                              className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-foreground"
                               style={{ background: avatarColor(entry.title) }}
                             >
                               {initials(entry.title)}
@@ -910,28 +913,28 @@ function CampusPage() {
                                   onError={() => setBrokenAvatars((b) => ({ ...b, [entry.id]: true }))}
                                 />
                               ) : null}
-                              {entry.kind === "group" && <span className="absolute inset-0 rounded-full ring-2 ring-[#00A884]/35" />}
+                              {entry.kind === "group" && <span className="absolute inset-0 rounded-full ring-2 ring-primary/35" />}
                             </button>
                             <Link
                               to="/campus/chat/$thread"
                               params={{ thread: threadParam }}
-                              className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors hover:bg-[#111B21]"
+                              className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors hover:bg-muted"
                               aria-label={`Open chat with ${entry.title}`}
                             >
                               <span className="min-w-0 flex-1">
                                 <span className="flex items-start justify-between gap-3">
                                   <span className="flex min-w-0 items-center gap-2">
-                                    <span className="truncate text-[16px] font-semibold text-white">{entry.title}</span>
+                                    <span className="truncate text-[16px] font-semibold text-foreground">{entry.title}</span>
                                     {entry.kind === "dm" && entry.id === user?.id ? <RoleBadge role={myRole} /> : null}
                                   </span>
-                                  <span className={`shrink-0 text-xs ${entry.unread ? "font-bold text-[#00A884]" : "text-[#8696A0]"}`}>
+                                  <span className={`shrink-0 text-xs ${entry.unread ? "font-bold text-primary" : "text-muted-foreground"}`}>
                                     {formatListTime(entry.time)}
                                   </span>
                                 </span>
-                                <span className="mt-0.5 block truncate text-sm text-[#8696A0]">{entry.snippet}</span>
+                                <span className="mt-0.5 block truncate text-sm text-muted-foreground">{entry.snippet}</span>
                               </span>
                               {entry.unread > 0 && (
-                                <span className="mt-1 shrink-0 rounded-full bg-[#00A884] px-2 py-0.5 text-[11px] font-bold text-[#06251F]">
+                                <span className="mt-1 shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
                                   {entry.unread > 99 ? "99+" : entry.unread}
                                 </span>
                               )}
@@ -947,17 +950,17 @@ function CampusPage() {
             )}
 
             {tab === "people" && (
-              <section className="mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-[#0B141A]">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
+              <section className="mt-4 overflow-hidden rounded-[28px] border border-border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4">
                   <div>
                     <h2 className="font-display text-xl font-bold break-words">People on campus</h2>
-                    <p className="mt-0.5 text-xs text-white/50">Search @username, name, department or school, then text them here.</p>
+                    <p className="mt-0.5 text-xs text-foreground/50">Search @username, name, department or school, then text them here.</p>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap rounded-full bg-[#202C33] px-3 py-1.5 text-xs font-semibold text-white/70">{peopleSearchMatches.length} people</span>
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground/70">{peopleSearchMatches.length} people</span>
                 </div>
                 {peopleSearchMatches.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-white/55">
-                    <Users className="mx-auto h-7 w-7 text-[#00A884]" />
+                  <div className="p-8 text-center text-sm text-foreground/55">
+                    <Users className="mx-auto h-7 w-7 text-primary" />
                     <p className="mt-3 font-semibold">No one matches that search yet.</p>
                     <p className="mt-1 text-xs">Try a username without the @, or search by department and school.</p>
                   </div>
@@ -966,7 +969,7 @@ function CampusPage() {
                     {peopleSearchMatches.map((person) => (
                       <li key={person.user_id} className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3" style={{ overflowWrap: "break-word" }}>
                         <span
-                          className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-white"
+                          className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold text-foreground"
                           style={{ background: avatarColor(personLabel(person)) }}
                         >
                           {initials(personLabel(person))}
@@ -982,14 +985,14 @@ function CampusPage() {
                           ) : null}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2 text-[15px] font-semibold text-white">
+                          <span className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
                             <span className="truncate">{personLabel(person)}{person.user_id === user?.id ? " (You)" : ""}</span>
                             {person.user_id === user?.id ? <RoleBadge role={myRole} /> : null}
                           </span>
-                          <span className="block truncate text-xs text-[#00A884]" title={person.username ? `@${person.username}` : "No username set"}>{person.username ? `@${person.username}` : "No username set"}</span>
-                          <span className="mt-0.5 block truncate text-xs text-[#8696A0]">{personMeta(person) || "Discoverable on campus"}</span>
+                          <span className="block truncate text-xs text-primary" title={person.username ? `@${person.username}` : "No username set"}>{person.username ? `@${person.username}` : "No username set"}</span>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{personMeta(person) || "Discoverable on campus"}</span>
                           {(person.study_style || person.goal) && (
-                            <span className="mt-0.5 block truncate text-[11px] text-white/45">
+                            <span className="mt-0.5 block truncate text-[11px] text-foreground/45">
                               {[person.study_style, person.goal].filter(Boolean).join(" · ")}
                             </span>
                           )}
@@ -998,14 +1001,14 @@ function CampusPage() {
                           <div className="flex min-w-0 basis-full flex-wrap gap-1.5 sm:basis-auto">
                             <Link
                               to="/profile"
-                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#202C33] px-4 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-4 py-2 text-xs font-bold text-foreground hover:bg-secondary"
                             >
                               <Sparkles className="h-3.5 w-3.5" /> View profile
                             </Link>
                             <button
                               type="button"
                               onClick={() => openThread("dm", person.user_id)}
-                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
                             >
                               <MessageCircle className="h-3.5 w-3.5" /> Text yourself
                             </button>
@@ -1016,36 +1019,36 @@ function CampusPage() {
                               <button
                                 type="button"
                                 onClick={() => setProfileUserId(person.user_id)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-[#202C33] px-3 py-2 text-xs font-bold text-white hover:bg-[#2A3942]"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
                               >
                                 <Sparkles className="h-3.5 w-3.5" /> View profile
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setAddToGroupId(addToGroupId === person.user_id ? null : person.user_id)}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-2 text-xs font-bold text-[#00A884] hover:bg-[#00A884]/20"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/20"
                               >
                                 <Users className="h-3.5 w-3.5" /> Add to group
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openThread("dm", person.user_id)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F] hover:bg-[#06CF9C]"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90"
                               >
                                 <MessageCircle className="h-3.5 w-3.5" /> Message
                               </button>
                             </div>
                             {addToGroupId === person.user_id && (
-                              <div className="w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#202C33] p-2 shadow-xl">
+                              <div className="w-56 overflow-hidden rounded-2xl border border-border bg-muted p-2 shadow-xl">
                                 {joinedGroups.length === 0 ? (
-                                  <p className="px-2 py-2 text-[11px] text-white/55">Join or create a group first, then add {person.username ? `@${person.username}` : "them"} there.</p>
+                                  <p className="px-2 py-2 text-[11px] text-foreground/55">Join or create a group first, then add {person.username ? `@${person.username}` : "them"} there.</p>
                                 ) : (
                                   joinedGroups.map((g) => (
                                     <button
                                       key={g.id}
                                       type="button"
                                       onClick={() => addPersonToGroup(g.id, person.user_id)}
-                                      className="block w-full truncate rounded-xl px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10"
+                                      className="block w-full truncate rounded-xl px-3 py-2 text-left text-xs font-semibold text-foreground hover:bg-muted"
                                     >
                                       {g.name}
                                     </button>
@@ -1063,25 +1066,25 @@ function CampusPage() {
             )}
 
             {tab === "groups" && (
-              <section className="mt-4 rounded-[28px] border border-white/10 bg-white/[0.03] p-5">
+              <section className="mt-4 rounded-[28px] border border-border bg-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold"><Users className="h-5 w-5 text-[#00A884]" /> Study groups</h2>
+                  <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold"><Users className="h-5 w-5 text-primary" /> Study groups</h2>
                   <button
                     type="button"
                     onClick={() => setShowCreate(true)}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#00A884] px-4 py-2 text-xs font-bold text-[#06251F]"
+                    className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
                   >
                     <Plus className="h-3.5 w-3.5" /> New group
                   </button>
                 </div>
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/45" />
                     <input aria-label="Search groups"
                       value={groupQuery}
                       onChange={(e) => setGroupQuery(e.target.value)}
                       placeholder="Search by name, topic, school or department"
-                      className="w-full rounded-full border border-white/10 bg-[#202C33] py-2.5 pl-9 pr-4 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]"
+                      className="w-full rounded-full border border-border bg-muted py-2.5 pl-9 pr-4 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:border-primary"
                     />
                   </div>
                   <div className="flex gap-1.5">
@@ -1090,7 +1093,7 @@ function CampusPage() {
                         key={f}
                         type="button"
                         onClick={() => setGroupFilter(f)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${groupFilter === f ? "border-[#00A884] bg-[#00A884]/15 text-[#00A884]" : "border-white/10 text-white/60 hover:border-[#00A884]/50"}`}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${groupFilter === f ? "border-primary bg-primary/15 text-primary" : "border-border text-foreground/60 hover:border-primary/50"}`}
                       >
                         {f === "open" ? "Open seats" : f}
                       </button>
@@ -1099,7 +1102,7 @@ function CampusPage() {
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {filteredGroups.length === 0 && (
-                    <p className="text-sm text-white/55 sm:col-span-2">
+                    <p className="text-sm text-foreground/55 sm:col-span-2">
                       {groups.length === 0 ? "No groups yet, be the first to start one." : "No groups match your search."}
                     </p>
                   )}
@@ -1107,14 +1110,14 @@ function CampusPage() {
                     const joined = myGroups.includes(g.id);
                     const count = counts[g.id] ?? 0;
                     return (
-                      <div key={g.id} className="flex flex-col rounded-2xl border border-white/10 bg-[#0B141A] p-4">
+                      <div key={g.id} className="flex flex-col rounded-2xl border border-border bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold text-white">{g.name}</h3>
-                          {joined && <span className="rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-2 py-0.5 text-[10px] font-semibold text-[#00A884]">Joined</span>}
+                          <h3 className="text-sm font-semibold text-foreground">{g.name}</h3>
+                          {joined && <span className="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Joined</span>}
                         </div>
-                        {g.topic && <p className="mt-1 text-xs text-white/55">{g.topic}</p>}
-                        <p className="mt-1.5 text-[11px] text-white/45">{[g.school, g.department, g.level && `${g.level} level`].filter(Boolean).join(" · ")}</p>
-                        <p className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-white/50">
+                        {g.topic && <p className="mt-1 text-xs text-foreground/55">{g.topic}</p>}
+                        <p className="mt-1.5 text-[11px] text-foreground/45">{[g.school, g.department, g.level && `${g.level} level`].filter(Boolean).join(" · ")}</p>
+                        <p className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-foreground/50">
                           {g.meeting_place && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {g.meeting_place}</span>}
                           {g.meeting_time && <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {g.meeting_time}</span>}
                         </p>
@@ -1122,7 +1125,7 @@ function CampusPage() {
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <button
                             onClick={() => toggleGroup(g.id, joined)}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold ${joined ? "border border-white/15 text-white/70 hover:bg-white/10" : "bg-[#00A884] text-[#06251F] hover:bg-[#06CF9C]"}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold ${joined ? "border border-border text-foreground/70 hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90"}`}
                           >
                             {joined ? <LogOut className="h-3 w-3" /> : <LogIn className="h-3 w-3" />}
                             {joined ? "Leave group" : "Join group"}
@@ -1131,13 +1134,13 @@ function CampusPage() {
                             <>
                               <button
                                 onClick={() => setGroupPickerId(groupPickerId === g.id ? null : g.id)}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted"
                               >
                                 <Users className="h-3 w-3" /> Add people
                               </button>
                               <button
                                 onClick={() => openThread("group", g.id)}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"
                               >
                               <MessagesSquare className="h-3 w-3" /> Open chat
                               </button>
@@ -1145,22 +1148,22 @@ function CampusPage() {
                           )}
                         </div>
                         {joined && groupPickerId === g.id && (
-                          <div className="mt-3 rounded-2xl border border-white/10 bg-[#202C33] p-3">
-                            <p className="text-[11px] font-semibold text-white/70">Add by @username — type in the top search, then tap Add.</p>
+                          <div className="mt-3 rounded-2xl border border-border bg-muted p-3">
+                            <p className="text-[11px] font-semibold text-foreground/70">Add by @username — type in the top search, then tap Add.</p>
                             <div className="mt-2 max-h-52 overflow-y-auto">
                               {peopleSearchMatches.filter((pp) => pp.user_id !== user?.id).slice(0, 6).map((pp) => (
-                                <div key={pp.user_id} className="flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-white/5">
-                                  <span className="min-w-0 truncate text-xs text-white/85">{personLabel(pp)}{pp.username ? ` · @${pp.username}` : ""}</span>
+                                <div key={pp.user_id} className="flex items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-muted">
+                                  <span className="min-w-0 truncate text-xs text-foreground/85">{personLabel(pp)}{pp.username ? ` · @${pp.username}` : ""}</span>
                                   <button
                                     type="button"
                                     onClick={() => addPersonToGroup(g.id, pp.user_id)}
-                                    className="shrink-0 rounded-full bg-[#00A884] px-3 py-1 text-[11px] font-bold text-[#06251F]"
+                                    className="shrink-0 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"
                                   >
                                     Add
                                   </button>
                                 </div>
                               ))}
-                              {peopleSearchMatches.length === 0 && <p className="px-2 py-2 text-[11px] text-white/50">No one matches — try an @username in the top search.</p>}
+                              {peopleSearchMatches.length === 0 && <p className="px-2 py-2 text-[11px] text-foreground/50">No one matches — try an @username in the top search.</p>}
                             </div>
                           </div>
                         )}
@@ -1172,28 +1175,28 @@ function CampusPage() {
             )}
 
             {tab === "matches" && (
-              <section className="mt-4 rounded-[28px] border border-white/10 bg-white/[0.03] p-5">
+              <section className="mt-4 rounded-[28px] border border-border bg-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold"><Sparkles className="h-5 w-5 text-[#00A884]" /> Your matches</h2>
+                  <h2 className="inline-flex items-center gap-2 font-display text-xl font-bold"><Sparkles className="h-5 w-5 text-primary" /> Your matches</h2>
                   {summary ? (
-                    <span className="text-xs text-white/55">{summary}</span>
+                    <span className="text-xs text-foreground/55">{summary}</span>
                   ) : (
-                    <Link to="/settings" className="inline-flex items-center gap-2 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-4 py-2 text-xs font-semibold text-[#00A884]">
+                    <Link to="/settings" className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-semibold text-primary">
                       <Settings2 className="h-3.5 w-3.5" /> Set up study profile
                     </Link>
                   )}
                 </div>
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[{ label: "Matches", value: matches.length }, { label: "Groups joined", value: joinedGroups.length }, { label: "Open seats", value: openSeats }].map((s) => (
-                    <div key={s.label} className="rounded-2xl border border-white/10 bg-[#0B141A] px-3 py-3 text-center">
-                      <div className="font-display text-xl font-bold text-[#00A884]">{s.value}</div>
-                      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-white/45">{s.label}</div>
+                    <div key={s.label} className="rounded-2xl border border-border bg-card px-3 py-3 text-center">
+                      <div className="font-display text-xl font-bold text-primary">{s.value}</div>
+                      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-foreground/45">{s.label}</div>
                     </div>
                   ))}
                 </div>
                 {matches.length === 0 ? (
-                  <div className="mt-6 rounded-2xl border border-dashed border-white/15 bg-[#0B141A] p-8 text-center">
-                    <Sparkles className="mx-auto h-6 w-6 text-[#00A884]" />
+                  <div className="mt-6 rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+                    <Sparkles className="mx-auto h-6 w-6 text-primary" />
                     <p className="mt-2 text-sm font-medium">
                       {me.school ? "No matches yet — check back as more students join." : "Set up your study profile and matches will appear here. You can still text people now."}
                     </p>
@@ -1203,29 +1206,29 @@ function CampusPage() {
                     {matches.map(({ p, score, reasons }) => {
                       const expanded = expandedMatch === p.user_id;
                       return (
-                        <div key={p.user_id} className="flex flex-col rounded-2xl border border-white/10 bg-[#0B141A] p-4">
+                        <div key={p.user_id} className="flex flex-col rounded-2xl border border-border bg-card p-4">
                           <div className="flex items-start gap-3">
                             <ScoreRing score={score} />
                             <div className="min-w-0 flex-1">
-                              <div className="text-sm font-medium text-white">{p.department || "Student"} · {p.level} level</div>
-                              <p className="mt-0.5 text-xs text-white/50">{[p.school, p.campus_area, p.hostel].filter(Boolean).join(" · ")}</p>
+                              <div className="text-sm font-medium text-foreground">{p.department || "Student"} · {p.level} level</div>
+                              <p className="mt-0.5 text-xs text-foreground/50">{[p.school, p.campus_area, p.hostel].filter(Boolean).join(" · ")}</p>
                             </div>
                           </div>
                           {reasons.length > 0 && (
-                            <button type="button" onClick={() => setExpandedMatch(expanded ? null : p.user_id)} className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#00A884] hover:underline">
+                            <button type="button" onClick={() => setExpandedMatch(expanded ? null : p.user_id)} className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
                               <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`} /> Why this match ({reasons.length})
                             </button>
                           )}
                           <div className={`overflow-hidden transition-all duration-300 ${expanded ? "max-h-40 opacity-100" : "max-h-0 opacity-0"}`}>
                             <ul className="mt-1.5 space-y-1">
-                              {reasons.map((r) => <li key={r} className="flex items-start gap-1.5 text-[11px] text-white/55"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[#00A884]" /><span>{r}</span></li>)}
+                              {reasons.map((r) => <li key={r} className="flex items-start gap-1.5 text-[11px] text-foreground/55"><span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" /><span>{r}</span></li>)}
                             </ul>
                           </div>
-                          {p.about && <p className="mt-2 line-clamp-2 text-xs text-white/55">{p.about}</p>}
+                          {p.about && <p className="mt-2 line-clamp-2 text-xs text-foreground/55">{p.about}</p>}
                           <div className="mt-auto pt-2">
                             <button
                               onClick={() => openThread("dm", p.user_id)}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#00A884]/40 bg-[#00A884]/10 px-3 py-1.5 text-xs font-semibold text-[#00A884]"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"
                             >
                               <MessageCircle className="h-3 w-3" /> Message
                             </button>
@@ -1241,19 +1244,19 @@ function CampusPage() {
         )}
 
         {showCreate && (
-          <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-lg rounded-[26px] border border-white/15 bg-[#111B21] p-5 shadow-2xl sm:inset-x-6">
+          <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-lg rounded-[26px] border border-border bg-popover text-popover-foreground p-5 shadow-2xl sm:inset-x-6">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">New study group</h2>
-              <button type="button" onClick={() => setShowCreate(false)} className="rounded-full p-2 text-white/60 hover:bg-white/10" aria-label="Close new group">×</button>
+              <button type="button" onClick={() => setShowCreate(false)} className="rounded-full p-2 text-foreground/60 hover:bg-muted" aria-label="Close new group">×</button>
             </div>
             <div className="mt-4 grid gap-3">
-              <input aria-label="Group name" value={newGroup.name} onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} placeholder="Group name, e.g. CSC 201 night readers" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
-              <input aria-label="What you are studying" value={newGroup.topic} onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })} placeholder="What you are studying" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+              <input aria-label="Group name" value={newGroup.name} onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} placeholder="Group name, e.g. CSC 201 night readers" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:border-primary" />
+              <input aria-label="What you are studying" value={newGroup.topic} onChange={(e) => setNewGroup({ ...newGroup, topic: e.target.value })} placeholder="What you are studying" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:border-primary" />
               <div className="grid gap-3 sm:grid-cols-2">
-                <input aria-label="Meeting place" value={newGroup.meeting_place} onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })} placeholder="Meeting place, e.g. Main library" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
-                <input aria-label="Meeting time" value={newGroup.meeting_time} onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })} placeholder="Meeting time, e.g. Tue and Thu 6pm" className="rounded-xl border border-white/10 bg-[#202C33] px-4 py-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#00A884]" />
+                <input aria-label="Meeting place" value={newGroup.meeting_place} onChange={(e) => setNewGroup({ ...newGroup, meeting_place: e.target.value })} placeholder="Meeting place, e.g. Main library" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:border-primary" />
+                <input aria-label="Meeting time" value={newGroup.meeting_time} onChange={(e) => setNewGroup({ ...newGroup, meeting_time: e.target.value })} placeholder="Meeting time, e.g. Tue and Thu 6pm" className="rounded-xl border border-border bg-muted px-4 py-3 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:border-primary" />
               </div>
-              <button onClick={createGroup} disabled={creating} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#00A884] px-5 py-3 text-sm font-bold text-[#06251F] disabled:opacity-60">
+              <button onClick={createGroup} disabled={creating} className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Create group
               </button>
             </div>
@@ -1264,21 +1267,21 @@ function CampusPage() {
           type="button"
           aria-label="New group or message"
           onClick={() => setShowCreate(true)}
-          className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#00A884] text-[#06251F] shadow-[0_12px_30px_rgba(0,168,132,0.35)] sm:right-8"
+          className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg sm:right-8"
         >
           <Plus className="h-7 w-7" />
         </button>
 
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0B141A]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-4 px-2 py-2">
             {TABS.map((t) => {
               const active = tab === t.id;
               const badge = t.id === "chats" ? totalUnread : t.id === "people" ? people.length : t.id === "groups" ? groups.length : matches.length;
               return (
-                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`augur-bottom-pill relative flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold ${active ? "bg-[#005C4B] text-white" : "text-[#8696A0] hover:text-white"}`}>
+                <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`augur-bottom-pill relative flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-semibold ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                   <t.icon className="h-5 w-5" />
                   <span className="max-w-full truncate">{t.label}</span>
-                  {badge > 0 && <span className="absolute right-6 top-1 rounded-full bg-[#00A884] px-1.5 text-[10px] font-bold text-[#06251F]">{badge > 99 ? "99+" : badge}</span>}
+                  {badge > 0 && <span className="absolute right-6 top-1 rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{badge > 99 ? "99+" : badge}</span>}
                 </button>
               );
             })}

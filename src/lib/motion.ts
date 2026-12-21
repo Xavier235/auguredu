@@ -229,7 +229,10 @@ export function formatTiltTransform(tilt: TiltTarget, perspectivePx: number = 90
  * while pressed). CSS [data-augur-tilt] mirrors this exact pose, so the
  * depth shows even before/without JS, and reduced-motion keeps a layered
  * shadow instead of any transform. */
-export const RESTING_TILT: TiltTarget = { rotateX: 2.5, rotateY: -2 };
+// Calmer 21 Dec (Debola: "lay low on the effects on the home screen,
+// not too much"): resting lean roughly halved from 2.5/-2deg so depth
+// is still clearly there at rest but sits quiet. CSS mirrors this.
+export const RESTING_TILT: TiltTarget = { rotateX: 1.8, rotateY: -1.2 };
 
 /**
  * Scroll-linked tilt: as a card travels through the viewport its lean
@@ -240,12 +243,12 @@ export const RESTING_TILT: TiltTarget = { rotateX: 2.5, rotateY: -2 };
 export function tiltTargetFromViewport(
   rect: TiltRect,
   viewportHeight: number,
-  maxTiltDegrees: number = 4,
+  maxTiltDegrees: number = 2.5,
 ): TiltTarget {
   if (!viewportHeight || !Number.isFinite(viewportHeight) || viewportHeight <= 0) {
     return { ...RESTING_TILT };
   }
-  const max = Number.isFinite(maxTiltDegrees) ? Math.abs(maxTiltDegrees) : 4;
+  const max = Number.isFinite(maxTiltDegrees) ? Math.abs(maxTiltDegrees) : 2.5;
   const centre = rect.top + rect.height / 2;
   const ny = clampRange((centre / viewportHeight) * 2 - 1, -1, 1);
   return { rotateX: RESTING_TILT.rotateX - ny * max + 0, rotateY: RESTING_TILT.rotateY + 0 };
@@ -283,19 +286,22 @@ export interface TiltLightState {
 }
 
 export function tiltLightState(tilt: TiltTarget): TiltLightState {
-  const rx = Number.isFinite(tilt.rotateX) ? clampRange(tilt.rotateX, -14, 14) : 0;
-  const ry = Number.isFinite(tilt.rotateY) ? clampRange(tilt.rotateY, -14, 14) : 0;
+  const rx = Number.isFinite(tilt.rotateX) ? clampRange(tilt.rotateX, -10, 10) : 0;
+  const ry = Number.isFinite(tilt.rotateY) ? clampRange(tilt.rotateY, -10, 10) : 0;
   const magnitude = Math.abs(rx) + Math.abs(ry);
   return {
-    shadowX: clampRange(-ry * 2.3, -30, 30) + 0,
-    shadowY: clampRange(13 + rx * 1.7 + magnitude * 0.35, 2, 38) + 0,
-    contactBlur: clampRange(6 + magnitude * 0.55, 6, 18) + 0,
-    ambientBlur: clampRange(26 + magnitude * 2.1, 26, 64) + 0,
-    contactOpacity: clampRange(0.16 + magnitude * 0.009, 0.16, 0.34) + 0,
-    ambientOpacity: clampRange(0.3 + magnitude * 0.008, 0.3, 0.46) + 0,
-    sheenX: clampRange(42 + ry * 4.2, 6, 94) + 0,
-    sheenY: clampRange(30 - rx * 3.4, 6, 86) + 0,
-    sheenOpacity: clampRange(0.24 + magnitude * 0.016, 0.24, 0.44) + 0,
+    // Calmer 21 Dec ("lay low, not too much"): offsets, blurs and
+    // opacities roughly 40-50% gentler than G2, sheen travel narrower.
+    // Still layered and visible at rest, never flat.
+    shadowX: clampRange(-ry * 1.4, -16, 16) + 0,
+    shadowY: clampRange(8 + rx * 1.0 + magnitude * 0.2, 2, 22) + 0,
+    contactBlur: clampRange(5 + magnitude * 0.35, 5, 12) + 0,
+    ambientBlur: clampRange(18 + magnitude * 1.2, 18, 40) + 0,
+    contactOpacity: clampRange(0.1 + magnitude * 0.006, 0.1, 0.22) + 0,
+    ambientOpacity: clampRange(0.18 + magnitude * 0.005, 0.18, 0.3) + 0,
+    sheenX: clampRange(42 + ry * 2.5, 20, 74) + 0,
+    sheenY: clampRange(30 - rx * 2.0, 14, 56) + 0,
+    sheenOpacity: clampRange(0.14 + magnitude * 0.009, 0.14, 0.28) + 0,
   };
 }
 
@@ -351,22 +357,24 @@ export function tabShadowState(pop: number, pressed: boolean = false): TabShadow
   const p = Number.isFinite(pop) ? clampRange(pop, 0, 1) : 0;
   if (pressed) {
     return {
-      offsetX: p * 0.5 + 0,
-      offsetY: 1 + p * 1.5 + 0,
-      blur: 4 + p * 3 + 0,
-      opacity: 0.14 + p * 0.04 + 0,
+      offsetX: p * 0.3 + 0,
+      offsetY: 1 + p * 1 + 0,
+      blur: 4 + p * 2 + 0,
+      opacity: 0.09 + p * 0.03 + 0,
     };
   }
   return {
+    // Same calmer pass as the home cards: popped tab still lifts
+    // clearly, just with a softer shadow (0.20 max, was 0.32).
     offsetX: -p + 0,
-    offsetY: 1 + p * 7 + 0,
-    blur: 6 + p * 14 + 0,
-    opacity: 0.12 + p * 0.2 + 0,
+    offsetY: 1 + p * 4 + 0,
+    blur: 5 + p * 9 + 0,
+    opacity: 0.08 + p * 0.12 + 0,
   };
 }
 
 /** Static per-tab shadow for reduced-motion users (styles.css reduced blocks). */
-export const STATIC_TAB_SHADOW: TabShadowState = { offsetX: 0, offsetY: 2, blur: 5, opacity: 0.16 };
+export const STATIC_TAB_SHADOW: TabShadowState = { offsetX: 0, offsetY: 2, blur: 5, opacity: 0.14 };
 
 export function formatTabShadow(state: TabShadowState): string {
   return (

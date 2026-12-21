@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   MAX_FRAME_DELTA_SECONDS,
   clampFrameDeltaSeconds,
@@ -249,7 +250,7 @@ describe("G2 cast shadow + lighting track the tilt (21 Dec)", () => {
     const s = tiltLightState(RESTING_TILT);
     expect(s.shadowY).toBeGreaterThan(10);
     expect(s.ambientBlur).toBeGreaterThan(20);
-    expect(s.sheenOpacity).toBeGreaterThan(0.2);
+    expect(s.sheenOpacity).toBeGreaterThan(0.12);
     // Even a perfectly flat call (reduced-motion pose) keeps static depth.
     const flat = tiltLightState({ rotateX: 0, rotateY: 0 });
     expect(flat.shadowY).toBeGreaterThan(0);
@@ -272,11 +273,11 @@ describe("G2 cast shadow + lighting track the tilt (21 Dec)", () => {
     expect(b.sheenX).toBeGreaterThan(a.sheenX);
     expect(a.sheenY).toBeGreaterThan(b.sheenY);
     const wild = tiltLightState({ rotateX: 999, rotateY: -999 });
-    expect(Math.abs(wild.shadowX)).toBeLessThanOrEqual(30);
-    expect(wild.sheenX).toBeGreaterThanOrEqual(6);
-    expect(wild.sheenX).toBeLessThanOrEqual(94);
-    expect(wild.sheenY).toBeGreaterThanOrEqual(6);
-    expect(wild.sheenOpacity).toBeLessThanOrEqual(0.44);
+    expect(Math.abs(wild.shadowX)).toBeLessThanOrEqual(16);
+    expect(wild.sheenX).toBeGreaterThanOrEqual(20);
+    expect(wild.sheenX).toBeLessThanOrEqual(74);
+    expect(wild.sheenY).toBeGreaterThanOrEqual(14);
+    expect(wild.sheenOpacity).toBeLessThanOrEqual(0.28);
   });
 
   it("formats a two-layer cast shadow plus rim light, and it changes with tilt", () => {
@@ -347,5 +348,48 @@ describe("menu tab shadows: each popping tab casts its own (21 Dec)", () => {
     expect(STATIC_TAB_SHADOW.opacity).toBeGreaterThan(tabShadowState(0).opacity);
     expect(STATIC_TAB_SHADOW.opacity).toBeLessThan(tabShadowState(1).opacity);
     expect(formatTabShadow(STATIC_TAB_SHADOW)).toContain("inset 0 1px 0");
+  });
+});
+
+describe("calmer home caps (21 Dec: lay low on the effects, not too much)", () => {
+  it("resting lean is calm but still clearly there, never flat", () => {
+    expect(Math.abs(RESTING_TILT.rotateX)).toBeGreaterThan(0);
+    expect(Math.abs(RESTING_TILT.rotateY)).toBeGreaterThan(0);
+    expect(Math.abs(RESTING_TILT.rotateX)).toBeLessThanOrEqual(2);
+    expect(Math.abs(RESTING_TILT.rotateY)).toBeLessThanOrEqual(1.5);
+    const s = tiltLightState(RESTING_TILT);
+    expect(s.shadowY).toBeGreaterThan(0);
+    expect(s.shadowY).toBeLessThanOrEqual(14);
+    expect(s.ambientBlur).toBeLessThanOrEqual(26);
+    expect(s.ambientOpacity).toBeLessThanOrEqual(0.24);
+    expect(s.sheenOpacity).toBeLessThanOrEqual(0.22);
+  });
+
+  it("pointer and scroll caps are the calmer values by default", () => {
+    // No explicit cap argument: the default pointer cap is 6deg.
+    expect(tiltTargetFromPointer(300, 100, { left: 100, top: 50, width: 200, height: 100 })).toEqual({
+      rotateX: 0,
+      rotateY: 6,
+    });
+    // Default scroll-linked travel is 2.5deg around the resting lean.
+    const top = tiltTargetFromViewport({ left: 0, top: 0, width: 100, height: 100 }, 800);
+    expect(top.rotateX).toBeLessThanOrEqual(RESTING_TILT.rotateX + 2.5);
+    expect(top.rotateX).toBeGreaterThan(RESTING_TILT.rotateX);
+  });
+
+  it("popped menu tab shadow stays softer than the old G2 values", () => {
+    const popped = tabShadowState(1);
+    expect(popped.opacity).toBeLessThanOrEqual(0.22);
+    expect(popped.blur).toBeLessThanOrEqual(16);
+    expect(popped.offsetY).toBeLessThanOrEqual(6);
+    expect(tabShadowState(0).opacity).toBeLessThanOrEqual(0.1);
+  });
+
+  it("poppy-fx paints the calmer caps, not the old stronger ones", () => {
+    const src = readFileSync(new URL("../components/poppy-fx.tsx", import.meta.url), "utf8");
+    expect(src).toContain("rect, 6)");
+    expect(src).toContain("window.innerHeight, 2.5)");
+    expect(src).not.toContain("rect, 11)");
+    expect(src).not.toContain("window.innerHeight, 5)");
   });
 });

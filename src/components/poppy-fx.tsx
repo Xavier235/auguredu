@@ -197,7 +197,7 @@ export function PoppyFx() {
     // instant it lifted or a scroll cancelled the touch — so on a phone it
     // was effectively invisible. Now: CSS gives a resting lean + layered
     // shadow (see styles.css), JS adds scroll-linked lean while simply
-    // scrolling, and pointer/touch tilt is stronger (9deg) and settles
+    // scrolling, and pointer/touch tilt is capped calmer (6deg) and settles
     // back to the scroll/resting pose — never flat. All handlers passive,
     // so scroll and taps are never blocked.
     function attachTilt(el: HTMLElement) {
@@ -217,7 +217,7 @@ export function PoppyFx() {
         for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value);
       };
       const paint = () => {
-        const rz = Math.max(-4, Math.min(4, -rotY.value * 0.3));
+        const rz = Math.max(-2, Math.min(2, -rotY.value * 0.18));
         el.style.transform = formatTiltTransform({
           rotateX: rotX.value,
           rotateY: rotY.value,
@@ -277,7 +277,7 @@ export function PoppyFx() {
         kick();
       };
       const scrollTarget = () =>
-        tiltTargetFromViewport(el.getBoundingClientRect(), window.innerHeight, 5);
+        tiltTargetFromViewport(el.getBoundingClientRect(), window.innerHeight, 2.5);
       // Back to the live scroll/resting pose — never flat.
       const resetTarget = () => setTarget(scrollTarget());
       const trackPointer = (e: PointerEvent) => {
@@ -286,7 +286,7 @@ export function PoppyFx() {
         samples.push({ timeMs: e.timeStamp, x: e.clientX, y: e.clientY });
         const cutoff = e.timeStamp - 160;
         while (samples.length > 0 && cutoff - samples[0].timeMs > 0) samples.shift();
-        setTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 11));
+        setTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 6));
       };
       // Released finger/engine keeps its speed into the rotation: pointer
       // velocity becomes spring velocity, then the card settles back to
@@ -295,11 +295,11 @@ export function PoppyFx() {
         const vel = estimatePointerVelocity(samples, e.timeStamp);
         rotY = {
           value: rotY.value,
-          velocity: rotY.velocity + Math.max(-30, Math.min(30, vel.x * 0.03)),
+          velocity: rotY.velocity + Math.max(-18, Math.min(18, vel.x * 0.018)),
         };
         rotX = {
           value: rotX.value,
-          velocity: rotX.velocity + Math.max(-30, Math.min(30, -vel.y * 0.03)),
+          velocity: rotX.velocity + Math.max(-18, Math.min(18, -vel.y * 0.018)),
         };
         samples.length = 0;
       };

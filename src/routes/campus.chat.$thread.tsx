@@ -180,15 +180,15 @@ function CampusThreadPage() {
 
   if (!user) {
     return (
-      <div className="augur-dark-zone min-h-screen bg-[#0B141A] text-white">
+      <div className="min-h-screen bg-background text-foreground">
         <SiteHeader />
         <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-10 text-center">
+          <div className="rounded-3xl border border-border bg-card p-10 text-center">
             <h1 className="font-display text-3xl font-bold">Campus chats</h1>
-            <p className="mt-3 text-sm text-white/60">
+            <p className="mt-3 text-sm text-foreground/60">
               Sign in to text discoverable students, join study groups and keep planning where to read.
             </p>
-            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#00A884] px-4 sm:px-6 py-3 text-sm font-bold text-[#06251F]">
+            <Link to="/auth" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-4 sm:px-6 py-3 text-sm font-bold text-primary-foreground">
               <LogIn className="h-4 w-4" /> Sign in
             </Link>
           </div>
@@ -199,35 +199,35 @@ function CampusThreadPage() {
   }
 
   return (
-    <div className="augur-dark-zone min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-[#0B141A] text-white">
+    <div className="min-h-[100dvh] w-full min-w-0 max-w-full overflow-x-hidden bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl min-w-0 max-w-full px-2 pb-8 pt-2 sm:px-4">
         <div className="flex items-center gap-2 px-1 py-2">
           <Link
             to="/campus"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#202C33] px-3.5 py-2 text-xs font-semibold text-white/85 hover:bg-[#2A3942]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3.5 py-2 text-xs font-semibold text-foreground/85 hover:bg-secondary"
             aria-label="Back to Campus"
           >
             <ArrowLeft className="h-4 w-4" /> Campus
           </Link>
-          <p className="min-w-0 flex-1 truncate text-xs text-white/50">
+          <p className="min-w-0 flex-1 truncate text-xs text-foreground/50">
             {parsed?.kind === "group" ? (groupName ?? "Study group") : (parsed?.id === user.id ? "You · Notes to self" : peerLabel)}
           </p>
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-sm text-white/60">
-            <Loader2 className="h-4 w-4 animate-spin text-[#00A884]" /> Loading chat
+          <div className="flex items-center gap-2 rounded-3xl border border-border bg-card p-8 text-sm text-foreground/60">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading chat
           </div>
         ) : !parsed ? (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
+          <div className="rounded-3xl border border-border bg-card p-8 text-center">
             <p className="text-lg font-semibold">Chat not found</p>
-            <p className="mt-2 text-sm text-white/55">That chat link looks wrong. Head back to Campus and pick a chat.</p>
+            <p className="mt-2 text-sm text-foreground/55">That chat link looks wrong. Head back to Campus and pick a chat.</p>
           </div>
         ) : groupNameMissing ? (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
+          <div className="rounded-3xl border border-border bg-card p-8 text-center">
             <p className="text-lg font-semibold">Group not found</p>
-            <p className="mt-2 text-sm text-white/55">This group was deleted or no longer exists.</p>
+            <p className="mt-2 text-sm text-foreground/55">This group was deleted or no longer exists.</p>
           </div>
         ) : parsed.kind === "dm" ? (
           <div className="h-[calc(100dvh-170px)] min-h-[min(420px,50dvh)] w-full min-w-0 max-w-full">
@@ -246,14 +246,14 @@ function CampusThreadPage() {
             />
           </div>
         ) : !isMember ? (
-          <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
+          <div className="rounded-3xl border border-border bg-card p-8 text-center">
             <p className="text-lg font-semibold">{groupName ?? "Study group"}</p>
-            <p className="mt-2 text-sm text-white/55">You're not in this group yet. Join to open the full-screen chat.</p>
+            <p className="mt-2 text-sm text-foreground/55">You're not in this group yet. Join to open the full-screen chat.</p>
             <button
               type="button"
               onClick={joinGroup}
               disabled={joining}
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#00A884] px-5 py-2.5 text-xs font-bold text-[#06251F] disabled:opacity-60"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground disabled:opacity-60"
             >
               {joining ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Join group
             </button>
