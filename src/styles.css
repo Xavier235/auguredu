@@ -246,13 +246,80 @@
   .tilt-card:hover { transform: translateY(-6px) rotateX(2deg) rotateY(-2deg); }
   [data-augur-tilt] {
     transform-style: preserve-3d;
-    /* Resting 3D depth (21 Dec fix): visible lean + layered shadow at rest,
-       so depth shows in a still screenshot and on a real phone without any
-       press/hover. JS springs override transform while interacting and
-       clear it back to this pose at rest. Mirrors RESTING_TILT in motion.ts. */
-    transform: perspective(900px) rotateX(2.5deg) rotateY(-2deg);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14);
+    position: relative;
+    /* G2 (21 Dec, Debola: cast shadows + lighting + physics + rotations):
+       resting 3D depth with a real CAST shadow — two layers, a close dark
+       contact shadow and a far soft ambient shadow — whose offset/blur/
+       opacity TRACK the card's rotation via the --augur-* vars poppy-fx
+       paints from the same springs (tiltLightState in motion.ts). The
+       fallbacks below mirror RESTING_TILT, so depth shows before JS, at
+       rest in a still screenshot (light mode included), and — static —
+       for reduced-motion users (transform removed there, vars absent,
+       fallbacks + the sheen below still dimensional). */
+    --augur-shadow-x: 4.6px;
+    --augur-shadow-y: 18.2px;
+    --augur-contact-blur: 8.5px;
+    --augur-ambient-blur: 35.4px;
+    --augur-contact-opacity: 0.201;
+    --augur-ambient-opacity: 0.336;
+    --augur-sheen-x: 33.6%;
+    --augur-sheen-y: 21.5%;
+    --augur-sheen-opacity: 0.312;
+    transform: perspective(900px) rotateX(2.5deg) rotateY(-2deg) rotateZ(0.6deg);
+    box-shadow: calc(var(--augur-shadow-x) * 0.35) calc(var(--augur-shadow-y) * 0.35 + 2px) var(--augur-contact-blur) rgb(15 10 40 / var(--augur-contact-opacity)), var(--augur-shadow-x) calc(var(--augur-shadow-y) + 10px) var(--augur-ambient-blur) -12px rgb(15 10 40 / var(--augur-ambient-opacity)), inset 0 1px 0 rgb(255 255 255 / var(--augur-sheen-opacity)), inset 0 -1px 0 rgb(15 10 40 / 0.07);
   }
+  /* Moving light: a soft specular sheen + rim light on the raised edges,
+     centred at the same --augur-sheen-* point the springs drive, so the
+     card face looks lit by a fixed light as it turns. Translucent,
+     pointer-events off, never blocks taps or scroll. */
+  [data-augur-tilt]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(560px circle at var(--augur-sheen-x, 33%) var(--augur-sheen-y, 22%), rgb(255 255 255 / var(--augur-sheen-opacity, 0.3)) 0%, rgb(255 255 255 / 0) 52%), linear-gradient(115deg, rgb(255 255 255 / calc(var(--augur-sheen-opacity, 0.3) * 0.55)) 0%, transparent 42%, rgb(24 16 64 / 0.07) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / var(--augur-sheen-opacity, 0.3)), inset 1px 0 0 rgb(255 255 255 / calc(var(--augur-sheen-opacity, 0.3) * 0.5)), inset 0 -1px 0 rgb(15 10 40 / 0.08);
+  }
+  .dark [data-augur-tilt]::after { opacity: 0.8; }
+  /* True layered depth at rest: icons/badges float toward the viewer,
+     text stays near the base plane, so the layers separate visibly in
+     light mode even before any touch. Direct children of a tilt card
+     only (parents keep preserve-3d above). */
+  .augur-depth-front { transform: translateZ(34px); }
+  .augur-depth-mid { transform: translateZ(16px); }
+  /* Menu tabs (21 Dec, Debola: every popping menu tab gets its OWN cast
+     shadow in light mode): resting tabs carry a small shadow of their
+     own; the active/popped tab (aria-current, data-augur-active on the
+     Study/Tools pills, or the open menu button) lifts — its shadow grows
+     and shifts; pressing (:active) tightens the shadow as the tab
+     settles under the finger. Mirrors tabShadowState in motion.ts.
+     Active stays obvious without the shadow (existing bg/accent kept,
+     and the accent inset below preserves the pills' underline). */
+  .augur-tab-shadow {
+    --augur-tab-x: 0px;
+    --augur-tab-y: 1px;
+    --augur-tab-blur: 6px;
+    --augur-tab-opacity: 0.12;
+    box-shadow: var(--augur-tab-x) var(--augur-tab-y) var(--augur-tab-blur) rgb(15 10 40 / var(--augur-tab-opacity)), inset 0 1px 0 rgb(255 255 255 / 0.35);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .augur-tab-shadow[aria-current="page"], .augur-tab-shadow[aria-expanded="true"], .augur-tab-shadow[data-augur-active="true"] {
+    --augur-tab-x: -1px;
+    --augur-tab-y: 5px;
+    --augur-tab-blur: 14px;
+    --augur-tab-opacity: 0.26;
+  }
+  .augur-tab-shadow.nav-pop[aria-current="page"], .augur-tab-shadow.nav-pop[data-augur-active="true"] {
+    box-shadow: var(--augur-tab-x) var(--augur-tab-y) var(--augur-tab-blur) rgb(15 10 40 / var(--augur-tab-opacity)), inset 0 -3px 0 var(--color-accent), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .augur-tab-shadow:active {
+    --augur-tab-y: 2px;
+    --augur-tab-blur: 7px;
+    --augur-tab-opacity: 0.18;
+  }
+  .dark .augur-tab-shadow { --augur-tab-opacity: 0.07; }
+  .dark .augur-tab-shadow[aria-current="page"], .dark .augur-tab-shadow[aria-expanded="true"], .dark .augur-tab-shadow[data-augur-active="true"] { --augur-tab-opacity: 0.12; }
   .header-glow-line { /* sticky header is the positioned ancestor for the ::after glow */ }
   .header-glow-line::after {
     content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px;
@@ -324,7 +391,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .animate-pulse, .animate-spin { animation: none !important; }
   .card-hover:hover, .tilt-card:hover { transform: none; }
   .tilt-card { transition: none; }
-  [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+  [data-augur-tilt] { transform: none !important; box-shadow: 0 2px 4px rgb(15 10 40 / 0.18), 6px 22px 36px -12px rgb(15 10 40 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 0 rgb(15 10 40 / 0.08); }
+  .augur-tab-shadow { box-shadow: 0 2px 5px rgb(15 10 40 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.3); transition: none; }
+  .augur-tab-shadow[aria-current="page"], .augur-tab-shadow[aria-expanded="true"], .augur-tab-shadow[data-augur-active="true"] { box-shadow: 0 5px 12px rgb(15 10 40 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+  .menu-tile:hover { transform: none !important; }
   .card-lift:hover, .card-lift:active, .btn-press:active { transform: none; }
   html { scroll-behavior: auto; }
 }
@@ -963,12 +1033,18 @@ html.dark .pop-cta::before {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
   .pop-in, .pop-cta, .pop-cta::before, .pop-ripple, .pop-logo, .space-rule, .header-glow-line::after, .pop-footer::before { animation: none !important; }
   .pop-card:hover { transform: none; }
-  [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+  [data-augur-tilt] { transform: none !important; box-shadow: 0 2px 4px rgb(15 10 40 / 0.18), 6px 22px 36px -12px rgb(15 10 40 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 0 rgb(15 10 40 / 0.08); }
+  .augur-tab-shadow { box-shadow: 0 2px 5px rgb(15 10 40 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.3); transition: none; }
+  .augur-tab-shadow[aria-current="page"], .augur-tab-shadow[aria-expanded="true"], .augur-tab-shadow[data-augur-active="true"] { box-shadow: 0 5px 12px rgb(15 10 40 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+  .menu-tile:hover { transform: none !important; }
   .pop-panel { transition: none; }
 }
 html.pop-reduced .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 html.pop-reduced .pop-in, html.pop-reduced .pop-cta, html.pop-reduced .pop-cta::before { animation: none !important; }
-html.pop-reduced [data-augur-tilt] { transform: none !important; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.28), 0 28px 56px -28px rgb(0 0 0 / 0.38), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+html.pop-reduced [data-augur-tilt] { transform: none !important; box-shadow: 0 2px 4px rgb(15 10 40 / 0.18), 6px 22px 36px -12px rgb(15 10 40 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -1px 0 rgb(15 10 40 / 0.08); }
+html.pop-reduced .augur-tab-shadow { box-shadow: 0 2px 5px rgb(15 10 40 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.3); transition: none; }
+html.pop-reduced .augur-tab-shadow[aria-current="page"], html.pop-reduced .augur-tab-shadow[aria-expanded="true"], html.pop-reduced .augur-tab-shadow[data-augur-active="true"] { box-shadow: 0 5px 12px rgb(15 10 40 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+html.pop-reduced .menu-tile:hover { transform: none !important; }
 @media print {
   .pop-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 }

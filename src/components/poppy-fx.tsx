@@ -10,6 +10,7 @@ import {
   resolveTiltTarget,
   retargetSpring,
   stepSpring,
+  tiltLightCssVars,
   tiltTargetFromPointer,
   tiltTargetFromViewport,
   type PointerSample,
@@ -210,8 +211,19 @@ export function PoppyFx() {
       let lastTs = 0;
       let visible = false;
       let pressing = false;
+      const samples: PointerSample[] = [];
+      const paintLight = () => {
+        const vars = tiltLightCssVars({ rotateX: rotX.value, rotateY: rotY.value });
+        for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value);
+      };
       const paint = () => {
-        el.style.transform = formatTiltTransform({ rotateX: rotX.value, rotateY: rotY.value });
+        const rz = Math.max(-4, Math.min(4, -rotY.value * 0.3));
+        el.style.transform = formatTiltTransform({
+          rotateX: rotX.value,
+          rotateY: rotY.value,
+          rotateZ: rz,
+        });
+        paintLight();
       };
       const atRest = () =>
         isSpringAtRest(rotX, targetX, 0.01, 0.01) && isSpringAtRest(rotY, targetY, 0.01, 0.01);
@@ -226,11 +238,14 @@ export function PoppyFx() {
         if (!lastTs) lastTs = ts;
         const dt = frameDeltaSeconds(ts, lastTs);
         lastTs = ts;
-        rotX = stepSpring(rotX, targetX, dt, { stiffness: 220, dampingRatio: 1 });
-        rotY = stepSpring(rotY, targetY, dt, { stiffness: 220, dampingRatio: 1 });
+        // G2 physics: slightly under-damped springs overshoot and settle
+        // like a real card catching momentum, instead of stopping dead.
+        rotX = stepSpring(rotX, targetX, dt, { stiffness: 220, dampingRatio: 0.72 });
+        rotY = stepSpring(rotY, targetY, dt, { stiffness: 220, dampingRatio: 0.72 });
         if (atRest()) {
           rotX = { value: targetX, velocity: 0 };
           rotY = { value: targetY, velocity: 0 };
+          paintLight();
           if (isRestingTarget()) {
             // Clearing the inline transform hands back to the CSS resting
             // pose (same lean + layered shadow), which also survives any
@@ -262,13 +277,31 @@ export function PoppyFx() {
         kick();
       };
       const scrollTarget = () =>
-        tiltTargetFromViewport(el.getBoundingClientRect(), window.innerHeight, 4);
+        tiltTargetFromViewport(el.getBoundingClientRect(), window.innerHeight, 5);
       // Back to the live scroll/resting pose — never flat.
       const resetTarget = () => setTarget(scrollTarget());
       const trackPointer = (e: PointerEvent) => {
         const rect = el.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        setTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 9));
+        samples.push({ timeMs: e.timeStamp, x: e.clientX, y: e.clientY });
+        const cutoff = e.timeStamp - 160;
+        while (samples.length > 0 && cutoff - samples[0].timeMs > 0) samples.shift();
+        setTarget(tiltTargetFromPointer(e.clientX, e.clientY, rect, 11));
+      };
+      // Released finger/engine keeps its speed into the rotation: pointer
+      // velocity becomes spring velocity, then the card settles back to
+      // the resting lean (never flat) on its own. Clamped, passive.
+      const fling = (e: PointerEvent) => {
+        const vel = estimatePointerVelocity(samples, e.timeStamp);
+        rotY = {
+          value: rotY.value,
+          velocity: rotY.velocity + Math.max(-30, Math.min(30, vel.x * 0.03)),
+        };
+        rotX = {
+          value: rotX.value,
+          velocity: rotX.velocity + Math.max(-30, Math.min(30, -vel.y * 0.03)),
+        };
+        samples.length = 0;
       };
       const onMove = (e: PointerEvent) => {
         const fineKind = e.pointerType === "mouse" || e.pointerType === "pen";
@@ -283,12 +316,14 @@ export function PoppyFx() {
         pressing = true;
         trackPointer(e);
       };
-      const onUp = () => {
+      const onUp = (e: PointerEvent) => {
         pressing = false;
+        fling(e);
         resetTarget();
       };
-      const onLeave = () => {
+      const onLeave = (e: PointerEvent) => {
         pressing = false;
+        fling(e);
         resetTarget();
       };
       const onScroll = () => {
@@ -327,6 +362,9 @@ export function PoppyFx() {
         if (raf) cancelAnimationFrame(raf);
         el.style.transform = "";
         el.style.willChange = "";
+        for (const name of Object.keys(tiltLightCssVars(RESTING_TILT))) {
+          el.style.removeProperty(name);
+        }
       });
     }
 

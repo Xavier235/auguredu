@@ -440,7 +440,7 @@ function FeaturedCarousel() {
               >
                 <div className={card + " flex min-h-[196px] flex-col sm:flex-row sm:items-center sm:gap-5"}>
                   <div className="flex items-center gap-3">
-                    <span className={chip}>
+                    <span className={chip + " augur-depth-front"}>
                       <s.icon className="h-5 w-5" />
                     </span>
                     <p className="text-sm font-semibold text-primary">
@@ -616,11 +616,11 @@ function GuestHome() {
           <div className="orb orb-accent orb-float-slow -right-16 top-28 h-52 w-52 sm:h-64 sm:w-64" />
         </div>
         <div className="relative mx-auto max-w-3xl text-center" data-reveal data-augur-tilt="">
-          <p className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <p className="augur-depth-front inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             Made for Nigerian students
           </p>
-          <h1 className="mt-5 text-[clamp(1.95rem,7.5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-foreground break-words [text-wrap:balance] md:text-6xl md:leading-tight">
+          <h1 className="augur-depth-mid mt-5 text-[clamp(1.95rem,7.5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-foreground break-words [text-wrap:balance] md:text-6xl md:leading-tight">
             <span className="split-word" data-hero-word>
               Your
             </span>{" "}

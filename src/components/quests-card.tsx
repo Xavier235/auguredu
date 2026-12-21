@@ -110,7 +110,7 @@ export function QuestsCard() {
   return (
     <section aria-label="Daily quests" className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
       <div data-augur-tilt="" className={`${cardBox} border-violet-500/25`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="augur-depth-mid flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Daily quests</p>
             <h2 className="mt-1 text-2xl font-bold">Easy points first. Very hard quest = big reward.</h2>
@@ -118,7 +118,7 @@ export function QuestsCard() {
               Finish an easy quest for note points. Finish today&apos;s very hard quest, then pick <strong>5,000 note points or Premium for one month</strong>. The reward lands in your wallet right away.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="augur-depth-front flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold">
               <Flame className="h-3.5 w-3.5 text-orange-500" /> {dashboard?.streak?.currentDays ?? 0} day streak
             </span>

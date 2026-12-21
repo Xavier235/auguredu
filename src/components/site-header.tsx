@@ -152,7 +152,8 @@ export function SiteHeader() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={`nav-pop min-h-[44px] gap-1 rounded-full px-3 ${section.links.some((l) => isActive(l.to)) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
+                  data-augur-active={section.links.some((l) => isActive(l.to)) ? "true" : undefined}
+                  className={`nav-pop augur-tab-shadow min-h-[44px] gap-1 rounded-full px-3 ${section.links.some((l) => isActive(l.to)) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
                 >
                   {section.label}
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -179,7 +180,7 @@ export function SiteHeader() {
               key={link.to}
               to={link.to}
               aria-current={isActive(link.to) ? "page" : undefined}
-              className={`nav-pop inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium ${isActive(link.to) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
+              className={`nav-pop augur-tab-shadow inline-flex min-h-[44px] items-center rounded-full px-3 text-sm font-medium ${isActive(link.to) ? "bg-primary/10 text-primary shadow-[inset_0_-3px_0_var(--color-accent)]" : "text-foreground/70 hover:text-foreground"}`}
             >
               {link.label}
             </Link>
@@ -215,7 +216,7 @@ export function SiteHeader() {
               <NotificationCenter />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Your account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-primary-foreground text-sm nav-pop">
+                  <button type="button" aria-label="Your account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-primary-foreground text-sm nav-pop augur-tab-shadow">
                     {initial}
                   </button>
                 </DropdownMenuTrigger>
@@ -244,7 +245,7 @@ export function SiteHeader() {
             <Link to="/auth" className="pill-glossy pill-glossy-sm whitespace-nowrap px-4 py-2 text-sm font-semibold">Sign in</Link>
           )}
 
-          <button type="button" data-testid="hamburger-menu" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} style={{ touchAction: "manipulation" }} className="inline-flex h-11 min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-foreground shadow-sm xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-nav">
+          <button type="button" data-testid="hamburger-menu" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} style={{ touchAction: "manipulation" }} className="augur-tab-shadow inline-flex h-11 min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-foreground xl:hidden" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-nav">
             {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
             <span className="hidden text-xs font-semibold min-[380px]:inline">{open ? "Close" : "Menu"}</span>
           </button>
@@ -273,7 +274,7 @@ export function SiteHeader() {
                     onClick={() => setOpen(false)}
                     aria-current={isActive(tile.to) ? "page" : undefined}
                     style={{ animationDelay: `${i * 50}ms` }}
-                    className={`menu-tile flex min-h-[64px] items-center gap-3 rounded-2xl border px-3 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95 ${isActive(tile.to) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60 hover:border-primary/40"}`}
+                    className={`menu-tile augur-tab-shadow flex min-h-[64px] items-center gap-3 rounded-2xl border px-3 py-2 text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95 ${isActive(tile.to) ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60 hover:border-primary/40"}`}
                   >
                     <Icon className="h-5 w-5 shrink-0" />
                     <span className="min-w-0 break-words">{tile.label}</span>
@@ -282,14 +283,14 @@ export function SiteHeader() {
               })}
             </nav>
 
-            <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-border bg-background/60 px-4 text-sm font-semibold nav-pop">
+            <button type="button" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll} className="mt-3 flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-border bg-background/60 px-4 text-sm font-semibold nav-pop augur-tab-shadow">
               <span className="inline-flex items-center gap-2"><LayoutGrid className="h-4 w-4" /> All tools</span>
               <ChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
             </button>
             {showAll && (
               <nav aria-label="All tools" className="menu-tile mt-2 grid min-w-0 grid-cols-2 gap-1">
                 {allLinks.map((link) => (
-                  <Link key={link.to} to={link.to} onClick={() => setOpen(false)} aria-current={isActive(link.to) ? "page" : undefined} className={`inline-flex min-h-[44px] items-center rounded-xl px-3 py-2 text-sm font-medium ${isActive(link.to) ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+                  <Link key={link.to} to={link.to} onClick={() => setOpen(false)} aria-current={isActive(link.to) ? "page" : undefined} className={`augur-tab-shadow inline-flex min-h-[44px] items-center rounded-xl px-3 py-2 text-sm font-medium ${isActive(link.to) ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
                     {link.label}
                   </Link>
                 ))}

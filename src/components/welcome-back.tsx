@@ -4,7 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Home greeting — just the time-based greeting + first name.
- * Plain text block, no card chrome.
+ * G2 parity (21 Dec, Debola: signed-in students get the same 3D home
+ * effects as guests, "so they will not feel left out"): the greeting
+ * text itself is unchanged and now sits on the same live tilt surface
+ * as the guest hero / quests card, so signed-in home starts with the
+ * same lean, cast shadow, sheen and depth layers instead of dropping
+ * to flat after sign-in.
  */
 export function WelcomeBack() {
   const { user } = useAuth();
@@ -67,9 +72,11 @@ export function WelcomeBack() {
       aria-label="Welcome back"
       className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6"
     >
-      <p className="min-w-0 font-display text-[clamp(1.5rem,6vw,2rem)] font-bold leading-tight text-foreground whitespace-normal break-words [text-wrap:balance]">
-        {greeting}, {firstName}
-      </p>
+      <div data-augur-tilt="" className="rounded-3xl border border-border bg-card px-4 py-4 text-card-foreground sm:px-5">
+        <p className="augur-depth-mid min-w-0 font-display text-[clamp(1.5rem,6vw,2rem)] font-bold leading-tight text-foreground whitespace-normal break-words [text-wrap:balance]">
+          {greeting}, {firstName}
+        </p>
+      </div>
     </section>
   );
 }

@@ -14,6 +14,12 @@ import {
   stepSpring,
   tiltTargetFromPointer,
   tiltTargetFromViewport,
+  tiltLightState,
+  formatTiltShadow,
+  tiltLightCssVars,
+  tabShadowState,
+  formatTabShadow,
+  STATIC_TAB_SHADOW,
   RESTING_TILT,
   type PointerSample,
   type SpringValue,
@@ -235,5 +241,111 @@ describe("tilt targets and reduced motion", () => {
     expect(tilt).not.toContain("width(");
     expect(tilt).not.toContain("height(");
     expect(formatTranslateTransform(1.236, -4.5)).toBe("translate3d(1.24px,-4.50px,0px)");
+  });
+});
+
+describe("G2 cast shadow + lighting track the tilt (21 Dec)", () => {
+  it("at rest the card already casts a layered shadow and holds a sheen", () => {
+    const s = tiltLightState(RESTING_TILT);
+    expect(s.shadowY).toBeGreaterThan(10);
+    expect(s.ambientBlur).toBeGreaterThan(20);
+    expect(s.sheenOpacity).toBeGreaterThan(0.2);
+    // Even a perfectly flat call (reduced-motion pose) keeps static depth.
+    const flat = tiltLightState({ rotateX: 0, rotateY: 0 });
+    expect(flat.shadowY).toBeGreaterThan(0);
+    expect(flat.sheenOpacity).toBeGreaterThan(0);
+  });
+
+  it("shadow slides opposite the turn and sharpens as the turn grows", () => {
+    const left = tiltLightState({ rotateX: 0, rotateY: -10 });
+    const right = tiltLightState({ rotateX: 0, rotateY: 10 });
+    expect(right.shadowX).toBeLessThan(left.shadowX);
+    expect(right.ambientBlur).toBeGreaterThanOrEqual(left.ambientBlur);
+    const tipped = tiltLightState({ rotateX: 10, rotateY: 0 });
+    const level = tiltLightState({ rotateX: 0, rotateY: 0 });
+    expect(tipped.shadowY).toBeGreaterThan(level.shadowY);
+  });
+
+  it("sheen sweeps across the face with the turn, clamped on wild tilts", () => {
+    const a = tiltLightState({ rotateX: -10, rotateY: -10 });
+    const b = tiltLightState({ rotateX: 10, rotateY: 10 });
+    expect(b.sheenX).toBeGreaterThan(a.sheenX);
+    expect(a.sheenY).toBeGreaterThan(b.sheenY);
+    const wild = tiltLightState({ rotateX: 999, rotateY: -999 });
+    expect(Math.abs(wild.shadowX)).toBeLessThanOrEqual(30);
+    expect(wild.sheenX).toBeGreaterThanOrEqual(6);
+    expect(wild.sheenX).toBeLessThanOrEqual(94);
+    expect(wild.sheenY).toBeGreaterThanOrEqual(6);
+    expect(wild.sheenOpacity).toBeLessThanOrEqual(0.44);
+  });
+
+  it("formats a two-layer cast shadow plus rim light, and it changes with tilt", () => {
+    const still = formatTiltShadow(tiltLightState(RESTING_TILT));
+    const turned = formatTiltShadow(tiltLightState({ rotateX: -8, rotateY: 9 }));
+    expect(still).not.toBe(turned);
+    expect(still).toContain("inset 0 1px 0");
+    expect(still.split(",").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("emits the CSS vars the shadow/sheen paint from", () => {
+    const vars = tiltLightCssVars({ rotateX: 3, rotateY: -5 });
+    expect(vars["--augur-shadow-x"]).toMatch(/px$/);
+    expect(vars["--augur-sheen-x"]).toMatch(/%$/);
+    expect(vars["--augur-sheen-y"]).toMatch(/%$/);
+    expect(Number(vars["--augur-contact-opacity"])).toBeGreaterThan(0);
+  });
+
+  it("under-damped physics springs overshoot then settle at every rate", () => {
+    RATES.forEach((fps) => {
+      const r = simulateSpring(fps, 2.5, { value: 0, velocity: 0 }, 10, 0.72);
+      expect(r.max).toBeGreaterThan(10.15);
+      expect(Math.abs(r.value - 10)).toBeLessThan(0.6);
+    });
+  });
+
+  it("includes a gentle rotateZ only when asked, default string unchanged", () => {
+    expect(formatTiltTransform({ rotateX: 0, rotateY: 0, rotateZ: 2 })).toContain("rotateZ(2.00deg)");
+    expect(formatTiltTransform({ rotateX: 0, rotateY: 0 })).not.toContain("rotateZ");
+  });
+});
+
+describe("menu tab shadows: each popping tab casts its own (21 Dec)", () => {
+  it("popped/active tab shadow is deeper and softer than resting", () => {
+    const rest = tabShadowState(0);
+    const popped = tabShadowState(1);
+    expect(popped.offsetY).toBeGreaterThan(rest.offsetY);
+    expect(popped.blur).toBeGreaterThan(rest.blur);
+    expect(popped.opacity).toBeGreaterThan(rest.opacity);
+    const half = tabShadowState(0.5);
+    expect(half.offsetY).toBeGreaterThan(rest.offsetY);
+    expect(half.offsetY).toBeLessThan(popped.offsetY);
+  });
+
+  it("pressing a popped tab tightens its shadow as it settles", () => {
+    const popped = tabShadowState(1);
+    const pressed = tabShadowState(1, true);
+    expect(pressed.offsetY).toBeLessThan(popped.offsetY);
+    expect(pressed.blur).toBeLessThan(popped.blur);
+    expect(pressed.offsetY).toBeGreaterThan(0);
+  });
+
+  it("clamps wild, negative and non-finite pop values", () => {
+    expect(tabShadowState(999)).toEqual(tabShadowState(1));
+    expect(tabShadowState(-5)).toEqual(tabShadowState(0));
+    expect(tabShadowState(Number.NaN)).toEqual(tabShadowState(0));
+  });
+
+  it("formats a cast shadow with rim light that changes with pop", () => {
+    const rest = formatTabShadow(tabShadowState(0));
+    const popped = formatTabShadow(tabShadowState(1));
+    expect(rest).not.toBe(popped);
+    expect(popped).toContain("inset 0 1px 0");
+    expect(popped).toContain("rgb(15 10 40 /");
+  });
+
+  it("reduced-motion static tab shadow is a calm in-between value", () => {
+    expect(STATIC_TAB_SHADOW.opacity).toBeGreaterThan(tabShadowState(0).opacity);
+    expect(STATIC_TAB_SHADOW.opacity).toBeLessThan(tabShadowState(1).opacity);
+    expect(formatTabShadow(STATIC_TAB_SHADOW)).toContain("inset 0 1px 0");
   });
 });

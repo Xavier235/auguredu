@@ -176,6 +176,8 @@ export function estimatePointerVelocity(
 export interface TiltTarget {
   rotateX: number;
   rotateY: number;
+  /** Optional gentle Z roll (deg). Only home 3D surfaces use it. */
+  rotateZ?: number;
 }
 
 export interface TiltRect {
@@ -213,9 +215,11 @@ export function resolveTiltTarget(target: TiltTarget, reducedMotion: boolean): T
 /** Transform-only 3D string (compositor-friendly: no layout properties). */
 export function formatTiltTransform(tilt: TiltTarget, perspectivePx: number = 900): string {
   const p = positiveCap(perspectivePx, 900);
+  const rz = tilt.rotateZ !== undefined && Number.isFinite(tilt.rotateZ) ? tilt.rotateZ : 0;
+  const zPart = rz !== 0 ? " rotateZ(" + rz.toFixed(2) + "deg)" : "";
   return (
     "perspective(" + p.toFixed(0) + "px) rotateX(" + tilt.rotateX.toFixed(2) + "deg) rotateY(" +
-    tilt.rotateY.toFixed(2) + "deg) translateZ(0px)"
+    tilt.rotateY.toFixed(2) + "deg)" + zPart + " translateZ(0px)"
   );
 }
 
@@ -249,4 +253,125 @@ export function tiltTargetFromViewport(
 
 export function formatTranslateTransform(x: number, y: number): string {
   return "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0px)";
+}
+
+/**
+ * G2 (21 Dec, Debola: "let it cast its own shadows. Give it physics,
+ * lighting, rotations — everything"): lighting/shadow state derived
+ * from the same tilt the springs paint, so the cast shadow and the
+ * moving sheen physically track the card's rotation. Pure maths:
+ * callers feed the returned values into CSS vars / box-shadow.
+ *
+ * Fixed light from above-left: when the card turns one way the cast
+ * shadow slides the opposite way and sharpens; the specular sheen
+ * sweeps across the face with the turn. Everything clamps, so even a
+ * wild pointer can never fling the shadow or sheen off the card.
+ */
+export interface TiltLightState {
+  /** Cast-shadow offset x (px): grows opposite to rotateY. */
+  shadowX: number;
+  /** Cast-shadow offset y (px): base hang below the card, grows with rotateX. */
+  shadowY: number;
+  contactBlur: number;
+  ambientBlur: number;
+  contactOpacity: number;
+  ambientOpacity: number;
+  /** Sheen centre position on the face, percent. */
+  sheenX: number;
+  sheenY: number;
+  sheenOpacity: number;
+}
+
+export function tiltLightState(tilt: TiltTarget): TiltLightState {
+  const rx = Number.isFinite(tilt.rotateX) ? clampRange(tilt.rotateX, -14, 14) : 0;
+  const ry = Number.isFinite(tilt.rotateY) ? clampRange(tilt.rotateY, -14, 14) : 0;
+  const magnitude = Math.abs(rx) + Math.abs(ry);
+  return {
+    shadowX: clampRange(-ry * 2.3, -30, 30) + 0,
+    shadowY: clampRange(13 + rx * 1.7 + magnitude * 0.35, 2, 38) + 0,
+    contactBlur: clampRange(6 + magnitude * 0.55, 6, 18) + 0,
+    ambientBlur: clampRange(26 + magnitude * 2.1, 26, 64) + 0,
+    contactOpacity: clampRange(0.16 + magnitude * 0.009, 0.16, 0.34) + 0,
+    ambientOpacity: clampRange(0.3 + magnitude * 0.008, 0.3, 0.46) + 0,
+    sheenX: clampRange(42 + ry * 4.2, 6, 94) + 0,
+    sheenY: clampRange(30 - rx * 3.4, 6, 86) + 0,
+    sheenOpacity: clampRange(0.24 + magnitude * 0.016, 0.24, 0.44) + 0,
+  };
+}
+
+/** Layered cast shadow: close dark contact shadow + far soft ambient
+ * shadow + inset top rim light. Shadow offsets come from tiltLightState. */
+export function formatTiltShadow(state: TiltLightState): string {
+  const contactX = state.shadowX * 0.35;
+  const contactY = state.shadowY * 0.35 + 2;
+  return (
+    contactX.toFixed(1) + "px " + contactY.toFixed(1) + "px " + state.contactBlur.toFixed(1) +
+    "px rgb(15 10 40 / " + state.contactOpacity.toFixed(2) + "), " +
+    state.shadowX.toFixed(1) + "px " + (state.shadowY + 10).toFixed(1) + "px " +
+    state.ambientBlur.toFixed(1) + "px -12px rgb(15 10 40 / " + state.ambientOpacity.toFixed(2) +
+    "), inset 0 1px 0 rgb(255 255 255 / " + state.sheenOpacity.toFixed(2) + ")"
+  );
+}
+
+/** CSS custom properties poppy-fx paints each frame (with the transform),
+ * so styles.css can drive the cast shadow and the ::after sheen from the
+ * same spring state without per-frame string building in CSS. */
+export function tiltLightCssVars(tilt: TiltTarget): Record<string, string> {
+  const s = tiltLightState(tilt);
+  return {
+    "--augur-shadow-x": s.shadowX.toFixed(1) + "px",
+    "--augur-shadow-y": s.shadowY.toFixed(1) + "px",
+    "--augur-contact-blur": s.contactBlur.toFixed(1) + "px",
+    "--augur-ambient-blur": s.ambientBlur.toFixed(1) + "px",
+    "--augur-contact-opacity": s.contactOpacity.toFixed(3),
+    "--augur-ambient-opacity": s.ambientOpacity.toFixed(3),
+    "--augur-sheen-x": s.sheenX.toFixed(1) + "%",
+    "--augur-sheen-y": s.sheenY.toFixed(1) + "%",
+    "--augur-sheen-opacity": s.sheenOpacity.toFixed(3),
+  };
+}
+
+/**
+ * Menu tabs (21 Dec, Debola: "every tab on the menu pops out like a 3D
+ * model — give them their own shadow when on light mode"): shadow state
+ * for a popping header pill / menu tile, mirroring .augur-tab-shadow in
+ * styles.css. pop 0 = resting flat tab, 1 = fully popped/lifted (the
+ * active tab). Lifting grows and shifts the shadow; pressing
+ * (pressed=true) tightens it again as the tab settles down under the
+ * finger. Pure and clamped: wild values can never fling a shadow.
+ */
+export interface TabShadowState {
+  offsetX: number;
+  offsetY: number;
+  blur: number;
+  opacity: number;
+}
+
+export function tabShadowState(pop: number, pressed: boolean = false): TabShadowState {
+  const p = Number.isFinite(pop) ? clampRange(pop, 0, 1) : 0;
+  if (pressed) {
+    return {
+      offsetX: p * 0.5 + 0,
+      offsetY: 1 + p * 1.5 + 0,
+      blur: 4 + p * 3 + 0,
+      opacity: 0.14 + p * 0.04 + 0,
+    };
+  }
+  return {
+    offsetX: -p + 0,
+    offsetY: 1 + p * 7 + 0,
+    blur: 6 + p * 14 + 0,
+    opacity: 0.12 + p * 0.2 + 0,
+  };
+}
+
+/** Static per-tab shadow for reduced-motion users (styles.css reduced blocks). */
+export const STATIC_TAB_SHADOW: TabShadowState = { offsetX: 0, offsetY: 2, blur: 5, opacity: 0.16 };
+
+export function formatTabShadow(state: TabShadowState): string {
+  return (
+    state.offsetX.toFixed(1) + "px " + state.offsetY.toFixed(1) + "px " +
+    state.blur.toFixed(1) + "px rgb(15 10 40 / " + state.opacity.toFixed(2) +
+    "), inset 0 1px 0 rgb(255 255 255 / 0.35)"
+  );
 }
