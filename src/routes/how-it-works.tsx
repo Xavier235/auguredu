@@ -90,7 +90,7 @@ function HowPage() {
           </Section>
         </div>
 
-        <section id="faq" className="mt-20">
+        <section id="faq" className="mt-20 scroll-mt-20">
           <h2 className="font-display text-3xl font-semibold">Frequently asked questions</h2>
           <div className="mt-6 space-y-3">
             {FAQS.map(([q, a]) => (

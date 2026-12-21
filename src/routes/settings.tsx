@@ -277,7 +277,8 @@ function SettingsPage() {
                     aria-invalid={usernameError ? true : undefined}
                     aria-describedby={usernameError ? "username-error" : undefined}
                     value={profileForm.username}
-                    onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                    onChange={(e) => { setProfileForm({ ...profileForm, username: e.target.value }); if (usernameError) setUsernameError(""); }}
+                    onBlur={(e) => { const u = e.target.value.trim().replace(/^@/, "").toLowerCase(); if (u && !/^[a-z0-9][a-z0-9_]{2,23}$/.test(u)) setUsernameError("Use 3–24 lowercase letters, numbers or underscores."); }}
                     placeholder="username"
                     disabled={profileLoading}
                   />

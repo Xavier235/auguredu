@@ -30,7 +30,13 @@ function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [sweeping, setSweeping] = useState(false);
   const [sweepResult, setSweepResult] = useState<any | null>(null);
+  const [statsError, setStatsError] = useState("");
   const [months, setMonths] = useState<Record<string, number | "">>({});
+
+  const loadStats = () =>
+    stats()
+      .then((r: any) => { setData(r); setStatsError(""); })
+      .catch((e: any) => setStatsError(e?.message || "Failed to load stats"));
 
   useEffect(() => {
     if (loading) return;
@@ -39,10 +45,10 @@ function AdminPage() {
   }, [user?.id, loading]);
 
   useEffect(() => {
-    if (allowed) stats().then(setData).catch((e: any) => toast.error(e?.message || "Failed to load stats"));
+    if (allowed) loadStats();
   }, [allowed]);
 
-  const refresh = () => stats().then(setData).catch(() => {});
+  const refresh = () => loadStats();
 
   const grant = async (userId: string, tier: "pro" | "lecturer" | "free") => {
     const m = months[userId];
@@ -89,6 +95,11 @@ function AdminPage() {
     );
   }
   if (!data) {
+    if (statsError) {
+      return (
+        <div className="min-h-screen bg-background"><SiteHeader /><main className="mx-auto max-w-md px-4 py-20 text-center"><p className="mb-4 text-sm text-muted-foreground">Admin stats could not load — {statsError}</p><button type="button" onClick={refresh} className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Retry</button></main><SiteFooter /></div>
+      );
+    }
     return (
       <div className="min-h-screen bg-background"><SiteHeader /><main className="mx-auto max-w-md px-4 py-20 text-center"><Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" /></main><SiteFooter /></div>
     );

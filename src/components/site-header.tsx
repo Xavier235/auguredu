@@ -201,7 +201,7 @@ export function SiteHeader() {
             </div>
           </form>
 
-          <Button type="button" variant="outline" size="icon" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="h-10 w-10 shrink-0 rounded-full sm:h-11 sm:w-11">
+          <Button type="button" variant="outline" size="icon" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="h-11 w-11 shrink-0 rounded-full">
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
 
@@ -210,7 +210,7 @@ export function SiteHeader() {
               <NotificationCenter />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Your account" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent sm:h-11 sm:w-11 font-semibold text-primary-foreground text-sm nav-pop">
+                  <button type="button" aria-label="Your account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent font-semibold text-primary-foreground text-sm nav-pop">
                     {initial}
                   </button>
                 </DropdownMenuTrigger>

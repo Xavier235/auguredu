@@ -109,7 +109,10 @@
 
 @layer base {
   * { border-color: var(--color-border); }
-  html { font-family: var(--font-sans); scroll-behavior: smooth; overflow-x: hidden; max-width: 100%; }
+  html { font-family: var(--font-sans); scroll-behavior: smooth; scroll-padding-top: 76px; overflow-x: hidden; max-width: 100%; }
+  /* Invisible larger tap area for small icon buttons; visible icon stays small. */
+  .hit-44 { position: relative; }
+  .hit-44::after { content: ""; position: absolute; inset: -10px; }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);

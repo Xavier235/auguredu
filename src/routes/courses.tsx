@@ -168,7 +168,7 @@ function CoursesPage() {
               <input aria-label="Search courses" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code, title or topic — try &quot;thermodynamics&quot;, &quot;contract law&quot; or &quot;CSC 201&quot;" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
               {q ? <SearchClearButton onClear={() => setQ("")} /> : null}
             </div>
-            <button type="submit" className="btn-futur inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Scrape notes</button>
+            <button type="submit" disabled={loading} className="btn-futur inline-flex items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white disabled:opacity-60">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} {loading ? "Scraping…" : "Scrape notes"}</button>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <select aria-label="Level" value={level ?? ""} onChange={(e) => setLevel(e.target.value ? Number(e.target.value) : undefined)} className={selCls}><option value="">All levels</option>{COURSE_LEVELS.map(l => <option key={l} value={l}>{l} level</option>)}</select>

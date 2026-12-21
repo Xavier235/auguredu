@@ -102,7 +102,7 @@ export function SearchClearButton({
       type="button"
       aria-label={label}
       onClick={onClear}
-      className={`augur-dissolve-in inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted ${className}`}
+      className={`augur-dissolve-in hit-44 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted ${className}`}
     >
       <X className="h-3.5 w-3.5" />
     </button>

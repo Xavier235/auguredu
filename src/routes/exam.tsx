@@ -634,7 +634,7 @@ function ExamPage() {
                     disabled={loading}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Retry with new questions
+                    {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} {loading ? "Building…" : "Retry with new questions"}
                   </button>
                 )}
                 <button

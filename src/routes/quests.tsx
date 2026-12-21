@@ -164,7 +164,7 @@ function QuestsPage() {
           </div>
         </section>
 
-        <section id="claim" className={claimHighlight ? "rounded-3xl ring-2 ring-primary/60 ring-offset-2 ring-offset-background" : ""}>
+        <section id="claim" className={claimHighlight ? "scroll-mt-20 rounded-3xl ring-2 ring-primary/60 ring-offset-2 ring-offset-background" : "scroll-mt-20"}>
           <QuestRewardClaim onClose={() => navigate({ to: "/" })} />
         </section>
 

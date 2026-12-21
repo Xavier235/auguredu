@@ -290,7 +290,7 @@ function PremiumToolsPage() {
             </h2>
 
             {toolSection(TOOLS[0], (
-              <div className="min-w-0 space-y-3">
+              <form className="min-w-0 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("assignment", () => assignmentFn({ data: { title: aTitle.trim(), courseCode: aCode.trim() } })); }}>
                 <label className={labelCls}>
                   Assignment title
                   <input value={aTitle} onChange={(e) => setATitle(e.target.value)} placeholder="e.g. Water pollution in Lagos" className={inputCls} />
@@ -299,14 +299,14 @@ function PremiumToolsPage() {
                   Course code (optional)
                   <input value={aCode} onChange={(e) => setACode(e.target.value)} placeholder="e.g. CSC 402" className={inputCls} />
                 </label>
-                <button type="button" disabled={busy === "assignment"} onClick={() => run("assignment", () => assignmentFn({ data: { title: aTitle.trim(), courseCode: aCode.trim() } }))} className={btnCls}>
-                  {busy === "assignment" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Build blueprint
+                <button type="submit" disabled={busy === "assignment"} className={btnCls}>
+                  {busy === "assignment" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "assignment" ? "Building…" : "Build blueprint"}
                 </button>
-              </div>
+              </form>
             ))}
 
             {toolSection(TOOLS[1], (
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <form className="grid min-w-0 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void run("rescue", () => rescueFn({ data: { currentCgpa: Number(currentCgpa) || 0, targetCgpa: Number(targetCgpa) || 0, completedUnits: Number(completedUnits) || 50, remainingUnits: Number(remainingUnits) || 30 } })); }}>
                 <label className={labelCls}>
                   Current CGPA
                   <input value={currentCgpa} onChange={(e) => setCurrentCgpa(e.target.value)} inputMode="decimal" className={inputCls} />
@@ -324,15 +324,15 @@ function PremiumToolsPage() {
                   <input value={remainingUnits} onChange={(e) => setRemainingUnits(e.target.value)} inputMode="numeric" className={inputCls} />
                 </label>
                 <div className="sm:col-span-2">
-                  <button type="button" disabled={busy === "rescue"} onClick={() => run("rescue", () => rescueFn({ data: { currentCgpa: Number(currentCgpa) || 0, targetCgpa: Number(targetCgpa) || 0, completedUnits: Number(completedUnits) || 50, remainingUnits: Number(remainingUnits) || 30 } }))} className={btnCls}>
-                    {busy === "rescue" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Build rescue plan
+                  <button type="submit" disabled={busy === "rescue"} className={btnCls}>
+                    {busy === "rescue" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "rescue" ? "Building…" : "Build rescue plan"}
                   </button>
                 </div>
-              </div>
+              </form>
             ))}
 
             {toolSection(TOOLS[2], (
-              <div className="min-w-0 space-y-3">
+              <form className="min-w-0 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("semester", () => semesterFn({ data: { examDate: examDate.trim(), courses: courses.trim(), hoursPerDay: Number(hours) || 4 } })); }}>
                 <label className={labelCls}>
                   Exam date
                   <input value={examDate} onChange={(e) => setExamDate(e.target.value)} placeholder="e.g. 15 April 2027" className={inputCls} />
@@ -345,28 +345,28 @@ function PremiumToolsPage() {
                   Hours per day
                   <input value={hours} onChange={(e) => setHours(e.target.value)} inputMode="numeric" className={inputCls} />
                 </label>
-                <button type="button" disabled={busy === "semester"} onClick={() => run("semester", () => semesterFn({ data: { examDate: examDate.trim(), courses: courses.trim(), hoursPerDay: Number(hours) || 4 } }))} className={btnCls}>
-                  {busy === "semester" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Build semester plan
+                <button type="submit" disabled={busy === "semester"} className={btnCls}>
+                  {busy === "semester" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "semester" ? "Building…" : "Build semester plan"}
                 </button>
-              </div>
+              </form>
             ))}
 
             {toolSection(TOOLS[3], (
-              <div className="min-w-0 space-y-3">
+              <form className="min-w-0 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("snap", () => snapFn({ data: { question: snapQ.trim() } })); }}>
                 <label className={labelCls}>
                   Question (paste or type what the photo shows)
                   <textarea value={snapQ} onChange={(e) => setSnapQ(e.target.value)} rows={4} placeholder="Paste the full question here…" className={`${inputCls} min-h-[110px] select-text resize-y`} style={{ WebkitTouchCallout: "default" } as React.CSSProperties} />
                 </label>
-                <button type="button" disabled={busy === "snap"} onClick={() => run("snap", () => snapFn({ data: { question: snapQ.trim() } }))} className={btnCls}>
-                  {busy === "snap" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Solve with steps
+                <button type="submit" disabled={busy === "snap"} className={btnCls}>
+                  {busy === "snap" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "snap" ? "Solving…" : "Solve with steps"}
                 </button>
-              </div>
+              </form>
             ))}
 
             {isLecturer && (
               <>
                 {toolSection(TOOLS[4], (
-                  <div className="min-w-0 space-y-3">
+                  <form className="min-w-0 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("examplan", () => examPlanFn({ data: { board, subjects: subjects.trim(), examDate: examDate.trim() } })); }}>
                     <label className={labelCls}>
                       Board
                       <select value={board} onChange={(e) => setBoard(e.target.value as "jamb" | "waec" | "neco")} className={inputCls}>
@@ -383,14 +383,14 @@ function PremiumToolsPage() {
                       Exam date
                       <input value={examDate} onChange={(e) => setExamDate(e.target.value)} placeholder="e.g. 20 April 2027" className={inputCls} />
                     </label>
-                    <button type="button" disabled={busy === "examplan"} onClick={() => run("examplan", () => examPlanFn({ data: { board, subjects: subjects.trim(), examDate: examDate.trim() } }))} className={btnCls}>
-                      {busy === "examplan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Build countdown plan
+                    <button type="submit" disabled={busy === "examplan"} className={btnCls}>
+                      {busy === "examplan" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "examplan" ? "Building…" : "Build countdown plan"}
                     </button>
-                  </div>
+                  </form>
                 ))}
 
                 {toolSection(TOOLS[5], (
-                  <div className="min-w-0 space-y-3">
+                  <form className="min-w-0 space-y-3" onSubmit={(e) => { e.preventDefault(); void run("theory", () => theoryFn({ data: { board, subject: tSubject.trim(), question: tQuestion.trim(), answer: tAnswer.trim() } })); }}>
                     <label className={labelCls}>
                       Board
                       <select value={board} onChange={(e) => setBoard(e.target.value as "jamb" | "waec" | "neco")} className={inputCls}>
@@ -411,10 +411,10 @@ function PremiumToolsPage() {
                       Your answer
                       <textarea value={tAnswer} onChange={(e) => setTAnswer(e.target.value)} rows={4} placeholder="Paste your answer…" className={`${inputCls} min-h-[110px] select-text resize-y`} style={{ WebkitTouchCallout: "default" } as React.CSSProperties} />
                     </label>
-                    <button type="button" disabled={busy === "theory"} onClick={() => run("theory", () => theoryFn({ data: { board, subject: tSubject.trim(), question: tQuestion.trim(), answer: tAnswer.trim() } }))} className={btnCls}>
-                      {busy === "theory" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Mark my answer
+                    <button type="submit" disabled={busy === "theory"} className={btnCls}>
+                      {busy === "theory" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {busy === "theory" ? "Marking…" : "Mark my answer"}
                     </button>
-                  </div>
+                  </form>
                 ))}
               </>
             )}

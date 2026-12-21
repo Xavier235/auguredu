@@ -106,7 +106,7 @@ function SnapPage() {
           ) : (
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img} alt="Uploaded question" className="w-full max-h-72 object-contain rounded-2xl border border-border bg-background" />
+              <div className="aspect-[4/3] w-full max-h-72 overflow-hidden rounded-2xl border border-border bg-background"><img src={img} alt="Uploaded question" className="h-full w-full object-contain" /></div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground truncate">{imgName}</span>
                 <button onClick={() => { setImg(null); setImgName(""); }} className="min-h-[44px] rounded-full border border-border px-4 py-2 text-xs font-semibold">Change photo</button>

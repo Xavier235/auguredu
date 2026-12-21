@@ -143,6 +143,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // tag verifies via clarity.ms/tag/zuy6ps86ee in page source.
     scripts: [
       {
+        // Blocking theme init: runs in <head> before first paint so a saved
+        // dark preference never flashes light on refresh.
+        children: `(function(){try{var t=localStorage.getItem("augur-theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.style.colorScheme="light";}}catch(e){}})();`,
+      },
+      {
         children: `(function (c, l, a, r, i, t, y) {
   c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) };
   t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;

@@ -61,7 +61,7 @@ export function SeminarGenerator() {
           className="min-h-[44px] w-full min-w-0 rounded-xl border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-primary" />
       </label>
       <button type="button" onClick={generate} disabled={loading} className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Generate slides
+        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} {loading ? "Generating…" : "Generate slides"}
       </button>
       {slides.length > 0 && (
         <div className="mt-4 min-w-0">
