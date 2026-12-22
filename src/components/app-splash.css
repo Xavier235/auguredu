@@ -48,6 +48,21 @@
   animation: app-splash-breathe 1.4s ease-in-out infinite alternate;
 }
 
+/* A brief logo-draw-inspired reveal on the existing startup splash.
+   It finishes with the current 620ms startup phase; no extra wait or asset. */
+.app-splash--initial .app-splash__icon {
+  animation: app-splash-logo-draw 620ms cubic-bezier(0.22, 0.68, 0, 1) both;
+}
+
+@keyframes app-splash-logo-draw {
+  from {
+    clip-path: inset(0 100% 0 0 round 32px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 32px);
+  }
+}
+
 .app-splash__icon {
   position: relative;
   z-index: 2;
@@ -147,6 +162,7 @@
 @media (prefers-reduced-motion: reduce) {
   .app-splash__beams,
   .app-splash__icon-wrap,
+  .app-splash--initial .app-splash__icon,
   .app-splash__halo,
   .app-splash__star-glow,
   .app-splash__shine-sweep,
