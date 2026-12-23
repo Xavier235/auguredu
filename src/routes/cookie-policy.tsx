@@ -19,7 +19,7 @@ function Page() {
         <h1 className="font-display text-4xl font-semibold">Cookie policy</h1>
         <div className="glass mt-8 rounded-3xl p-8 space-y-4 text-sm leading-relaxed text-muted-foreground">
 
-          <p>We use Microsoft Clarity, an analytics tool, to see how visitors use AugurEdu through session recordings and heatmaps. Clarity may set cookies or similar storage for this. We do not use advertising cookies.</p>
+          <p>We use Microsoft Clarity, an analytics tool, to see how visitors use AugurEdu through session recordings and heatmaps. Clarity may set cookies or similar storage for this, and it starts only after you acknowledge the cookie notice. We do not use advertising cookies.</p>
           <p>We also use strictly necessary storage: the sidebar_state cookie to remember your sidebar, and Supabase Auth storage to keep you signed in.</p>
 
         </div>

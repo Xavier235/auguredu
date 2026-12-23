@@ -189,6 +189,9 @@ function CgpaPage() {
                   </div>
                 );
               })()}
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                Used only to label your report on this page — AugurEdu does not save it to your account.
+              </p>
             </div>
 
             <div>

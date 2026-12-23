@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
+import { loadClarityAnalytics } from "@/lib/clarity";
 
 const STORAGE_KEY = "auguredu_cookie_notice_acknowledged";
 
@@ -9,7 +10,10 @@ export function CookieBanner() {
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(STORAGE_KEY)) setAcknowledged(true);
+      if (localStorage.getItem(STORAGE_KEY)) {
+        setAcknowledged(true);
+        loadClarityAnalytics();
+      }
     } catch {}
     // Settings offers "show again" so people can re-read the notice.
     const showAgain = () => setAcknowledged(false);
@@ -22,6 +26,7 @@ export function CookieBanner() {
     try {
       localStorage.setItem(STORAGE_KEY, "1");
     } catch {}
+    loadClarityAnalytics();
   };
 
   if (acknowledged) return null;
