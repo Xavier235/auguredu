@@ -160,6 +160,53 @@
   animation-iteration-count: infinite;
 }
 
+/* Full-viewport snow over the app pages for the whole seasonal window.
+   Fixed above page content (below the splash at 120 and cover at 130) and
+   pointer-events-none, so taps, inputs and buttons underneath still work. */
+.seasonal-snow--global {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.seasonal-flake--global {
+  background: #fff;
+  box-shadow:
+    0 0 6px rgba(255, 255, 255, 0.75),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+  animation-name: seasonal-fall-global;
+  will-change: transform;
+}
+
+/* Snow bank that grows along the bottom the longer you stay (capped in JS).
+   Height transitions slowly so the 2-second ticks look like steady piling. */
+.seasonal-pile {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  transition: height 2s linear;
+}
+
+.seasonal-pile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 -2px 6px rgba(15, 23, 42, 0.25));
+}
+
+@keyframes seasonal-fall-global {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+  }
+  100% {
+    transform: translate3d(16px, 55vh, 0);
+  }
+}
+
 @keyframes seasonal-fall {
   0% {
     transform: translate3d(0, 0, 0);
@@ -201,5 +248,13 @@ body[data-seasonal="newyear"] .header-glow-line {
   .seasonal-flake {
     animation: none;
     top: 12%;
+  }
+  /* Global flakes keep their inline spread positions, just not moving. */
+  .seasonal-flake--global {
+    animation: none;
+    will-change: auto;
+  }
+  .seasonal-pile {
+    transition: none;
   }
 }
