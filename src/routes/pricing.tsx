@@ -92,14 +92,14 @@ function PricingPage() {
                 )}
                 <div className="font-display text-sm font-semibold">{p.name}</div>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span className="font-display text-3xl font-bold">{formatNaira(price)}</span>
+                  <span className="font-display text-3xl font-bold tabular-nums">{formatNaira(price)}</span>
                   <span className="text-xs text-muted-foreground">/{p.period}</span>
                 </div>
                 {referralOk && price < p.priceNaira && (
-                  <div className="mt-1 text-xs text-emerald-400 line-through">{formatNaira(p.priceNaira)}</div>
+                  <div className="mt-1 text-xs text-emerald-400 line-through tabular-nums">{formatNaira(p.priceNaira)}</div>
                 )}
                 {p.period === "year" && (
-                  <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                     {price % 12 === 0 ? "" : "≈ "}
                     {formatNaira(monthlyEquivalent(price))} per month
                   </div>

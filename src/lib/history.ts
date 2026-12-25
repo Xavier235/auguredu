@@ -44,6 +44,21 @@ export function deleteHistory(id: string): HistoryEntry[] {
   return next;
 }
 
+// Pure insert used by restoreHistory (and unit tests): puts an entry back
+// at its original index, ignores duplicates, clamps the index, keeps MAX.
+export function insertHistoryEntry(list: HistoryEntry[], entry: HistoryEntry, index?: number): HistoryEntry[] {
+  if (list.some(e => e.id === entry.id)) return list;
+  const at = Math.max(0, Math.min(index ?? 0, list.length));
+  return [...list.slice(0, at), entry, ...list.slice(at)].slice(0, MAX);
+}
+
+// Undo support (reference 77, item 5): restore a just-deleted entry.
+export function restoreHistory(entry: HistoryEntry, index?: number): HistoryEntry[] {
+  const next = insertHistoryEntry(loadHistory(), entry, index);
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+  return next;
+}
+
 export function exportHistory(entries: HistoryEntry[]) {
   const blob = new Blob([JSON.stringify(entries, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);

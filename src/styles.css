@@ -135,6 +135,9 @@
      so lines never end on a single orphan word. */
   h1, h2, h3, h4, h5, h6 { text-wrap: balance; }
   p { text-wrap: pretty; }
+  /* Reference 77: continuous (squircle) corners wherever border-radius is
+     set. Progressive enhancement: Chromium draws it, other browsers ignore it. */
+  *, *::before, *::after { corner-shape: squircle; }
   ::selection { background: oklch(0.72 0.14 285 / 0.35); color: white; }
 }
 
