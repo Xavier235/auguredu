@@ -1146,3 +1146,41 @@ html.pop-reduced .glass-strong[aria-label="Add Augur.edu to Home Screen"]::befor
   transform: translate3d(0, 0, 0) rotate(-8deg);
   opacity: 0.12;
 }
+
+/* Phone-only predictive back (25 Dec 2026, Debola: "add predictive
+   back on phones only", follow-up to reference 77). On finger-pointer
+   phone-width screens with movement allowed, a real back swipe —
+   labelled by lib/predictive-back.ts on <html> — slides the old page
+   gently to the right and shrinks it a touch while the previous page
+   settles in from the left. Forward taps keep the browser's plain
+   cross-fade. Desktop, wider tablets, reduced-motion users and the
+   site's pop-reduced mirror get none of this, and unsupported
+   browsers never run a view transition in the first place. */
+@media (pointer: coarse) and (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-old(root) {
+    animation: augurPredictiveBackOld 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-new(root) {
+    animation: augurPredictiveBackNew 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes augurPredictiveBackOld {
+  from { opacity: 1; transform: translateX(0) scale(1); }
+  to { opacity: 0.55; transform: translateX(24px) scale(0.985); }
+}
+@keyframes augurPredictiveBackNew {
+  from { opacity: 0.55; transform: translateX(-24px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+html.pop-reduced ::view-transition-group(root),
+html.pop-reduced ::view-transition-old(root),
+html.pop-reduced ::view-transition-new(root) {
+  animation: none !important;
+}

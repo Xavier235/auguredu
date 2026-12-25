@@ -29,6 +29,7 @@ import { AppSplash } from "@/components/app-splash";
 import { SeasonalCover } from "@/components/seasonal-cover";
 import { FirstLoginTutorial } from "@/components/first-login-tutorial";
 import { PoppyFx } from "@/components/poppy-fx";
+import { installPhonePredictiveBackMarker } from "@/lib/predictive-back";
 
 
 function NotFoundComponent() {
@@ -171,6 +172,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // Phone-only predictive back label: passive Navigation-API watcher
+  // that marks a real browser back swipe on <html> so styles.css can
+  // slide it. No-ops on desktop/tablet/reduced-motion/unsupported
+  // browsers; cleanup removes the listener and the label.
+  useEffect(() => {
+    const cleanup = installPhonePredictiveBackMarker();
+    return cleanup ?? undefined;
+  }, []);
 
   // Register PWA service worker once (production only, safe to no-op elsewhere).
   useEffect(() => {
