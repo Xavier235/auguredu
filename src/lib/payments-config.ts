@@ -130,6 +130,10 @@ export function priceFor(planId: PlanId, referral?: string | null) {
   return isValidReferral(referral) ? Math.round(base * (1 - REFERRAL_DISCOUNT)) : base;
 }
 
+export function monthlyEquivalent(priceNaira: number) {
+  return Math.round(priceNaira / 12);
+}
+
 export function formatNaira(n: number) {
   return "₦" + n.toLocaleString("en-NG");
 }

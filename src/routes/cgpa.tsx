@@ -62,7 +62,7 @@ const newCourse = (i: number): CourseLoad => ({
 
 function CgpaPage() {
   // Student context (for the report header — purely informational)
-  const [studentId, setStudentId] = useState("RUN/CMP/21/1001");
+  const [studentId, setStudentId] = useState("");
   const [gender, setGender] = useState<"M" | "F">("M");
 
   // Department + level for the course catalogue picker
@@ -506,7 +506,7 @@ function CgpaPage() {
           <div className="glass space-y-5 rounded-3xl p-6 lg:col-span-2">
             <div>
               <div className="text-xs uppercase tracking-widest text-muted-foreground">
-                Projected CGPA · {studentId} · {gender === "M" ? "Male" : "Female"}
+                Projected CGPA{studentId.trim() ? ` · ${studentId}` : ""} · {gender === "M" ? "Male" : "Female"}
               </div>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="font-display text-5xl font-semibold text-gradient">

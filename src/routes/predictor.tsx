@@ -249,6 +249,9 @@ function PredictorPage() {
 
         {/* Form */}
         <div className="mt-12 glass rounded-3xl p-8 md:p-10">
+          <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
+            The starting scores and grades below are sample values so you can see how it works. Change them to your own before you predict — the result only matches you if the numbers are yours.
+          </p>
           {/* University selector */}
           <div className="mb-8">
             <label className="text-sm font-medium text-muted-foreground">

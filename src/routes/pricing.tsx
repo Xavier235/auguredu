@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { PLANS, PlanId, formatNaira, isValidReferral, priceFor } from "@/lib/payments-config";
+import { PLANS, PlanId, formatNaira, isValidReferral, monthlyEquivalent, priceFor } from "@/lib/payments-config";
 import { PaystackButton } from "@/components/paystack-button";
 import { Crown, Check, ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,6 +97,12 @@ function PricingPage() {
                 </div>
                 {referralOk && price < p.priceNaira && (
                   <div className="mt-1 text-xs text-emerald-400 line-through">{formatNaira(p.priceNaira)}</div>
+                )}
+                {p.period === "year" && (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {price % 12 === 0 ? "" : "≈ "}
+                    {formatNaira(monthlyEquivalent(price))} per month
+                  </div>
                 )}
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{p.blurb}</p>
                 <ul className="mt-4 space-y-1.5">
