@@ -4,6 +4,7 @@ import { routeTree } from "./routeTree.gen";
 import {
   detectPredictiveBackEnvironment,
   predictiveBackTransitionTypes,
+  resolvePredictiveBackTransitionTypes,
 } from "./lib/predictive-back";
 
 export const getRouter = () => {
@@ -27,7 +28,20 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     defaultViewTransition: predictiveBackTypes
       ? {
-          types: ({ pathChanged }) => (pathChanged ? predictiveBackTypes : false),
+          // Direction from the router's own history index (see
+          // lib/predictive-back.ts): a lower destination index is a
+          // real back move and gets the slide-back type; everything
+          // else keeps the plain cross-fade. Re-detected per move so
+          // rotating a phone wide or reduced-motion changes apply.
+          types: ({ pathChanged, fromLocation, toLocation }) =>
+            resolvePredictiveBackTransitionTypes(
+              detectPredictiveBackEnvironment(),
+              {
+                pathChanged,
+                fromState: fromLocation?.state,
+                toState: toLocation?.state,
+              },
+            ),
         }
       : false,
   });

@@ -1340,13 +1340,17 @@ function renderContent(text: string, animate = false, counter: { n: number } = {
 
 // One shared Copy pill for both sides of the chat (Debola, 25 Dec 2026:
 // "make that copy tag be the same as it is for augur ai not this big
-// one"). His own message used to get a big pale pill inside the purple
-// bubble while Augur AI's Copy sat in the small dark action row. Both
-// now render this exact class — same size, padding, dark translucent
-// background, border, icon and text. Only the emerald "Copied" state
-// differs, and the copy behaviour/aria-label below are unchanged.
+// one", then "it's still there" with a phone screenshot). Colour alone
+// (ef785fa) was not enough: the global coarse-pointer rule in
+// styles.css forces every button to a visible min-height of 44px, so
+// the pill rendered 44px tall and filled his short purple bubble.
+// augur-chat-pill opts out of that visible minimum (styles.css) and
+// hit-44 keeps the tap target big invisibly. Listen and Regenerate
+// carry the same two classes so the whole action row is one small
+// visible size. Only the emerald "Copied" state differs, and the copy
+// behaviour/aria-label below are unchanged.
 const CHAT_COPY_PILL_CLASS =
-  "inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground";
+  "augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground";
 
 function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate?: () => void; animate?: boolean }) {
   const mine = m.role === "user";
@@ -1423,7 +1427,7 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
               aria-label={copied ? "Copied" : "Copy message"}
               className={`transition-all ${
                 copied
-                  ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-medium text-emerald-500"
+                  ? "augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-medium text-emerald-500"
                   : CHAT_COPY_PILL_CLASS
               } opacity-100 sm:opacity-70 sm:group-hover:opacity-100 sm:focus-visible:opacity-100`}
             >
@@ -1436,7 +1440,7 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
               type="button"
               onClick={onRegenerate}
               aria-label="Regenerate reply"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+              className="augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-muted px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Regenerate</span>

@@ -13,25 +13,46 @@
  * - Phones only: a finger (coarse) pointer AND a phone-width screen.
  *   A touchscreen laptop has a fine primary pointer, so it stays out.
  * - Reduced motion always wins: no predictive-back animation at all.
- * - Passive only: the Navigation API listener below never calls
- *   preventDefault() and never intercepts the navigation. It only
- *   labels a real back swipe (a "traverse") on the <html> element so
- *   styles.css can play the slide-back animation for that one move.
- *   Forward link taps keep the browser's plain cross-fade. If the
- *   label arrives too late or the API is missing, back simply works
- *   normally — it can never trap the back button or break routing,
- *   scroll restoration, forms, payments or sign-in.
+ * - Passive only: nothing here calls preventDefault() or intercepts
+ *   a navigation, so back can never be trapped and routing, scroll
+ *   restoration, forms, payments and sign-in are untouched.
+ * - Direction comes from TanStack's own history index
+ *   (resolvePredictiveBackTransitionTypes below, used by router.tsx):
+ *   landing on a lower index than you left is a back move and gets
+ *   the extra "augur-predictive-back-back" transition type, which
+ *   styles.css slides on. This replaced sole reliance on the
+ *   Navigation-API label (kept as a fallback below) after Debola
+ *   reported on 25 Dec 2026 that predictive back "isn't there" on
+ *   his phone: the label could clear before the router started the
+ *   transition (it starts after loaders finish), and its URL stack
+ *   could desync from in-app navigations. The history index cannot
+ *   desync — the router itself carries it.
+ * - Forward link taps keep the browser's plain cross-fade.
  *
  * Honest limit: this is the web version of predictive back. Whether
- * Chrome shows a finger-tracking preview during the gesture itself
- * depends on the phone's Chrome/Android support; the slide-back
- * animation runs wherever view transitions are supported, and every
- * other phone/browser falls back to today's normal back.
+ * Chrome shows a finger-tracking preview *during* the swipe itself
+ * is the browser's own UA visual transition (Chrome on Android has
+ * it behind chrome://flags/#back-forward-transitions and in A/B
+ * tests, not by default) — no web code can force that part. What
+ * this code guarantees wherever view transitions are supported is
+ * the slide-back animation as the back move completes; every other
+ * phone/browser falls back to today's normal back.
  */
 
 export const PHONE_PREDICTIVE_BACK_MAX_WIDTH_PX = 1024;
 
 export const PREDICTIVE_BACK_TRANSITION_TYPE = "augur-predictive-back";
+
+/**
+ * Extra transition type added only for a confirmed back move, so
+ * styles.css can target it directly
+ * (`html:active-view-transition-type(augur-predictive-back-back)`)
+ * without depending on the passive <html> label's timing.
+ */
+export const PREDICTIVE_BACK_DIRECTION_TYPE = "augur-predictive-back-back";
+
+/** TanStack history stamps every entry's state with this index key. */
+export const HISTORY_INDEX_STATE_KEY = "__TSR_index";
 
 /** <html> attribute the passive traverse listener sets during a back swipe. */
 export const PREDICTIVE_BACK_MARKER_ATTRIBUTE = "data-augur-predictive-back";
@@ -84,6 +105,56 @@ export function predictiveBackTransitionTypes(
 }
 
 export type TraverseDirection = "back" | "forward" | "unknown";
+
+/** The TanStack history index stamped on a location state, if any. */
+export function historyIndexOfState(state: unknown): number | null {
+  if (!state || typeof state !== "object") return null;
+  const value = (state as Record<string, unknown>)[HISTORY_INDEX_STATE_KEY];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Back when the destination entry sits earlier in the router's own
+ * history than the entry being left, forward when later, unknown
+ * when either index is missing (e.g. states from outside the router).
+ */
+export function inferDirectionFromHistoryIndices(
+  fromState: unknown,
+  toState: unknown,
+): TraverseDirection {
+  const fromIndex = historyIndexOfState(fromState);
+  const toIndex = historyIndexOfState(toState);
+  if (fromIndex === null || toIndex === null || fromIndex === toIndex) {
+    return "unknown";
+  }
+  return toIndex < fromIndex ? "back" : "forward";
+}
+
+export interface PredictiveBackChangeInfo {
+  /** Router says the path changed (hash/search-only moves: no transition). */
+  pathChanged: boolean;
+  fromState?: unknown;
+  toState?: unknown;
+}
+
+/**
+ * Transition types for one router navigation on this device:
+ * false (no view transition) off phones / without path change /
+ * reduced motion; the base type for ordinary moves (plain
+ * cross-fade, as before); base + direction type for a confirmed
+ * back move (the slide in styles.css).
+ */
+export function resolvePredictiveBackTransitionTypes(
+  env: PredictiveBackEnvironment,
+  change: PredictiveBackChangeInfo,
+): string[] | false {
+  if (!change.pathChanged) return false;
+  if (!shouldEnablePhonePredictiveBack(env)) return false;
+  return inferDirectionFromHistoryIndices(change.fromState, change.toState) ===
+    "back"
+    ? [PREDICTIVE_BACK_TRANSITION_TYPE, PREDICTIVE_BACK_DIRECTION_TYPE]
+    : [PREDICTIVE_BACK_TRANSITION_TYPE];
+}
 
 /**
  * Is `destinationUrl` earlier or later than `currentUrl` in the
@@ -182,7 +253,12 @@ function getNavigation(): NavigationLike | null {
   return null;
 }
 
-const MARKER_CLEAR_AFTER_MS = 600;
+// Failsafe only: the router starts its view transition after route
+// loaders finish, which can take well over the old 600ms — clearing
+// the label that early lost the slide on slow loads. The label is
+// cleared on the next push/replace/forward navigate anyway, so a
+// long failsafe cannot leak onto an unrelated move.
+const MARKER_CLEAR_AFTER_MS = 15000;
 
 /**
  * Passive phone-only traverse marker (see safety rules above).

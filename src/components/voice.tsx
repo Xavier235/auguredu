@@ -147,14 +147,14 @@ export function SpeakButton({ text, label = "Listen to this reply" }: { text: st
       type="button"
       onClick={toggle}
       aria-label={state === "playing" ? "Stop audio" : label}
-      className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+      className="augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
     >
       {state === "loading" ? (
-        <Loader2 className="h-3 w-3 animate-spin" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
       ) : state === "playing" ? (
-        <VolumeX className="h-3 w-3" />
+        <VolumeX className="h-3.5 w-3.5" />
       ) : (
-        <Volume2 className="h-3 w-3" />
+        <Volume2 className="h-3.5 w-3.5" />
       )}
       {state === "playing" ? "Stop" : "Listen"}
     </button>

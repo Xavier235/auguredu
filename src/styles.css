@@ -761,6 +761,17 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 @media (pointer: coarse) {
   button, a, [role="button"] { min-height: 44px; }
 }
+/* Visible-small chat action pills (Debola, 25 Dec 2026: the Copy pill
+   was "still there" big on his phone). The coarse-pointer rules above
+   force every button to a visible min-height of 44px, which inflates
+   the small Listen / Copy / Regenerate pills to 44px tall and fills
+   his short purple bubble. These pills opt out of the *visible*
+   minimum (specificity beats the plain `button` rules) and keep a
+   usable tap target invisibly via .hit-44's ::after (-10px). */
+button.augur-chat-pill {
+  min-height: 0;
+  min-width: 0;
+}
 
 /* ===== Augur micro-interactions (feedback only; from Debola's TikTok roundup) ===== */
 @keyframes augur-shake {
@@ -1157,19 +1168,21 @@ html.pop-reduced .glass-strong[aria-label="Add Augur.edu to Home Screen"]::befor
    site's pop-reduced mirror get none of this, and unsupported
    browsers never run a view transition in the first place. */
 @media (pointer: coarse) and (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-old(root) {
+  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-old(root),
+  html:active-view-transition-type(augur-predictive-back-back) ::view-transition-old(root) {
     animation: augurPredictiveBackOld 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-new(root) {
+  html[data-augur-predictive-back="back"]:active-view-transition-type(augur-predictive-back) ::view-transition-new(root),
+  html:active-view-transition-type(augur-predictive-back-back) ::view-transition-new(root) {
     animation: augurPredictiveBackNew 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 @keyframes augurPredictiveBackOld {
   from { opacity: 1; transform: translateX(0) scale(1); }
-  to { opacity: 0.55; transform: translateX(24px) scale(0.985); }
+  to { opacity: 0.65; transform: translateX(28px) scale(0.98); }
 }
 @keyframes augurPredictiveBackNew {
-  from { opacity: 0.55; transform: translateX(-24px) scale(0.985); }
+  from { opacity: 0.65; transform: translateX(-28px) scale(0.98); }
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {

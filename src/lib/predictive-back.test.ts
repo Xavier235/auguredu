@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  HISTORY_INDEX_STATE_KEY,
+  PREDICTIVE_BACK_DIRECTION_TYPE,
   PREDICTIVE_BACK_TRANSITION_TYPE,
   PHONE_PREDICTIVE_BACK_MAX_WIDTH_PX,
+  inferDirectionFromHistoryIndices,
   inferTraverseDirection,
   isPhoneLikeViewport,
   predictiveBackTransitionTypes,
+  resolvePredictiveBackTransitionTypes,
   shouldEnablePhonePredictiveBack,
   type PredictiveBackEnvironment,
 } from "./predictive-back";
@@ -53,6 +57,60 @@ describe("phone-only gate (Debola: predictive back on phones only)", () => {
     expect(isPhoneLikeViewport(true, 0)).toBe(false);
     expect(isPhoneLikeViewport(true, Number.NaN)).toBe(false);
     expect(shouldEnablePhonePredictiveBack({ ...phoneChrome, viewportWidthPx: 0 })).toBe(false);
+  });
+});
+
+describe("history-index direction (primary signal, 25 Dec 2026 fix)", () => {
+  const stateAt = (index: number) => ({ [HISTORY_INDEX_STATE_KEY]: index });
+
+  it("reads TanStack's stamped index and calls a lower index back", () => {
+    expect(inferDirectionFromHistoryIndices(stateAt(2), stateAt(1))).toBe("back");
+    expect(inferDirectionFromHistoryIndices(stateAt(1), stateAt(2))).toBe("forward");
+    expect(inferDirectionFromHistoryIndices(stateAt(1), stateAt(1))).toBe("unknown");
+    expect(inferDirectionFromHistoryIndices(undefined, stateAt(1))).toBe("unknown");
+    expect(inferDirectionFromHistoryIndices(stateAt(1), null)).toBe("unknown");
+    expect(
+      inferDirectionFromHistoryIndices({ [HISTORY_INDEX_STATE_KEY]: "1" }, stateAt(0)),
+    ).toBe("unknown");
+  });
+
+  it("adds the slide-back type only for a confirmed back move on a phone", () => {
+    expect(
+      resolvePredictiveBackTransitionTypes(phoneChrome, {
+        pathChanged: true,
+        fromState: stateAt(3),
+        toState: stateAt(2),
+      }),
+    ).toEqual([PREDICTIVE_BACK_TRANSITION_TYPE, PREDICTIVE_BACK_DIRECTION_TYPE]);
+    // Forward tap and unplaced moves keep the plain cross-fade type.
+    expect(
+      resolvePredictiveBackTransitionTypes(phoneChrome, {
+        pathChanged: true,
+        fromState: stateAt(1),
+        toState: stateAt(2),
+      }),
+    ).toEqual([PREDICTIVE_BACK_TRANSITION_TYPE]);
+    expect(
+      resolvePredictiveBackTransitionTypes(phoneChrome, {
+        pathChanged: true,
+        fromState: undefined,
+        toState: undefined,
+      }),
+    ).toEqual([PREDICTIVE_BACK_TRANSITION_TYPE]);
+  });
+
+  it("never runs a transition without a path change, on desktop, or reduced-motion", () => {
+    const back = { pathChanged: true, fromState: stateAt(2), toState: stateAt(1) };
+    expect(resolvePredictiveBackTransitionTypes(phoneChrome, { ...back, pathChanged: false })).toBe(false);
+    expect(
+      resolvePredictiveBackTransitionTypes(
+        { ...phoneChrome, coarsePointer: false, viewportWidthPx: 1440 },
+        back,
+      ),
+    ).toBe(false);
+    expect(
+      resolvePredictiveBackTransitionTypes({ ...phoneChrome, reducedMotion: true }, back),
+    ).toBe(false);
   });
 });
 

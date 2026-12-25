@@ -61,4 +61,23 @@ describe("chat Copy pill (25 Dec 2026, Debola)", () => {
     expect(chat).toContain('aria-label={copied ? "Copied" : "Copy message"}');
     expect(chat).toContain("const ok = await copyText(clean);");
   });
+
+  it("renders visibly small on phones: opts out of the global 44px minimum, tap area stays via hit-44", () => {
+    const chat = readFileSync(join(process.cwd(), "src/routes/chat.tsx"), "utf8");
+    const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
+    const voice = readFileSync(join(process.cwd(), "src/components/voice.tsx"), "utf8");
+    // Every chat action pill (Copy both states, Regenerate, Listen)
+    // carries the visible-small opt-out plus the invisible tap area.
+    expect(chat).toContain("augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50");
+    expect(chat).toContain("augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30");
+    expect(chat).toContain("augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-muted");
+    expect(voice).toContain("augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5");
+    // Listen no longer forces its own visible 44px height.
+    expect(voice).not.toContain("min-h-[44px] items-center gap-1.5");
+    // The opt-out rule itself: more specific than the plain-button
+    // coarse-pointer minimums, so the visible pill stays ~28px tall.
+    expect(css).toContain("button.augur-chat-pill");
+    expect(css).toContain("min-height: 0;");
+    expect(css).toContain(".hit-44::after");
+  });
 });
