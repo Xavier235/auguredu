@@ -1338,6 +1338,16 @@ function renderContent(text: string, animate = false, counter: { n: number } = {
   });
 }
 
+// One shared Copy pill for both sides of the chat (Debola, 25 Dec 2026:
+// "make that copy tag be the same as it is for augur ai not this big
+// one"). His own message used to get a big pale pill inside the purple
+// bubble while Augur AI's Copy sat in the small dark action row. Both
+// now render this exact class — same size, padding, dark translucent
+// background, border, icon and text. Only the emerald "Copied" state
+// differs, and the copy behaviour/aria-label below are unchanged.
+const CHAT_COPY_PILL_CLASS =
+  "inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground";
+
 function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate?: () => void; animate?: boolean }) {
   const mine = m.role === "user";
   const [copied, setCopied] = useState(false);
@@ -1411,12 +1421,10 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
               type="button"
               onClick={handleCopy}
               aria-label={copied ? "Copied" : "Copy message"}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-all ${
+              className={`transition-all ${
                 copied
-                  ? "bg-emerald-500/15 text-emerald-500"
-                  : mine
-                    ? "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                  ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-medium text-emerald-500"
+                  : CHAT_COPY_PILL_CLASS
               } opacity-100 sm:opacity-70 sm:group-hover:opacity-100 sm:focus-visible:opacity-100`}
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}

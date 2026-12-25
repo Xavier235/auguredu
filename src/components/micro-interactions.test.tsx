@@ -46,3 +46,19 @@ describe("AnswerMark (correct-answer animation, item F)", () => {
     expect(css).toContain("@keyframes augur-correct-pop");
   });
 });
+
+describe("chat Copy pill (25 Dec 2026, Debola)", () => {
+  it("uses one shared small dark pill for user and Augur AI messages", () => {
+    const chat = readFileSync(join(process.cwd(), "src/routes/chat.tsx"), "utf8");
+    // The old big pale user-bubble pill is gone...
+    expect(chat).not.toContain("bg-white/10 text-white/80");
+    // ...and both sides render the one shared class (same size,
+    // padding, dark translucent background, border, icon and text).
+    expect(chat).toContain("const CHAT_COPY_PILL_CLASS =");
+    expect(chat).toContain("border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px]");
+    expect(chat).toContain(": CHAT_COPY_PILL_CLASS");
+    // Copy behaviour and accessible label are unchanged.
+    expect(chat).toContain('aria-label={copied ? "Copied" : "Copy message"}');
+    expect(chat).toContain("const ok = await copyText(clean);");
+  });
+});
