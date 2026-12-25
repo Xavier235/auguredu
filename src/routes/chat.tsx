@@ -14,6 +14,7 @@ import {
   deleteThread,
   listMessages,
   sendChatMessage,
+  editChatMessage,
   generateFlashcardsFromAttachment,
   summariseAttachment,
   getMyUsage,
@@ -57,6 +58,7 @@ import {
   RotateCcw,
   Wand2,
   ChevronDown,
+  Pencil,
 } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { toast } from "sonner";
@@ -133,6 +135,7 @@ function ChatPage() {
   const remove = useServerFn(deleteThread);
   const loadMsgs = useServerFn(listMessages);
   const send = useServerFn(sendChatMessage);
+  const editMsg = useServerFn(editChatMessage);
   const genCards = useServerFn(generateFlashcardsFromAttachment);
   const summarise = useServerFn(summariseAttachment);
   const ask = useServerFn(askLecturer);
@@ -351,6 +354,17 @@ function ChatPage() {
     const next = [...fresh];
     next[idx] = { ...next[idx], sources: srcs };
     return next;
+  }
+
+  // Edit one of my own sent messages (Copy + Edit for sent messages,
+  // 25 Dec 2026). The server function re-checks the new words and only
+  // ever updates a row owned by this student with role "user".
+  async function editOwnMessage(messageId: string, content: string) {
+    const updated = await editMsg({ data: { messageId, content } });
+    setMessages((cur) =>
+      cur.map((m) => (m.id === updated.id ? { ...m, ...updated, sources: m.sources } : m)),
+    );
+    toast.success("Message edited");
   }
 
   function regenerateLast() {
@@ -902,7 +916,7 @@ function ChatPage() {
                 <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onSend={(q) => void submit(q)} onOpenPanel={(k) => setShowGrad(k)} />
               )}
               {messages.map((m) => (
-                <Bubble key={m.id} m={m} onRegenerate={() => regenerateLast()} animate={m.id === freshAssistantId} />
+                <Bubble key={m.id} m={m} onRegenerate={() => regenerateLast()} onEdit={editOwnMessage} animate={m.id === freshAssistantId} />
               ))}
               {sending && (
                 <div className="flex items-center gap-2" aria-live="polite">
@@ -1348,13 +1362,50 @@ function renderContent(text: string, animate = false, counter: { n: number } = {
 // hit-44 keeps the tap target big invisibly. Listen and Regenerate
 // carry the same two classes so the whole action row is one small
 // visible size. Only the emerald "Copied" state differs, and the copy
-// behaviour/aria-label below are unchanged.
+// behaviour/aria-label below are unchanged. Sent (user) messages get
+// Copy + Edit in this same pill; Augur AI replies keep Listen / Copy /
+// Regenerate, so the sender side never gains Listen or Regenerate.
 const CHAT_COPY_PILL_CLASS =
   "augur-chat-pill hit-44 inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/50 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground";
 
-function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate?: () => void; animate?: boolean }) {
+function Bubble({ m, onRegenerate, onEdit, animate = false }: { m: Message; onRegenerate?: () => void; onEdit?: (messageId: string, content: string) => Promise<void>; animate?: boolean }) {
   const mine = m.role === "user";
   const [copied, setCopied] = useState(false);
+  // Own-message editing (25 Dec 2026): sent messages get Copy + Edit
+  // only. The editor is local to this bubble; saving calls the parent,
+  // which updates the saved message. Optimistic tmp bubbles (still
+  // sending) have no saved row yet, so they cannot be edited.
+  const editableText = m.content.replace(/^\[Professor\]\s*/, "");
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(editableText);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const canEdit = mine && !!onEdit && !m.id.startsWith("tmp-");
+  const openEditor = () => {
+    setDraft(editableText);
+    setEditing(true);
+  };
+  const cancelEditor = () => {
+    if (savingEdit) return;
+    setDraft(editableText);
+    setEditing(false);
+  };
+  const saveEditor = async () => {
+    if (!canEdit || !onEdit || savingEdit) return;
+    const next = draft.trim();
+    if (!next) {
+      toast.error("Write something first");
+      return;
+    }
+    try {
+      setSavingEdit(true);
+      await onEdit(m.id, next);
+      setEditing(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't edit that message");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
   const clean = cleanAugurText(m.content);
   const staggerCounter = { n: 0 };
   const handleCopy = async () => {
@@ -1389,14 +1440,38 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
             ))}
           </div>
         )}
-        <div
-          className="select-text whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]"
-          style={{ WebkitTouchCallout: "default" } as React.CSSProperties}
-        >
-          {clean.split("\n").map((line, i) => (
-            <div key={i}>{renderContent(line, animate, staggerCounter)}</div>
-          ))}
-        </div>
+        {editing ? (
+          <div>
+            <label className="sr-only" htmlFor={`edit-message-${m.id}`}>
+              Edit your message
+            </label>
+            <textarea
+              id={`edit-message-${m.id}`}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") cancelEditor();
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveEditor();
+              }}
+              rows={3}
+              maxLength={4000}
+              autoFocus
+              disabled={savingEdit}
+              aria-label="Edit your message"
+              placeholder="Type your edited message"
+              className="w-full resize-y rounded-xl border border-primary-foreground/30 bg-background/20 px-2.5 py-2 text-sm leading-relaxed text-inherit outline-none placeholder:text-primary-foreground/60 focus:border-primary-foreground/60 disabled:opacity-60"
+            />
+          </div>
+        ) : (
+          <div
+            className="select-text whitespace-pre-wrap break-words leading-relaxed [overflow-wrap:anywhere]"
+            style={{ WebkitTouchCallout: "default" } as React.CSSProperties}
+          >
+            {clean.split("\n").map((line, i) => (
+              <div key={i}>{renderContent(line, animate, staggerCounter)}</div>
+            ))}
+          </div>
+        )}
         {!mine && m.sources && m.sources.length > 0 && (
           <div className="mt-3 border-t border-border/40 pt-2">
             <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1418,6 +1493,30 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
             </ul>
           </div>
         )}
+        {editing ? (
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void saveEditor()}
+              disabled={savingEdit || draft.trim().length === 0 || draft.trim() === editableText.trim()}
+              aria-label="Save edited message"
+              className={`${CHAT_COPY_PILL_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {savingEdit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              <span>{savingEdit ? "Saving" : "Save"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={cancelEditor}
+              disabled={savingEdit}
+              aria-label="Cancel editing"
+              className={`${CHAT_COPY_PILL_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Cancel</span>
+            </button>
+          </div>
+        ) : (
         <div className="mt-2 flex items-center gap-2">
           {!mine && m.content.trim().length > 0 && <SpeakButton text={clean} />}
           {m.content.trim().length > 0 && (
@@ -1435,6 +1534,17 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={openEditor}
+              aria-label="Edit your message"
+              className={`${CHAT_COPY_PILL_CLASS} opacity-100 sm:opacity-70 sm:group-hover:opacity-100 sm:focus-visible:opacity-100`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </button>
+          )}
           {!mine && onRegenerate && (
             <button
               type="button"
@@ -1447,6 +1557,7 @@ function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate
             </button>
           )}
         </div>
+        )}
       </div>
     </div>
   );

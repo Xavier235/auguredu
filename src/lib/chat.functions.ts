@@ -612,6 +612,77 @@ export const listMessages = createServerFn({ method: "GET" })
     }));
   });
 
+// -------- Edit my own sent message --------
+
+const editChatMessageSchema = z.object({
+  messageId: z.string().uuid(),
+  content: z.string().trim().min(1).max(4000),
+});
+
+// Debola (25 Dec 2026): sent messages get Copy + Edit only. This edits the
+// words of one of the signed-in student's own user messages; it never
+// changes assistant messages and never sends a new AI turn. The table
+// grants authenticated users no direct UPDATE, so the update runs through
+// the service client inside this authenticated server function, scoped by
+// id + user_id + role=user below (own user messages only). Professor
+// prompts are stored with a "[Professor] " prefix; the editor shows the
+// plain question and the prefix is put back on save.
+export const editChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => editChatMessageSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: existing, error: readErr } = await admin
+      .from("chat_messages_v2")
+      .select("id, role, content, attachments, created_at")
+      .eq("id", data.messageId)
+      .eq("user_id", userId)
+      .eq("role", "user")
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!existing) throw new Error("That message could not be found, so it was not edited");
+
+    const hasProfessorPrefix = String(existing.content ?? "").startsWith("[Professor] ");
+    const content = data.content.replace(/^\[Professor\]\s*/, "").trim();
+    if (!content) throw new Error("Write something first");
+
+    if (matchesExamQuestion(content, await liveExamQuestions(supabase, userId))) {
+      throw new Error(EXAM_BLOCK_MESSAGE);
+    }
+
+    // Re-run the same chat safety check used for a fresh send before the
+    // edited words are saved.
+    await assertChatAllowed({
+      userId,
+      source: hasProfessorPrefix ? "professor" : "augur_ai",
+      text: content,
+    });
+
+    const stored = hasProfessorPrefix ? `[Professor] ${content}` : content;
+    const { data: updated, error } = await admin
+      .from("chat_messages_v2")
+      .update({ content: stored })
+      .eq("id", data.messageId)
+      .eq("user_id", userId)
+      .eq("role", "user")
+      .select("id, role, content, attachments, created_at")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!updated) throw new Error("That message could not be edited");
+
+    return {
+      id: updated.id,
+      role: updated.role as "user" | "assistant" | "system",
+      content: updated.content ?? "",
+      attachments: (updated.attachments as Attachment[]) ?? [],
+      sources: null as WebHit[] | null,
+      created_at: updated.created_at,
+    };
+  });
+
 // -------- Send chat message --------
 
 const sendSchema = z.object({

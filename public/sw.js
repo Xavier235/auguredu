@@ -1,4 +1,5 @@
-const CORE_CACHE = "augur-core-v67";
+const CORE_CACHE = "augur-core-v68";
+// v68: sent chat messages get small Copy + Edit pills (Edit saves through a scoped server function); assistant Listen/Copy/Regenerate unchanged — v68 name forces purge of v67 caches.
 // v67: chat action pills render small-but-tappable (visible min-height opt-out + invisible .hit-44 tap area; the global 44px rule made Copy fill the bubble) and predictive-back direction comes from the router history index — v67 name forces purge of v66 caches.
 // v66: only successful (ok) responses are cached — error responses (e.g. a chunk 404 during a deploy rollout) were being stored and kept pages broken on later loads. v65 caches purged.
 // v65: offline-first study shell — core study route documents precached at install (network-first navigations still win online, so no stale shell), real offline.html fallback replaces the plain 503 text, v64 caches purged.
@@ -10,7 +11,7 @@ const CORE_CACHE = "augur-core-v67";
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v67";
+const RUNTIME_CACHE = "augur-runtime-v68";
 // v60: Quests fix live — NECO/WAEC answers now mark (dense answers), tapping one quest no longer re-rolls others, university students get university quests only, quest questions on own /quests/easy|hard pages — v60 name forces purge of v59 caches.
 // v59: Course-aware quiz defaults — year + course from profile sets the quiz; new students get 100-level first-year questions; instant score kept — v59 name forces purge of v58 caches.
 // v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.

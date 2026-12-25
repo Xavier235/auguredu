@@ -62,6 +62,34 @@ describe("chat Copy pill (25 Dec 2026, Debola)", () => {
     expect(chat).toContain("const ok = await copyText(clean);");
   });
 
+  it("gives sent messages Copy + Edit only, in the same small pill, with a save/cancel editor", () => {
+    const chat = readFileSync(join(process.cwd(), "src/routes/chat.tsx"), "utf8");
+    // Edit appears only for the sender's own saved messages, beside Copy,
+    // using the exact same shared pill class as Augur AI's action row.
+    expect(chat).toContain("{canEdit && (");
+    expect(chat).toContain('aria-label="Edit your message"');
+    expect(chat).toContain("<Pencil");
+    expect(chat).toContain("const canEdit = mine && !!onEdit && !m.id.startsWith(\"tmp-\");");
+    // Minimal editor: labelled textarea, Save and Cancel, keyboard exit.
+    expect(chat).toContain('aria-label="Edit your message"');
+    expect(chat).toContain('aria-label="Save edited message"');
+    expect(chat).toContain('aria-label="Cancel editing"');
+    expect(chat).toContain("await onEdit(m.id, next);");
+    // Assistant-only actions stay gated to Augur AI replies.
+    expect(chat).toContain("{!mine && m.content.trim().length > 0 && <SpeakButton text={clean} />}");
+    expect(chat).toContain("{!mine && onRegenerate && (");
+  });
+
+  it("edit server function only updates the signed-in student's own user row after safety checks", () => {
+    const fns = readFileSync(join(process.cwd(), "src/lib/chat.functions.ts"), "utf8");
+    expect(fns).toContain("export const editChatMessage = createServerFn");
+    expect(fns).toContain('.eq("user_id", userId)');
+    expect(fns).toContain('.eq("role", "user")');
+    expect(fns).toContain('await assertChatAllowed({');
+    expect(fns).toContain('source: hasProfessorPrefix ? "professor" : "augur_ai"');
+    expect(fns).toContain('.update({ content: stored })');
+  });
+
   it("renders visibly small on phones: opts out of the global 44px minimum, tap area stays via hit-44", () => {
     const chat = readFileSync(join(process.cwd(), "src/routes/chat.tsx"), "utf8");
     const css = readFileSync(join(process.cwd(), "src/styles.css"), "utf8");
