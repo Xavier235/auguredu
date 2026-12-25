@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { augurAssist } from "@/lib/assist.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { useReplyStyle, ReplyStylePicker } from "@/hooks/use-reply-style";
+import { StaggeredFadeText } from "@/components/staggered-fade";
 import { MessageCircle, X, Send, Loader2, GraduationCap } from "lucide-react";
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -212,7 +213,11 @@ export function AugurBubble() {
                         : "whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-foreground"
                     }
                   >
-                    {t.content}
+                    {t.role === "assistant" && i === turns.length - 1 ? (
+                      <StaggeredFadeText text={t.content} />
+                    ) : (
+                      t.content
+                    )}
                   </div>
                 </div>
               ))

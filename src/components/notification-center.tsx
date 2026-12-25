@@ -62,12 +62,39 @@ function hrefFor(n: Notif): string | null {
   return "/campus";
 }
 
+// Gravity dissolve (reference 73) is skipped entirely when the person has
+// asked their phone/browser for still motion; deletion then stays instant.
+function prefersStillMotion(): boolean {
+  try {
+    return (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.classList.contains("pop-reduced")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function NotificationCenter() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Notif[]>([]);
   const [loading, setLoading] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLDivElement | null>(null);
+  // Gravity dissolve: the id currently falling away (reference 73), and a
+  // clear-all pass where every card falls with a small stagger instead.
+  const [dissolvingId, setDissolvingId] = useState<string | null>(null);
+  const [clearingAll, setClearingAll] = useState(false);
+  const dissolveTimersRef = useRef<number[]>([]);
+  useEffect(() => {
+    const timers = dissolveTimersRef.current;
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+  function later(ms: number, fn: () => void) {
+    const t = window.setTimeout(fn, ms);
+    dissolveTimersRef.current.push(t);
+  }
   const dismissedRef = useRef<Set<string>>(new Set());
 
   const unread = items.filter((n) => !n.read_at).length;
@@ -144,17 +171,43 @@ export function NotificationCenter() {
   }
 
   async function dismiss(id: string) {
-    // Optimistic: it disappears right away; the delete makes it stay gone.
+    if (!user || dissolvingId === id || clearingAll) return;
+    // The delete runs right away either way, so the card stays deleted
+    // even if the panel closes mid-fall. Visually it first falls and
+    // dissolves (reference 73); still-motion users keep the instant path.
     dismissedRef.current.add(id);
-    setItems((prev) => prev.filter((n) => n.id !== id));
-    await (supabase as any).from("notifications").delete().eq("id", id).eq("user_id", user!.id);
+    const gone = (supabase as any).from("notifications").delete().eq("id", id).eq("user_id", user.id);
+    if (prefersStillMotion()) {
+      setItems((prev) => prev.filter((n) => n.id !== id));
+      await gone;
+      return;
+    }
+    setDissolvingId(id);
+    later(500, () => {
+      setItems((prev) => prev.filter((n) => n.id !== id));
+      setDissolvingId((cur) => (cur === id ? null : cur));
+      titleRef.current?.focus({ preventScroll: true });
+    });
+    await gone;
   }
 
   async function clearAll() {
-    if (!user || items.length === 0) return;
+    if (!user || items.length === 0 || clearingAll || dissolvingId) return;
     items.forEach((n) => dismissedRef.current.add(n.id));
-    setItems([]);
-    await (supabase as any).from("notifications").delete().eq("user_id", user.id);
+    const gone = (supabase as any).from("notifications").delete().eq("user_id", user.id);
+    if (prefersStillMotion()) {
+      setItems([]);
+      await gone;
+      return;
+    }
+    // Every card falls and dissolves together, staggered top to bottom.
+    setClearingAll(true);
+    later(500 + Math.min(items.length * 45, 400), () => {
+      setItems([]);
+      setClearingAll(false);
+      titleRef.current?.focus({ preventScroll: true });
+    });
+    await gone;
   }
 
   if (!user) return null;
@@ -178,7 +231,7 @@ export function NotificationCenter() {
         <div data-testid="notification-panel" role="dialog" aria-label="Notifications" className="fixed right-3 top-[68px] z-[110] w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div>
-              <div className="text-base font-semibold">Your updates</div>
+              <div ref={titleRef} tabIndex={-1} className="text-base font-semibold outline-none">Your updates</div>
               <p className="text-sm text-muted-foreground">Tap any card — it takes you there.</p>
             </div>
             <div className="flex items-center gap-3">
@@ -191,7 +244,7 @@ export function NotificationCenter() {
               </button>
               <button
                 onClick={clearAll}
-                disabled={items.length === 0}
+                disabled={items.length === 0 || clearingAll || !!dissolvingId}
                 className="inline-flex min-h-[44px] items-center gap-1.5 px-1 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" /> Clear all
@@ -214,7 +267,7 @@ export function NotificationCenter() {
                 {(() => {
                   const payItems = items.filter(isPaymentsActivity);
                   const otherItems = items.filter((n) => !isPaymentsActivity(n));
-                  const renderItem = (n: Notif, asCard: boolean) => {
+                  const renderItem = (n: Notif, asCard: boolean, idx = 0) => {
                     // Chat rows always show context: stored preview when
                     // present, honest derived words for legacy blanks
                     // (21/12, Debola: "not just blanks").
@@ -231,10 +284,11 @@ export function NotificationCenter() {
                         {bodyText && <div className="mt-1 min-w-0 break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{bodyText}</div>}
                       </>
                     );
+                    const falling = clearingAll || dissolvingId === n.id;
                     return (
-                      <div key={n.id} className={asCard ? `relative min-w-0 max-w-full rounded-2xl border px-4 py-3 pr-11 ${n.read_at ? "border-border/60 opacity-80" : "border-amber-400/50 bg-amber-500/15"}` : `group relative min-w-0 max-w-full border-b border-border/60 px-4 py-4 pr-11 last:border-0 ${n.read_at ? "opacity-80" : "bg-primary/5"}`}>
+                      <div key={n.id} aria-hidden={falling || undefined} className={`${asCard ? `relative min-w-0 max-w-full rounded-2xl border px-4 py-3 pr-11 ${n.read_at ? "border-border/60 opacity-80" : "border-amber-400/50 bg-amber-500/15"}` : `group relative min-w-0 max-w-full border-b border-border/60 px-4 py-4 pr-11 last:border-0 ${n.read_at ? "opacity-80" : "bg-primary/5"}`}${falling ? " augur-gravity-out" : ""}`} style={clearingAll && falling ? { animationDelay: `${Math.min(idx * 45, 400)}ms` } : undefined}>
                         {hrefFor(n) ? <a href={hrefFor(n) as string} onClick={() => { setOpen(false); void markSingleRead(n); }} className="block">{inner}</a> : inner}
-                        <button onClick={() => dismiss(n.id)} aria-label="Remove this update" className="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-2 text-muted-foreground hover:text-foreground">
+                        <button onClick={() => dismiss(n.id)} disabled={falling} aria-label="Remove this update" className="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-2 text-muted-foreground hover:text-foreground">
                           <X className="h-4 w-4" />
                         </button>
                       </div>
@@ -246,13 +300,13 @@ export function NotificationCenter() {
                         <div className="px-4 pt-4">
                           <div className="flex items-center gap-2 text-sm font-semibold text-amber-300"><Bell className="h-4 w-4 text-amber-400" /> Money &amp; your notes</div>
                           <p className="mt-0.5 text-sm text-muted-foreground">What you earned, paid and withdrew.</p>
-                          <div className="mt-3 space-y-2.5">{payItems.map((n) => renderItem(n, true))}</div>
+                          <div className="mt-3 space-y-2.5">{payItems.map((n, i) => renderItem(n, true, i))}</div>
                         </div>
                       )}
                       {otherItems.length > 0 && (
                         <div className={payItems.length > 0 ? "mt-2" : ""}>
                           {payItems.length > 0 && <div className="border-b border-border/60 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Everything else</div>}
-                          {otherItems.map((n) => renderItem(n, false))}
+                          {otherItems.map((n, i) => renderItem(n, false, payItems.length + i))}
                         </div>
                       )}
                     </>

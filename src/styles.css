@@ -836,8 +836,30 @@ td, th { overflow-wrap: anywhere; word-break: break-word; hyphens: auto; }
 }
 .augur-dissolve-in { animation: augur-dissolve 0.25s ease both; }
 
+/* Staggered fade-in (reference 73): an Augur AI answer fades in word by word.
+   Opacity + a tiny rise only, so it stays cheap on phones; still assists
+   (the words are plain text for copy, speech and screen readers) and the
+   reduced-motion block below stils it completely. */
+@keyframes augur-word-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.augur-stagger-word { display: inline-block; animation: augur-word-in 0.35s ease-out both; }
+
+/* Gravity dissolve (reference 73): a deleted notification breaks away,
+   falls faster and faster while blurring out, then is removed. The fall
+   is the element transform only; removal timing lives in the component,
+   which skips this entirely under reduced motion. */
+@keyframes augur-gravity-out {
+  0% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  35% { opacity: 0.85; transform: translateY(10px) scale(0.99); filter: blur(1px); }
+  70% { opacity: 0.4; transform: translateY(38px) scale(0.97); filter: blur(3px); }
+  100% { opacity: 0; transform: translateY(110px) scale(0.94); filter: blur(6px); }
+}
+.augur-gravity-out { animation: augur-gravity-out 0.48s cubic-bezier(.5,0,.75,0) both; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-correct-pop, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-correct-pop, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent, .augur-stagger-word, .augur-gravity-out { animation: none !important; }
   /* Radix sheet/dialog + tw-animate entrances stay still too; content is visible immediately without the slide/zoom. */
   .animate-in, .animate-out { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
   .augur-stat-card { transition: none; }

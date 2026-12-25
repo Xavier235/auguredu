@@ -29,6 +29,7 @@ const ThinkingOrbLazy = lazy(() =>
 );
 import { friendlyAiErrorMessage, isRetryableAiError } from "@/lib/ai-retry";
 import { MicButton, SpeakButton } from "@/components/voice";
+import { staggeredDelayMs } from "@/components/staggered-fade";
 import { CitationMaker } from "@/components/citation-maker";
 import { ThesisSync } from "@/components/thesis-sync";
 import { CodeChecker } from "@/components/code-checker";
@@ -142,6 +143,21 @@ function ChatPage() {
 
   const [threads, setThreads] = useState<Thread[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  // Staggered fade-in (reference 73): only a newly arrived Augur AI answer
+  // fades in word by word, once. Older answers render plain, so history
+  // never re-animates on poll refreshes.
+  const seenAssistantIdsRef = useRef<Set<string>>(new Set());
+  const [freshAssistantId, setFreshAssistantId] = useState<string | null>(null);
+  useEffect(() => {
+    const last = [...messages].reverse().find((m) => m.role === "assistant");
+    if (!last || seenAssistantIdsRef.current.has(last.id)) return;
+    setFreshAssistantId(last.id);
+    const t = window.setTimeout(() => {
+      seenAssistantIdsRef.current.add(last.id);
+      setFreshAssistantId((cur) => (cur === last.id ? null : cur));
+    }, 1600);
+    return () => window.clearTimeout(t);
+  }, [messages]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [replyStyle, setReplyStyle] = useReplyStyle();
@@ -886,7 +902,7 @@ function ChatPage() {
                 <EmptyHint activeRoom={activeThread?.room ?? "study-buddy"} onSend={(q) => void submit(q)} onOpenPanel={(k) => setShowGrad(k)} />
               )}
               {messages.map((m) => (
-                <Bubble key={m.id} m={m} onRegenerate={() => regenerateLast()} />
+                <Bubble key={m.id} m={m} onRegenerate={() => regenerateLast()} animate={m.id === freshAssistantId} />
               ))}
               {sending && (
                 <div className="flex items-center gap-2" aria-live="polite">
@@ -1270,8 +1286,17 @@ function EmptyHint({ activeRoom, onSend, onOpenPanel }: { activeRoom: string; on
   );
 }
 
-// Renders assistant markdown-ish content with course-code chips
-function renderContent(text: string) {
+// Renders assistant markdown-ish content with course-code chips.
+// With animate=true (only the newest answer, reference 73) each word fades
+// in after the previous one; counter carries the word order across lines.
+// The words stay plain selectable text either way.
+function nextStaggerDelay(counter: { n: number }): string {
+  const d = staggeredDelayMs(counter.n);
+  counter.n += 1;
+  return `${d}ms`;
+}
+
+function renderContent(text: string, animate = false, counter: { n: number } = { n: 0 }) {
   // Split by course code pattern MTH 101 / MTH101 / CSC 202
   const re = /\b([A-Z]{2,4})\s?(\d{3})\b/g;
   const parts: Array<{ t: "text" | "chip"; v: string }> = [];
@@ -1283,24 +1308,41 @@ function renderContent(text: string) {
     last = re.lastIndex;
   }
   if (last < text.length) parts.push({ t: "text", v: text.slice(last) });
-  return parts.map((p, i) =>
-    p.t === "chip" ? (
-      <span
-        key={i}
-        className="mx-0.5 inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary"
-      >
-        {p.v}
+  return parts.map((p, i) => {
+    if (p.t === "chip") {
+      const chip = (
+        <span className="mx-0.5 inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+          {p.v}
+        </span>
+      );
+      if (!animate) return <span key={i}>{chip}</span>;
+      return (
+        <span key={i} className="augur-stagger-word" style={{ animationDelay: nextStaggerDelay(counter) }}>
+          {chip}
+        </span>
+      );
+    }
+    if (!animate) return <span key={i}>{p.v}</span>;
+    return (
+      <span key={i}>
+        {p.v.split(/(\s+)/).map((tok, j) => {
+          if (!tok || /^\s+$/.test(tok)) return <span key={j}>{tok}</span>;
+          return (
+            <span key={j} className="augur-stagger-word" style={{ animationDelay: nextStaggerDelay(counter) }}>
+              {tok}
+            </span>
+          );
+        })}
       </span>
-    ) : (
-      <span key={i}>{p.v}</span>
-    ),
-  );
+    );
+  });
 }
 
-function Bubble({ m, onRegenerate }: { m: Message; onRegenerate?: () => void }) {
+function Bubble({ m, onRegenerate, animate = false }: { m: Message; onRegenerate?: () => void; animate?: boolean }) {
   const mine = m.role === "user";
   const [copied, setCopied] = useState(false);
   const clean = cleanAugurText(m.content);
+  const staggerCounter = { n: 0 };
   const handleCopy = async () => {
     const ok = await copyText(clean);
     if (ok) {
@@ -1338,7 +1380,7 @@ function Bubble({ m, onRegenerate }: { m: Message; onRegenerate?: () => void }) 
           style={{ WebkitTouchCallout: "default" } as React.CSSProperties}
         >
           {clean.split("\n").map((line, i) => (
-            <div key={i}>{renderContent(line)}</div>
+            <div key={i}>{renderContent(line, animate, staggerCounter)}</div>
           ))}
         </div>
         {!mine && m.sources && m.sources.length > 0 && (
