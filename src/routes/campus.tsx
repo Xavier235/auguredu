@@ -481,7 +481,7 @@ function CampusPage() {
 
     const { data: chatNotifications } = await (supabase as any)
       .from("notifications")
-      .select("title, read_at")
+      .select("title, href, read_at")
       .eq("user_id", user.id)
       .eq("kind", "chat")
       .is("read_at", null)
@@ -489,9 +489,23 @@ function CampusPage() {
       .limit(200);
     const groupUnread: Record<string, number> = {};
     const joined = ((groupRows ?? []) as any[]).filter((g) => mineId.includes(g.id));
+    const joinedIds = new Set(joined.map((g) => g.id));
     for (const n of ((chatNotifications ?? []) as any[])) {
-      const match = joined.find((g) => g.name === n.title);
-      if (match) groupUnread[match.id] = (groupUnread[match.id] ?? 0) + 1;
+      // Match by the deep-link group id first: new rows carry
+      // href /campus/chat/group-<id> while their title is
+      // "New message in <group>", so the old title-equality match
+      // never fired and groups kept showing unread after opening.
+      // Legacy rows without a group href fall back to the group
+      // name carried in (or equal to) the title.
+      const href: string = typeof n.href === "string" ? n.href : "";
+      const fromHref = href.match(/group-([a-f0-9-]+)/i)?.[1];
+      let match = fromHref ? joined.find((g) => g.id === fromHref) : undefined;
+      if (!match && !fromHref) {
+        const title: string = typeof n.title === "string" ? n.title : "";
+        const inGroup = title.match(/^new message in (.+)$/i)?.[1]?.trim();
+        match = joined.find((g) => g.name === (inGroup ?? title.trim()));
+      }
+      if (match && joinedIds.has(match.id)) groupUnread[match.id] = (groupUnread[match.id] ?? 0) + 1;
     }
     setUnreadGroups(groupUnread);
     setLoading(false);

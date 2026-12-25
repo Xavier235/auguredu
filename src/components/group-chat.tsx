@@ -392,6 +392,27 @@ export function GroupChat({
     setLoading(false);
   }, [groupId, userId]);
 
+  // Returning to a visible tab with this group open counts as
+  // reading: clear notifications and advance last_read_at.
+  useEffect(() => {
+    function onVis() {
+      if (document.hidden) return;
+      const nowIso = new Date().toISOString();
+      void (async () => {
+        try {
+          await (supabase as any).from("notifications").update({ read_at: nowIso })
+            .eq("user_id", userId).in("href", [`/campus/chat/group-${groupId}`, `/campus#chat-group-${groupId}`]).is("read_at", null);
+        } catch {}
+        try {
+          await (supabase as any).from("study_group_reads").upsert({ group_id: groupId, user_id: userId, last_read_at: nowIso }, { onConflict: "group_id,user_id" });
+          setReadMap((prev) => ({ ...prev, [userId]: nowIso }));
+        } catch {}
+      })();
+    }
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [groupId, userId]);
+
   useEffect(() => {
     setMessages([]);
     setLoading(true);
@@ -402,7 +423,26 @@ export function GroupChat({
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "study_group_messages", filter: `group_id=eq.${groupId}` },
         (payload) => {
-          appendMessage(payload.new as Msg);
+          const incoming = payload.new as Msg;
+          appendMessage(incoming);
+          // A group message arriving while this group is open and
+          // visible is being read now: clear its bell notification
+          // and advance our last_read_at, or it stays counted unread
+          // after closing. Hidden tabs skip this; the visibility
+          // catch-up below (and load() on reopen) marks them then.
+          if (incoming?.id && incoming.user_id && incoming.user_id !== userId && !(typeof document !== "undefined" && document.hidden)) {
+            const nowIso = new Date().toISOString();
+            setReadMap((prev) => ({ ...prev, [userId]: nowIso }));
+            void (async () => {
+              try {
+                await (supabase as any).from("notifications").update({ read_at: nowIso })
+                  .eq("user_id", userId).in("href", [`/campus/chat/group-${groupId}`, `/campus#chat-group-${groupId}`]).is("read_at", null);
+              } catch {}
+              try {
+                await (supabase as any).from("study_group_reads").upsert({ group_id: groupId, user_id: userId, last_read_at: nowIso }, { onConflict: "group_id,user_id" });
+              } catch {}
+            })();
+          }
         },
       )
       .on(
@@ -607,6 +647,11 @@ export function GroupChat({
     try {
       await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() })
         .eq("user_id", userId).in("href", [`/campus/chat/group-${groupId}`, `/campus#chat-group-${groupId}`]).is("read_at", null);
+    } catch {}
+    try {
+      const nowIso = new Date().toISOString();
+      await (supabase as any).from("study_group_reads").upsert({ group_id: groupId, user_id: userId, last_read_at: nowIso }, { onConflict: "group_id,user_id" });
+      setReadMap((prev) => ({ ...prev, [userId]: nowIso }));
     } catch {}
   }
 

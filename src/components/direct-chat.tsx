@@ -116,6 +116,10 @@ export function DirectChat({
   const load = useCallback(async () => {
     // Mark incoming messages as read so unread badges clear.
     await supabase.from("direct_messages").update({ read_at: new Date().toISOString() } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null);
+    // Opening this chat also clears its bell notifications (new +
+    // legacy hrefs) — without this, opened DMs stayed counted
+    // unread on the bell until a card was tapped.
+    try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).in("href", [`/campus/chat/dm-${peerId}`, `/campus#chat-dm-${peerId}`]).is("read_at", null); } catch {}
     const filterOr = `and(sender_id.eq.${userId},recipient_id.eq.${peerId}),and(sender_id.eq.${peerId},recipient_id.eq.${userId})`;
     let { data, error } = await supabase
       .from("direct_messages")
@@ -153,7 +157,20 @@ export function DirectChat({
           // Dedupe: self-DM echoes back to the sender too.
           if (m.sender_id === peerId || peerId === userId) {
             if (isTextBlockedByModeration(m.body ?? "")) return;
-            setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+            // A message arriving while this chat is open and visible
+            // is being read now: mark it read in the DB and clear its
+            // bell notification, or it stays counted unread after
+            // closing. Hidden tabs skip this; the visibility catch-up
+            // below (and load() on reopen) marks them on return.
+            const seenNow = m.sender_id !== userId && !(typeof document !== "undefined" && document.hidden);
+            const stamped = seenNow ? { ...m, read_at: m.read_at ?? new Date().toISOString() } : m;
+            setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, stamped]));
+            if (seenNow) {
+              void (async () => {
+                try { await supabase.from("direct_messages").update({ read_at: stamped.read_at } as any).eq("id", m.id).is("read_at", null); } catch {}
+                try { await (supabase as any).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).in("href", [`/campus/chat/dm-${peerId}`, `/campus#chat-dm-${peerId}`]).is("read_at", null); } catch {}
+              })();
+            }
           }
         },
       )
@@ -188,6 +205,24 @@ export function DirectChat({
       supabase.removeChannel(ch);
     };
   }, [load, userId, peerId]);
+
+  // Returning to a visible tab with this chat open counts as
+  // reading: clear anything that arrived while the tab was hidden.
+  useEffect(() => {
+    function onVis() {
+      if (document.hidden) return;
+      const nowIso = new Date().toISOString();
+      void (async () => {
+        try { await supabase.from("direct_messages").update({ read_at: nowIso } as any).eq("sender_id", peerId).eq("recipient_id", userId).is("read_at", null); } catch {}
+        try { await (supabase as any).from("notifications").update({ read_at: nowIso }).eq("user_id", userId).in("href", [`/campus/chat/dm-${peerId}`, `/campus#chat-dm-${peerId}`]).is("read_at", null); } catch {}
+      })();
+      if (peerId !== userId) {
+        setMessages((prev) => prev.map((x) => (x.sender_id === peerId && !x.read_at ? { ...x, read_at: nowIso } : x)));
+      }
+    }
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [userId, peerId]);
 
   const scrollBottom = useCallback(() => {
     const el = scrollerRef.current;

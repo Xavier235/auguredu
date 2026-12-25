@@ -116,6 +116,17 @@ export function NotificationCenter() {
     return () => { document.removeEventListener("mousedown", onClick); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
+  // Opening the panel means the person has seen these updates:
+  // clear their unread state (bell badge included) instead of
+  // leaving opened items counted unread until a card is tapped.
+  // Runs on open and when a load finishes while the panel is open;
+  // markAllRead itself flips unread to 0, so it does not loop.
+  useEffect(() => {
+    if (!open || loading || unread === 0) return;
+    void markAllRead();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loading, user?.id]);
+
   async function markAllRead() {
     if (!user || unread === 0) return;
     setItems((prev) => prev.map((n) => (n.read_at ? n : { ...n, read_at: new Date().toISOString() })));
