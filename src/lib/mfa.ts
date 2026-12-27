@@ -56,6 +56,32 @@ export function needsMfaChallenge(
   return aal.currentLevel === "aal1" && aal.nextLevel === "aal2" && verifiedTotpFactors(factors).length > 0;
 }
 
+/**
+ * Server-side gate decision, shared by the auth middleware: block only an
+ * aal1 session that still owes aal2. Completing the code itself never goes
+ * through a server function (the gate calls Supabase Auth directly from the
+ * browser), so blocking here cannot dead-end the challenge: once verified
+ * the session is aal2 and this returns false.
+ */
+export const MFA_REQUIRED_MESSAGE =
+  "Confirm with your authenticator code first, then try again. (aal2)";
+
+export function shouldBlockForMfa(
+  aal: AalInfo | null | undefined,
+  factors: MfaFactorLike[] | null | undefined,
+): boolean {
+  return needsMfaChallenge(aal, factors);
+}
+
+export function assertMfaSatisfied(
+  aal: AalInfo | null | undefined,
+  factors: MfaFactorLike[] | null | undefined,
+): void {
+  if (shouldBlockForMfa(aal, factors)) {
+    throw new Error(MFA_REQUIRED_MESSAGE);
+  }
+}
+
 export function friendlyMfaError(raw: string | undefined | null): string {
   const m = (raw ?? "").toLowerCase();
   if (m.includes("invalid") && (m.includes("code") || m.includes("otp") || m.includes("totp"))) {

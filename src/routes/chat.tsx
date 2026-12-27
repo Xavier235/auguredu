@@ -67,6 +67,7 @@ import { askLecturer, getMyMemory, clearMyMemory } from "@/lib/chat.functions";
 import { getMyChatBanStatus } from "@/lib/moderation.functions";
 import { chatBanBannerText, type ChatBanStatus } from "@/lib/moderation";
 import { messagesToPdf, slugForFile } from "@/lib/chat-pdf";
+import { createThreadLoadGuard, shouldApplyThreadResult } from "@/lib/chat-thread-guard";
 import {
   getProfessorFreeState,
   initialProfessorFreeState,
@@ -105,7 +106,7 @@ export const Route = createFileRoute("/chat")({
 });
 
 type Thread = { id: string; title: string; room: string; updated_at: string };
-type Attachment = { url: string; name: string; mimeType: string };
+type Attachment = { url: string; name: string; mimeType: string; path?: string };
 type Message = {
   id: string;
   role: "user" | "assistant" | "system";
@@ -232,6 +233,14 @@ function ChatPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const failedRetryRef = useRef<{ content: string; attachments: { path: string; name: string; mimeType: string }[]; room: string } | null>(null);
+  // Out-of-order load guard: a slow load for a chat you have already left
+  // must never overwrite the chat now on screen.
+  const loadGuardRef = useRef<ReturnType<typeof createThreadLoadGuard> | null>(null);
+  if (!loadGuardRef.current) loadGuardRef.current = createThreadLoadGuard();
+  const activeIdRef = useRef<string | undefined>(activeIdParam);
+  useEffect(() => {
+    activeIdRef.current = activeIdParam;
+  }, [activeIdParam]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeIdParam) ?? null,
@@ -271,17 +280,25 @@ function ChatPage() {
     }).catch((e) => toast.error(e.message));
   }, [user]);
 
-  // Load messages
+  // Load messages (guarded: only the newest load for the still-open
+  // thread may land; a slow earlier reply is dropped, never shown here)
   useEffect(() => {
     setAiNotice(null);
     failedRetryRef.current = null;
     if (!activeIdParam) {
+      loadGuardRef.current?.invalidate();
       setMessages([]);
       return;
     }
+    const token = loadGuardRef.current!.begin(activeIdParam);
+    setMessages([]);
     loadMsgs({ data: { threadId: activeIdParam } })
-      .then(setMessages)
-      .catch((e) => toast.error(e.message));
+      .then((rows) => {
+        if (loadGuardRef.current?.isCurrent(token)) setMessages(rows);
+      })
+      .catch((e) => {
+        if (loadGuardRef.current?.isCurrent(token)) toast.error(e.message);
+      });
   }, [activeIdParam]);
 
   // Autoscroll
@@ -514,14 +531,18 @@ function ChatPage() {
         const res = await ask({ data: { threadId, question: contentToSend, model: "deep" } });
         // Reload messages fresh (gets real IDs + signed URLs)
         const fresh = await loadMsgs({ data: { threadId } });
-        setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
+        if (shouldApplyThreadResult(threadId, activeIdRef.current)) {
+          setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
+        }
       } else {
         // Study Buddy: fast model server-side; mode/model are locked literals.
         const res = await send({
           data: { threadId, content: contentToSend, attachments: attToSend, mode: "study-buddy", style: replyStyle, model: "fast" },
         });
         const fresh = await loadMsgs({ data: { threadId } });
-        setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
+        if (shouldApplyThreadResult(threadId, activeIdRef.current)) {
+          setMessages(mergeSources(fresh as Message[], (res as any)?.sources));
+        }
       }
       setAiNotice(null);
       failedRetryRef.current = null;
@@ -555,22 +576,24 @@ function ChatPage() {
           );
           if (gotAnswer) {
             // The answer actually landed despite the error surface.
-            setMessages(fresh);
+            if (shouldApplyThreadResult(threadId, activeIdRef.current)) setMessages(fresh);
             setAiNotice(null);
             failedRetryRef.current = null;
             refreshUsage();
           } else if (savedPrompt) {
             // Prompt is saved server-side; show the real copy, no tmp bubble.
-            setMessages(fresh);
+            if (shouldApplyThreadResult(threadId, activeIdRef.current)) setMessages(fresh);
           } else if (!isRetry) {
             // Nothing saved yet (failed before insert): keep the optimistic
             // bubble so the question is not lost.
-            setMessages((cur) =>
-              cur.some((m) => m.id === optimistic.id) ? cur : [...cur, optimistic],
-            );
+            if (shouldApplyThreadResult(threadId, activeIdRef.current)) {
+              setMessages((cur) =>
+                cur.some((m) => m.id === optimistic.id) ? cur : [...cur, optimistic],
+              );
+            }
           }
         } catch {
-          if (!isRetry) {
+          if (!isRetry && shouldApplyThreadResult(threadId, activeIdRef.current)) {
             setMessages((cur) =>
               cur.some((m) => m.id === optimistic.id) ? cur : [...cur, optimistic],
             );
@@ -597,6 +620,7 @@ function ChatPage() {
   }
 
   async function generateFlashcards(asQuiz: boolean = false) {
+    const threadAtStart = activeIdParam;
     if (!pendingAttachment) {
       toast.error("Attach a PDF or image first");
       return;
@@ -617,16 +641,18 @@ function ChatPage() {
       const summary = res.cards
         .map((c, i) => `**Q${i + 1}.** ${c.q}\n**A.** ${c.a}`)
         .join("\n\n");
-      setMessages((cur) => [
-        ...cur,
-        {
-          id: `flash-${Date.now()}`,
-          role: "assistant",
-          content: `📇 **Flashcards from ${res.deckName}**\n\n${summary}${res.pdfId ? `\n\n[Open reader & earn XP →](/read/${res.pdfId})` : ""}`,
-          attachments: [],
-          created_at: new Date().toISOString(),
-        },
-      ]);
+      if (!threadAtStart || shouldApplyThreadResult(threadAtStart, activeIdRef.current)) {
+        setMessages((cur) => [
+          ...cur,
+          {
+            id: `flash-${Date.now()}`,
+            role: "assistant",
+            content: `📇 **Flashcards from ${res.deckName}**\n\n${summary}${res.pdfId ? `\n\n[Open reader & earn XP →](/read/${res.pdfId})` : ""}`,
+            attachments: [],
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
       setPendingAttachment(null);
     } catch (e: any) {
       const msg = friendlyAiErrorMessage(e?.message ?? "Couldn't generate flashcards");
@@ -669,6 +695,7 @@ function ChatPage() {
   }
 
   async function generateSummary() {
+    const threadAtStart = activeIdParam;
     if (!pendingAttachment) {
       toast.error("Attach a PDF or image first");
       return;
@@ -678,16 +705,18 @@ function ChatPage() {
       const res = await summarise({
         data: { attachmentPath: pendingAttachment.path, mimeType: pendingAttachment.mimeType, name: pendingAttachment.name },
       });
-      setMessages((cur) => [
-        ...cur,
-        {
-          id: `summary-${Date.now()}`,
-          role: "assistant",
-          content: `📝 **Structured summary — ${res.deckName}**\n\n${res.summary}`,
-          attachments: [],
-          created_at: new Date().toISOString(),
-        },
-      ]);
+      if (!threadAtStart || shouldApplyThreadResult(threadAtStart, activeIdRef.current)) {
+        setMessages((cur) => [
+          ...cur,
+          {
+            id: `summary-${Date.now()}`,
+            role: "assistant",
+            content: `📝 **Structured summary — ${res.deckName}**\n\n${res.summary}`,
+            attachments: [],
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
       toast.success("Summary ready");
       setAiNotice(null);
     } catch (e: any) {

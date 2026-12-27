@@ -2,9 +2,8 @@
 import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
-import type { Database } from './types'
-
-
+import type { Database } from "./types";
+import { assertMfaSatisfied } from "../../lib/mfa";
 
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
@@ -69,6 +68,27 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
 
     if (!data.claims.sub) {
       throw new Error('Unauthorized: No user ID found in token');
+    }
+
+    // Server-side MFA enforcement (was client-only): an aal1 session must
+    // not call authenticated server functions while the account requires
+    // aal2. Completing the second check never passes through here (the
+    // browser talks to Supabase Auth directly), so this cannot dead-end
+    // the challenge; once verified the fresh token is aal2 and passes.
+    // A token already at aal2 skips the extra lookups entirely.
+    const claimsAal = (data.claims as { aal?: unknown }).aal;
+    if (claimsAal !== "aal2") {
+      const [{ data: assurance, error: aalError }, { data: factorsData, error: factorsError }] =
+        await Promise.all([
+          supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+          supabase.auth.mfa.listFactors(),
+        ]);
+      if (aalError || factorsError || !assurance) {
+        throw new Error(
+          "Unauthorized: Could not verify two-factor status (aal2). Please try again.",
+        );
+      }
+      assertMfaSatisfied(assurance, (factorsData?.all ?? []) as never[]);
     }
 
     return next({

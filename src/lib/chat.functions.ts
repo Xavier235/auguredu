@@ -9,6 +9,7 @@ import { REPLY_STYLES, REPLY_STYLE_KEYS, EXAM_BLOCK_MESSAGE, matchesExamQuestion
 import { callGemini, GEMINI_FAST_MODEL, GEMINI_PRO_MODEL } from "@/lib/gemini";
 import { isUnsentRetry } from "@/lib/ai-retry";
 import { assertChatAllowed, guardAssistantText } from "@/lib/moderation.server";
+import { resignStoredAttachments, type StoredChatAttachment } from "@/lib/chat-attachments";
 
 const MODEL = GEMINI_FAST_MODEL;
 // Professor Access runs on the stronger Gemini Pro model for accuracy.
@@ -223,11 +224,7 @@ async function enforceQuota(supabase: any, userId: string, feature: Feature) {
   }
 }
 
-type Attachment = {
-  url: string;
-  mimeType: string;
-  name: string;
-};
+type Attachment = StoredChatAttachment;
 
 type ChatMsg = {
   role: "system" | "user" | "assistant";
@@ -266,6 +263,18 @@ async function signAttachment(
     .from("chat-uploads")
     .createSignedUrl(path, 60 * 60);
   return data?.signedUrl ?? null;
+}
+
+// Stored attachment URLs expire after an hour, so reads never reuse them:
+// re-sign from the stored path (owner-checked) at the moment of use.
+async function resignForUser(
+  supabase: Parameters<typeof signAttachment>[0],
+  attachments: unknown,
+  userId: string,
+): Promise<Attachment[]> {
+  return resignStoredAttachments((attachments as Attachment[]) ?? [], userId, (path) =>
+    signAttachment(supabase, path),
+  );
 }
 
 // -------- Live web knowledge --------
@@ -602,14 +611,16 @@ export const listMessages = createServerFn({ method: "GET" })
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return ((rows as any[]) ?? []).map((r) => ({
-      id: r.id,
-      role: r.role as "user" | "assistant" | "system",
-      content: r.content ?? "",
-      attachments: (r.attachments as Attachment[]) ?? [],
-      sources: null as WebHit[] | null,
-      created_at: r.created_at,
-    }));
+    return Promise.all(
+      ((rows as any[]) ?? []).map(async (r) => ({
+        id: r.id,
+        role: r.role as "user" | "assistant" | "system",
+        content: r.content ?? "",
+        attachments: await resignForUser(context.supabase, r.attachments, context.userId),
+        sources: null as WebHit[] | null,
+        created_at: r.created_at,
+      })),
+    );
   });
 
 // -------- Edit my own sent message --------
@@ -677,7 +688,7 @@ export const editChatMessage = createServerFn({ method: "POST" })
       id: updated.id,
       role: updated.role as "user" | "assistant" | "system",
       content: updated.content ?? "",
-      attachments: (updated.attachments as Attachment[]) ?? [],
+      attachments: await resignForUser(supabase, updated.attachments, userId),
       sources: null as WebHit[] | null,
       created_at: updated.created_at,
     };
@@ -719,7 +730,7 @@ export const sendChatMessage = createServerFn({ method: "POST" })
     const signed: Attachment[] = [];
     for (const a of data.attachments) {
       const url = await signAttachment(supabase, a.path);
-      if (url) signed.push({ url, name: a.name, mimeType: a.mimeType });
+      if (url) signed.push({ url, path: a.path, name: a.name, mimeType: a.mimeType });
     }
 
     // Safe retry after a provider failure: the first attempt already saved
@@ -767,7 +778,13 @@ export const sendChatMessage = createServerFn({ method: "POST" })
       .eq("thread_id", data.threadId)
       .order("created_at", { ascending: false })
       .limit(budget.historyLimit);
-    const history = (((rawHistory as any[]) ?? []).reverse()) as any[];
+    const historyRaw = (((rawHistory as any[]) ?? []).reverse()) as any[];
+    const history = await Promise.all(
+      historyRaw.map(async (h) => ({
+        ...h,
+        attachments: await resignForUser(supabase, h.attachments, userId),
+      })),
+    );
 
     // Student context + web lookup in parallel instead of sequentially.
     const [who, web] = await Promise.all([
