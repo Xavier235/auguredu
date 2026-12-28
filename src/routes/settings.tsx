@@ -9,6 +9,7 @@ import { useReplyStyle } from "@/hooks/use-reply-style";
 import { REPLY_STYLES, type ReplyStyle } from "@/lib/reply-style";
 import { Input } from "@/components/ui/input";
 import { DISPLAY_NAME_MAX_LENGTH, isDisplayNameTooLong } from "@/lib/signup-draft";
+import { BIO_MAX_LENGTH, isBioTooLong, passwordProblem } from "@/lib/input-guards";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -107,6 +108,10 @@ function SettingsPage() {
       toast.error("That username is not valid.");
       return;
     }
+    if (isBioTooLong(profileForm.bio)) {
+      toast.error(`Bio must be ${BIO_MAX_LENGTH} characters or fewer — shorten it and save again.`);
+      return;
+    }
     const { data: existing } = await supabase
       .from("profiles")
       .select("id")
@@ -152,8 +157,9 @@ function SettingsPage() {
 
   const updatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pw.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    const problem = passwordProblem(pw);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     if (pw !== pw2) {
@@ -329,12 +335,15 @@ function SettingsPage() {
                 <textarea
                   id="bio"
                   value={profileForm.bio}
-                  onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+                  maxLength={BIO_MAX_LENGTH}
+                  onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value.slice(0, BIO_MAX_LENGTH) })}
                   placeholder="A line about you and what you're studying"
                   rows={3}
                   disabled={profileLoading}
+                  aria-describedby="bio-limit"
                   className="min-h-11 w-full rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring"
                 />
+                <p id="bio-limit" className="text-xs text-muted-foreground">{profileForm.bio.length}/{BIO_MAX_LENGTH} characters</p>
               </div>
               <div>
                 <Button type="submit" className="min-h-11" disabled={profileSaving || profileLoading}>

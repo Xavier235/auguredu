@@ -42,6 +42,7 @@ import { SORTED_UNIVERSITIES } from "@/lib/universities";
 import { RoleBadge } from "@/components/chat-ui";
 import type { PredictorInput, PredictorResult } from "@/lib/predictor";
 import { DISPLAY_NAME_MAX_LENGTH, isDisplayNameTooLong } from "@/lib/signup-draft";
+import { BIO_MAX_LENGTH, isBioTooLong, looksOffline, OFFLINE_UPLOAD_MESSAGE } from "@/lib/input-guards";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -184,6 +185,10 @@ function ProfilePage() {
       toast.error("That username is not valid.");
       return;
     }
+    if (isBioTooLong(form.bio)) {
+      toast.error(`Bio must be ${BIO_MAX_LENGTH} characters or fewer — shorten it and save again.`);
+      return;
+    }
     const { data: existing } = await supabase
       .from("profiles")
       .select("id")
@@ -240,6 +245,10 @@ function ProfilePage() {
     }
     if (file.size > 4 * 1024 * 1024) {
       toast.error("Image must be under 4MB");
+      return;
+    }
+    if (looksOffline()) {
+      toast.error(OFFLINE_UPLOAD_MESSAGE);
       return;
     }
     setUploading(true);
@@ -587,10 +596,13 @@ function ProfilePage() {
                 <Textarea
                   id="bio"
                   value={form.bio || ""}
-                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  maxLength={BIO_MAX_LENGTH}
+                  onChange={(e) => setForm({ ...form, bio: e.target.value.slice(0, BIO_MAX_LENGTH) })}
                   placeholder="A short line about your academic goals…"
                   rows={3}
+                  aria-describedby="profile-bio-limit"
                 />
+                <p id="profile-bio-limit" className="text-xs text-muted-foreground">{(form.bio || "").length}/{BIO_MAX_LENGTH} characters</p>
               </div>
             </div>
           )}

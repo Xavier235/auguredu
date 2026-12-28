@@ -80,7 +80,7 @@ export function FirstLoginTutorial() {
           </button>
           {!last ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button onClick={() => goTo(S.to)} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted">Take me there</button>
+              <button onClick={() => { persist(step); goTo(S.to); }} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted">Take me there</button>
               <button onClick={next} className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">Next <ArrowRight className="h-3.5 w-3.5" /></button>
             </div>
           ) : (

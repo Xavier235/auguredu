@@ -29,6 +29,7 @@ const ThinkingOrbLazy = lazy(() =>
   import("thinking-orbs").then((m) => ({ default: m.ThinkingOrb })),
 );
 import { friendlyAiErrorMessage, isRetryableAiError } from "@/lib/ai-retry";
+import { looksOffline, OFFLINE_UPLOAD_MESSAGE } from "@/lib/input-guards";
 import { MicButton, SpeakButton } from "@/components/voice";
 import { staggeredDelayMs } from "@/components/staggered-fade";
 import { CitationMaker } from "@/components/citation-maker";
@@ -427,6 +428,10 @@ function ChatPage() {
     const ext = SAFE_EXTS.has(rawExt) ? rawExt : (EXT_BY_MIME[file.type] ?? "");
     if (!ext) {
       toast.error("Unsupported file type. Please attach a PDF or a photo.");
+      return;
+    }
+    if (looksOffline()) {
+      toast.error(OFFLINE_UPLOAD_MESSAGE);
       return;
     }
     setUploading(true);

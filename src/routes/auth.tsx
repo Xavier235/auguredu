@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { classifyEmail, friendlyAuthError } from "@/lib/student-email";
+import { normalizeEmail, passwordProblem } from "@/lib/input-guards";
 import { pageMeta, canonical } from "@/lib/seo";
 import { sendMagicLink, signInWithGoogle } from "@/lib/auth-helpers";
 import { TurnstileWidget } from "@/components/turnstile-widget";
@@ -103,12 +104,21 @@ function AuthPage() {
       toast.error(message);
       return;
     }
+    if (mode === "signup") {
+      const problem = passwordProblem(password);
+      if (problem) {
+        setErrorMsg(problem);
+        toast.error(problem);
+        return;
+      }
+    }
+    const cleanEmail = normalizeEmail(email);
     const activeToken = gate.token;
     setBusy(true);
     try {
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
@@ -125,7 +135,7 @@ function AuthPage() {
         toast.success("Account created! Check your email to confirm, then sign in."); setMode("signin");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email,
+          email: cleanEmail,
           password,
           ...(activeToken ? { options: { captchaToken: activeToken } } : {}),
         });
@@ -188,7 +198,7 @@ function AuthPage() {
     }
     setBusy(true);
     try {
-      await sendMagicLink(email, gate.token || undefined);
+      await sendMagicLink(normalizeEmail(email), gate.token || undefined);
       setMagicSent(true);
       toast.success("Magic link sent — check your inbox.");
     } catch (err: unknown) {
