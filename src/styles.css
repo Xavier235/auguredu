@@ -872,8 +872,45 @@ button.augur-chat-pill {
 }
 .augur-gravity-out { animation: augur-gravity-out 0.48s cubic-bezier(.5,0,.75,0) both; pointer-events: none; }
 
+/* First-login tour sparkle (29 Dec 2026, own light CSS): the sheet rises
+   with a soft spring, each stop slides in from the side you came from,
+   the icon pops once per stop, and the last stop gets one small burst of
+   dots. Transform/opacity only (cheap on phones); nothing loops, and
+   everything stills completely under prefers-reduced-motion below. */
+@keyframes augur-tour-sheet-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.augur-tour-sheet { animation: augur-tour-sheet-in .45s cubic-bezier(.22,1.2,.36,1) both; }
+@keyframes augur-tour-in-next {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.augur-tour-in-next { animation: augur-tour-in-next .32s cubic-bezier(.22,1,.36,1) both; }
+@keyframes augur-tour-in-back {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.augur-tour-in-back { animation: augur-tour-in-back .32s cubic-bezier(.22,1,.36,1) both; }
+@keyframes augur-tour-icon-pop {
+  0% { opacity: .35; transform: scale(.6) rotate(-10deg); }
+  60% { opacity: 1; transform: scale(1.16) rotate(5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.augur-tour-icon { animation: augur-tour-icon-pop .38s cubic-bezier(.22,1.2,.36,1) both; transform-origin: center; }
+.augur-tour-burst-piece {
+  position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 9999px;
+  opacity: 0; will-change: transform, opacity;
+  animation-name: augur-tour-burst; animation-duration: .75s;
+  animation-timing-function: cubic-bezier(.21,.61,.35,1); animation-fill-mode: forwards;
+}
+@keyframes augur-tour-burst {
+  0% { opacity: 1; transform: translate(0,0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--tour-dx, 0px), var(--tour-dy, 0px)) scale(.35); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-correct-pop, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent, .augur-stagger-word, .augur-gravity-out { animation: none !important; }
+  .augur-shake, .augur-otp-pop, .animate-caret-blink, .augur-number-pop, .augur-confetti-piece, .augur-check-circle, .augur-check-path, .augur-correct-pop, .augur-dissolve-in, .augur-question-enter, .augur-timer-urgent, .augur-stagger-word, .augur-gravity-out, .augur-tour-sheet, .augur-tour-in-next, .augur-tour-in-back, .augur-tour-icon, .augur-tour-burst-piece { animation: none !important; }
   /* Radix sheet/dialog + tw-animate entrances stay still too; content is visible immediately without the slide/zoom. */
   .animate-in, .animate-out { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
   .augur-stat-card { transition: none; }
@@ -882,6 +919,7 @@ button.augur-chat-pill {
   .augur-bar-smooth { transition: none; }
   .augur-stat-card:hover { transform: none; }
   .augur-confetti-piece { opacity: 0; }
+  .augur-tour-burst-piece { opacity: 0; }
   .augur-check-circle, .augur-check-path { stroke-dashoffset: 0; }
 }
 
