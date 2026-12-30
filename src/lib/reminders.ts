@@ -110,7 +110,7 @@ export async function showReminderNotification(r: { title: string; body: string;
   const url = r.url || "/timetable";
   const tag = `augur-${Date.now()}`;
   try {
-    if ("serviceWorker" in navigator) {
+    if (navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         await reg.showNotification(r.title, {

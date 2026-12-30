@@ -184,18 +184,25 @@ function RootComponent() {
 
   // Register PWA service worker once (production only, safe to no-op elsewhere).
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    // Safari Private Browsing can leave navigator.serviceWorker present
+    // but undefined (or make register() throw synchronously). A truthiness
+    // check plus try/catch keeps the whole page from collapsing to the
+    // error screen there — the site simply loads without a worker.
+    if (!navigator.serviceWorker) return;
     if (import.meta.env.DEV) return;
     const register = () => {
-      navigator.serviceWorker.register("/sw.js")
-        .then((reg) => { reg.update().catch(() => {}); })
-        .catch(() => {});
+      try {
+        navigator.serviceWorker.register("/sw.js")
+          .then((reg) => { reg.update().catch(() => {}); })
+          .catch(() => {});
+      } catch { /* no worker available here — page still loads normally */ }
     };
     if (document.readyState === "complete") register();
     else window.addEventListener("load", register, { once: true });
     // Pick up a new deploy's service worker (and its fresh bundles)
     // when the app comes back to the front, instead of serving stale.
     const onFocus = () => {
+      if (!navigator.serviceWorker) return;
       navigator.serviceWorker.getRegistration().then((reg) => { reg?.update().catch(() => {}); }).catch(() => {});
     };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") onFocus(); });

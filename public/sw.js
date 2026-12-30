@@ -1,4 +1,5 @@
-const CORE_CACHE = "augur-core-v70";
+const CORE_CACHE = "augur-core-v71";
+// v71: Safari fix (30 Dec 2026) — service-worker registration now checks navigator.serviceWorker is actually usable and never throws, so Safari Private Browsing (where the worker is unavailable) loads the site normally instead of landing on the error screen — v71 name forces purge of v70 caches.
 // v70: first-login tour made playful (29 Dec 2026) — springy sheet rise, per-stop slide-in from the side you came from, icon pop per stop, friendly progress cheers and stops-left line, one small burst on the last stop; all motion stills under prefers-reduced-motion, tour resume via "Take me there" unchanged — v70 name forces purge of v69 caches.
 // v69: unhappy-moments guards (reference 84) — bio capped at 500 characters with a counter on Settings and Profile, spaces-only passwords refused at sign-up and password change, emails trimmed before sending, plain offline message before file uploads, first-login tour saves your step when you leave via "Take me there" — v69 name forces purge of v68 caches.
 // v68: sent chat messages get small Copy + Edit pills (Edit saves through a scoped server function); assistant Listen/Copy/Regenerate unchanged — v68 name forces purge of v67 caches.
@@ -13,7 +14,7 @@ const CORE_CACHE = "augur-core-v70";
 // v52: Payments & note activity moved into the Notifications tab (bell); Notes Market duplicate panel removed; Clear/dismiss deletes immediately and persists — v52 name forces purge of v51 caches.
 // v50: Atomic withdrawal deduction (server-first, fail-closed) + anti-tamper wallet guards, audit log, rate limits, idempotency; Available/Locked/Points buckets separated — v50 name forces purge of v49 caches.
 // v49: Withdrawal eligibility gate — Premium/Lecturer Instant, Basic/Free locked until first purchase (note or points pack) then Processing; server guard + wallet flags — v49 name forces purge of v48 caches.
-const RUNTIME_CACHE = "augur-runtime-v70";
+const RUNTIME_CACHE = "augur-runtime-v71";
 // v60: Quests fix live — NECO/WAEC answers now mark (dense answers), tapping one quest no longer re-rolls others, university students get university quests only, quest questions on own /quests/easy|hard pages — v60 name forces purge of v59 caches.
 // v59: Course-aware quiz defaults — year + course from profile sets the quiz; new students get 100-level first-year questions; instant score kept — v59 name forces purge of v58 caches.
 // v58: Quizzes off the homepage onto their own /quiz page; university difficulty scales 100→200→300→400 from profile level; Finish & see score now auto-marks instantly (unanswered = wrong) — v58 name forces purge of v57 caches.

@@ -12,8 +12,8 @@
 export const CORE_ROUTES = ["/", "/quiz", "/cbt", "/predictor", "/courses", "/library", "/exam"];
 
 // Keep in sync with RUNTIME_CACHE in public/sw.js (both bump together).
-export const RUNTIME_CACHE_NAME = "augur-runtime-v70";
-const WARM_KEY = "auguredu_offline_warm_at_v70_fix1";
+export const RUNTIME_CACHE_NAME = "augur-runtime-v71";
+const WARM_KEY = "auguredu_offline_warm_at_v71_fix1";
 const WARM_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 export function extractAssetUrls(html: string): string[] {
@@ -40,7 +40,7 @@ export async function warmCoreRoutes(): Promise<void> {
   // Assets fetched before activation bypass the worker entirely and
   // never reach its cache — that race left the first warmed route's
   // chunk uncached in browser testing.
-  if ("serviceWorker" in navigator) {
+  if (navigator.serviceWorker) {
     try {
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
