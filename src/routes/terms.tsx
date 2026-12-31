@@ -19,6 +19,7 @@ function Page() {
         <h1 className="font-display text-4xl font-semibold">Terms of use</h1>
         <div className="glass mt-8 rounded-3xl p-8 space-y-4 text-sm leading-relaxed text-muted-foreground">
 
+          <p>Last updated: 1 January 2027</p>
           <p>Augur.edu provides educational predictions and practice material. Predictions are estimates, not official results from JAMB, WAEC, NECO or any university.</p>
           <p>Quiz questions are original practice items modelled on exam patterns — not past papers — and may differ from live papers.</p>
           <p>Premium plans (payable via Paystack or bank transfer) unlock features per the plan description at purchase. Access activates after payment is confirmed; if you are charged twice or paid access does not activate, see our Refund policy.</p>

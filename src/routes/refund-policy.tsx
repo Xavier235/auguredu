@@ -19,6 +19,7 @@ function Page() {
         <h1 className="font-display text-4xl font-semibold">Refund policy</h1>
         <div className="glass mt-8 rounded-3xl p-8 space-y-4 text-sm leading-relaxed text-muted-foreground">
 
+          <p>Last updated: 1 January 2027</p>
           <p>Email <a href="mailto:ayindeadebola9@gmail.com" className="underline hover:text-cyan-200">ayindeadebola9@gmail.com</a> from your account email within 7 days if you are charged twice, or if Premium, points or a paid note does not activate after payment is confirmed.</p>
           <p>Already-used Premium, points or downloads are not refundable.</p>
           <p>No fee is deducted by AugurEdu for an approved refund.</p>

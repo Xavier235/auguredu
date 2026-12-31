@@ -86,8 +86,8 @@ describe("first-login tutorial wiring (source check)", () => {
   it("ships with the service-worker bump, both copies in sync", () => {
     const sw = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
     const warm = readFileSync(join(process.cwd(), "src/lib/offline-warmup.ts"), "utf8");
-    expect(sw).toContain('const CORE_CACHE = "augur-core-v71"');
-    expect(sw).toContain('const RUNTIME_CACHE = "augur-runtime-v71"');
-    expect(warm).toContain('"augur-runtime-v71"');
+    expect(sw).toContain('const CORE_CACHE = "augur-core-v72"');
+    expect(sw).toContain('const RUNTIME_CACHE = "augur-runtime-v72"');
+    expect(warm).toContain('"augur-runtime-v72"');
   });
 });
